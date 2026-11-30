@@ -360,7 +360,7 @@ A tab is `{ id, url, title, isLoading, canGoBack, canGoForward }`.
 
 ## Tests
 
-Both run with `Starfish unit-test` on a build that has the mode enabled.
+Both run with `Starfish shell-test` on a build that has the mode enabled.
 
 - `src/shell/test/BrowserTabModelTest.cpp` covers `TabModel` alone.
 - `src/shell/test/BrowserTest.cpp` drives a real browser the way a user

@@ -39,7 +39,7 @@ namespace StarfishShell {
 
 // Drives the browser the way a user does: through a second X connection
 // that sends input to the browser window and reads its pixels back.
-class BrowserTest : public ::testing::Test {
+class ShellBrowserTest : public ::testing::Test {
 protected:
     void SetUp() override
     {
@@ -178,7 +178,7 @@ protected:
     bool m_hasUI = false;
 };
 
-TEST_F(BrowserTest, ShowsPageInWindow)
+TEST_F(ShellBrowserTest, ShowsPageInWindow)
 {
     open(
         "<title>Green</title>"
@@ -195,7 +195,7 @@ TEST_F(BrowserTest, ShowsPageInWindow)
     }));
 }
 
-TEST_F(BrowserTest, PageIsDrawnUpright)
+TEST_F(ShellBrowserTest, PageIsDrawnUpright)
 {
     // Red at the top, blue at the bottom.
     open(
@@ -208,7 +208,7 @@ TEST_F(BrowserTest, PageIsDrawnUpright)
     }));
 }
 
-TEST_F(BrowserTest, PointerReachesPage)
+TEST_F(ShellBrowserTest, PointerReachesPage)
 {
     open(
         "<body style='margin:0'><script>"
@@ -231,7 +231,7 @@ TEST_F(BrowserTest, PointerReachesPage)
     })) << evaluate("seen");
 }
 
-TEST_F(BrowserTest, KeysReachFocusedPage)
+TEST_F(ShellBrowserTest, KeysReachFocusedPage)
 {
     open(
         "<body><input id='field'><script>"
@@ -252,7 +252,7 @@ TEST_F(BrowserTest, KeysReachFocusedPage)
     EXPECT_EQ("ab", evaluate("field.value"));
 }
 
-TEST_F(BrowserTest, KeypadKeysAreKeys)
+TEST_F(ShellBrowserTest, KeypadKeysAreKeys)
 {
     open(
         "<body><input id='field'><script>"
@@ -273,7 +273,7 @@ TEST_F(BrowserTest, KeypadKeysAreKeys)
 
 // A modifier that is held while a command moves the keys to another view
 // is released in the view that saw it go down.
-TEST_F(BrowserTest, HeldModifierFollowsTheKeys)
+TEST_F(ShellBrowserTest, HeldModifierFollowsTheKeys)
 {
     open(
         "<body><script>"
@@ -299,7 +299,7 @@ TEST_F(BrowserTest, HeldModifierFollowsTheKeys)
 }
 
 // Input the engine has queued for a view must not outlive it.
-TEST_F(BrowserTest, ClosingTabWithQueuedInput)
+TEST_F(ShellBrowserTest, ClosingTabWithQueuedInput)
 {
     open("<body style='margin:0;background:%23ff0000'></body>");
     newTab(colorPage("00ff00"));
@@ -333,7 +333,7 @@ TEST_F(BrowserTest, ClosingTabWithQueuedInput)
     EXPECT_TRUE(showsColor(0xff0000));
 }
 
-TEST_F(BrowserTest, PageSettingsApplyToEveryTab)
+TEST_F(ShellBrowserTest, PageSettingsApplyToEveryTab)
 {
     Browser::Options options;
     options.width = 400;
@@ -342,17 +342,17 @@ TEST_F(BrowserTest, PageSettingsApplyToEveryTab)
     options.hasUI = false;
     options.urls.push_back(page("<body></body>"));
     options.configurePageSettings = [](LWE::Settings& settings) {
-        settings.SetUserAgentString("BrowserTest/1.0");
+        settings.SetUserAgentString("ShellBrowserTest/1.0");
     };
     ASSERT_TRUE(m_browser.init(options));
     waitForActiveTab();
-    EXPECT_EQ("BrowserTest/1.0", evaluate("navigator.userAgent"));
+    EXPECT_EQ("ShellBrowserTest/1.0", evaluate("navigator.userAgent"));
 
     newTab(page("<body></body>"));
-    EXPECT_EQ("BrowserTest/1.0", evaluate("navigator.userAgent"));
+    EXPECT_EQ("ShellBrowserTest/1.0", evaluate("navigator.userAgent"));
 }
 
-TEST_F(BrowserTest, PageFollowsWindowSize)
+TEST_F(ShellBrowserTest, PageFollowsWindowSize)
 {
     open("<body style='margin:0;background:%2300ff00'></body>");
 
@@ -370,7 +370,7 @@ TEST_F(BrowserTest, PageFollowsWindowSize)
     }));
 }
 
-TEST_F(BrowserTest, HiddenWindowStillRenders)
+TEST_F(ShellBrowserTest, HiddenWindowStillRenders)
 {
     Browser::Options options;
     options.width = 400;
@@ -390,7 +390,7 @@ TEST_F(BrowserTest, HiddenWindowStillRenders)
     EXPECT_EQ("400x300", evaluate("innerWidth + 'x' + innerHeight"));
 }
 
-TEST_F(BrowserTest, DevicePixelRatioScalesPage)
+TEST_F(ShellBrowserTest, DevicePixelRatioScalesPage)
 {
     Browser::Options options;
     options.width = 400;
@@ -423,7 +423,7 @@ TEST_F(BrowserTest, DevicePixelRatioScalesPage)
         << evaluate("seen");
 }
 
-TEST_F(BrowserTest, TabKeepsItsFocusedElementInTheBackground)
+TEST_F(ShellBrowserTest, TabKeepsItsFocusedElementInTheBackground)
 {
     const char* form =
         "<body><input id='field'><script>"
@@ -448,7 +448,7 @@ TEST_F(BrowserTest, TabKeepsItsFocusedElementInTheBackground)
     EXPECT_EQ("x", evaluateIn(second, "field.value"));
 }
 
-TEST_F(BrowserTest, CloseRequestEndsTheLoop)
+TEST_F(ShellBrowserTest, CloseRequestEndsTheLoop)
 {
     open("<body></body>");
 
@@ -466,7 +466,7 @@ TEST_F(BrowserTest, CloseRequestEndsTheLoop)
               std::chrono::seconds(5));
 }
 
-TEST_F(BrowserTest, ShowsTheActiveTab)
+TEST_F(ShellBrowserTest, ShowsTheActiveTab)
 {
     open("<body style='margin:0;background:%23ff0000'></body>");
     TabModel::TabId red = m_browser.tabs().activeTab();
@@ -490,7 +490,7 @@ TEST_F(BrowserTest, ShowsTheActiveTab)
     EXPECT_FALSE(m_browser.closeTab(green));
 }
 
-TEST_F(BrowserTest, KeyboardCommandsDriveTabs)
+TEST_F(ShellBrowserTest, KeyboardCommandsDriveTabs)
 {
     open(
         "<body style='margin:0;background:%23ff0000'><script>"
@@ -535,7 +535,7 @@ TEST_F(BrowserTest, KeyboardCommandsDriveTabs)
         << evaluate("keys");
 }
 
-TEST_F(BrowserTest, InputGoesToTheActiveTabOnly)
+TEST_F(ShellBrowserTest, InputGoesToTheActiveTabOnly)
 {
     const char* recorder =
         "<body style='margin:0'><script>"
@@ -564,7 +564,7 @@ TEST_F(BrowserTest, InputGoesToTheActiveTabOnly)
     EXPECT_EQ("click a", evaluateIn(second, "seen"));
 }
 
-TEST_F(BrowserTest, BackgroundTabStopsAnimating)
+TEST_F(ShellBrowserTest, BackgroundTabStopsAnimating)
 {
     open(
         "<body><script>"
@@ -590,7 +590,7 @@ TEST_F(BrowserTest, BackgroundTabStopsAnimating)
     }));
 }
 
-TEST_F(BrowserTest, BackgroundTabCatchesUpWithWindowSize)
+TEST_F(ShellBrowserTest, BackgroundTabCatchesUpWithWindowSize)
 {
     open("<body style='margin:0;background:%23ff0000'></body>");
     TabModel::TabId red = m_browser.tabs().activeTab();
@@ -610,7 +610,7 @@ TEST_F(BrowserTest, BackgroundTabCatchesUpWithWindowSize)
     })) << evaluate("innerWidth + 'x' + innerHeight");
 }
 
-TEST_F(BrowserTest, TabsOpenAndCloseRepeatedly)
+TEST_F(ShellBrowserTest, TabsOpenAndCloseRepeatedly)
 {
     open("<body style='margin:0;background:%23ff0000'></body>");
     TabModel::TabId first = m_browser.tabs().activeTab();
@@ -636,7 +636,7 @@ TEST_F(BrowserTest, TabsOpenAndCloseRepeatedly)
 // With software GL a view's texture is ordinary memory, about 3.7 MB at
 // this size. A closed tab that keeps its texture shows up as resident
 // memory that never comes back.
-TEST_F(BrowserTest, ClosedTabsReturnTheirTextures)
+TEST_F(ShellBrowserTest, ClosedTabsReturnTheirTextures)
 {
     auto residentMB = [] {
         long pages = 0, resident = 0;
@@ -667,7 +667,7 @@ TEST_F(BrowserTest, ClosedTabsReturnTheirTextures)
         << "grew by " << residentMB() - before << " MB";
 }
 
-TEST_F(BrowserTest, ClosingTheLastTabEndsTheLoop)
+TEST_F(ShellBrowserTest, ClosingTheLastTabEndsTheLoop)
 {
     open("<body></body>");
 
@@ -681,11 +681,11 @@ TEST_F(BrowserTest, ClosingTheLastTabEndsTheLoop)
 
 // The same browser with its tab strip and toolbar, which sit in the top
 // 76 pixels of the window.
-class BrowserUITest : public BrowserTest {
+class ShellBrowserUITest : public ShellBrowserTest {
 protected:
     enum { kUIHeight = 76 };
 
-    BrowserUITest()
+    ShellBrowserUITest()
     {
         m_hasUI = true;
     }
@@ -760,7 +760,7 @@ protected:
     }
 };
 
-TEST_F(BrowserUITest, ShowsStripAbovePage)
+TEST_F(ShellBrowserUITest, ShowsStripAbovePage)
 {
     std::string url = titledPage("First", "00ff00");
     openWithUI(url);
@@ -781,7 +781,7 @@ TEST_F(BrowserUITest, ShowsStripAbovePage)
     }));
 }
 
-TEST_F(BrowserUITest, PageSeesPositionsRelativeToItself)
+TEST_F(ShellBrowserUITest, PageSeesPositionsRelativeToItself)
 {
     openWithUI(
         page("<body style='margin:0'><script>"
@@ -796,7 +796,7 @@ TEST_F(BrowserUITest, PageSeesPositionsRelativeToItself)
         << evaluate("seen");
 }
 
-TEST_F(BrowserUITest, NewTabButtonOpensTabAndFocusesAddress)
+TEST_F(ShellBrowserUITest, NewTabButtonOpensTabAndFocusesAddress)
 {
     openWithUI(titledPage("First", "00ff00"));
     TabModel::TabId first = m_browser.tabs().activeTab();
@@ -815,7 +815,7 @@ TEST_F(BrowserUITest, NewTabButtonOpensTabAndFocusesAddress)
     EXPECT_EQ("", evaluateIn(first, "keys"));
 }
 
-TEST_F(BrowserUITest, AddressBarNavigatesActiveTab)
+TEST_F(ShellBrowserUITest, AddressBarNavigatesActiveTab)
 {
     openWithUI(titledPage("First", "00ff00"));
 
@@ -836,7 +836,7 @@ TEST_F(BrowserUITest, AddressBarNavigatesActiveTab)
         << evaluate("keys");
 }
 
-TEST_F(BrowserUITest, TypedHostNameGetsAScheme)
+TEST_F(ShellBrowserUITest, TypedHostNameGetsAScheme)
 {
     openWithUI(titledPage("First", "00ff00"));
 
@@ -852,7 +852,7 @@ TEST_F(BrowserUITest, TypedHostNameGetsAScheme)
 
 // Only a scheme at the start counts; a URL inside the query does not make
 // the text a URL, and neither does a port.
-TEST_F(BrowserUITest, TypedTextWithInnerURLGetsAScheme)
+TEST_F(ShellBrowserUITest, TypedTextWithInnerURLGetsAScheme)
 {
     openWithUI(titledPage("First", "00ff00"));
 
@@ -867,7 +867,7 @@ TEST_F(BrowserUITest, TypedTextWithInnerURLGetsAScheme)
     })) << activeTab().url;
 }
 
-TEST_F(BrowserUITest, TabStripSwitchesAndClosesTabs)
+TEST_F(ShellBrowserUITest, TabStripSwitchesAndClosesTabs)
 {
     openWithUI(titledPage("First", "ff0000"));
     TabModel::TabId first = m_browser.tabs().activeTab();
@@ -889,7 +889,7 @@ TEST_F(BrowserUITest, TabStripSwitchesAndClosesTabs)
     EXPECT_TRUE(runUntil([this] { return windowPixel(400, 300) == 0x0000ff; }));
 }
 
-TEST_F(BrowserUITest, BackAndForwardButtons)
+TEST_F(ShellBrowserUITest, BackAndForwardButtons)
 {
     openWithUI(titledPage("First", "ff0000"));
     EXPECT_EQ("true", evaluateUI("String(back.disabled)"));
@@ -914,7 +914,7 @@ TEST_F(BrowserUITest, BackAndForwardButtons)
     EXPECT_TRUE(runUntil([this] { return windowPixel(400, 300) == 0x0000ff; }));
 }
 
-TEST_F(BrowserUITest, ReloadButton)
+TEST_F(ShellBrowserUITest, ReloadButton)
 {
     openWithUI(titledPage("First", "ff0000"));
     evaluate("document.title = 'Changed'; window.marker = 1");
@@ -926,7 +926,7 @@ TEST_F(BrowserUITest, ReloadButton)
     })) << evaluate("String(window.marker) + document.title");
 }
 
-TEST_F(BrowserUITest, StripFollowsWindowWidth)
+TEST_F(ShellBrowserUITest, StripFollowsWindowWidth)
 {
     openWithUI(titledPage("First", "00ff00"));
 
@@ -940,7 +940,7 @@ TEST_F(BrowserUITest, StripFollowsWindowWidth)
     }));
 }
 
-TEST_F(BrowserUITest, StripScalesWithDevicePixelRatio)
+TEST_F(ShellBrowserUITest, StripScalesWithDevicePixelRatio)
 {
     Browser::Options options;
     options.width = 800;
@@ -959,7 +959,7 @@ TEST_F(BrowserUITest, StripScalesWithDevicePixelRatio)
     }));
 }
 
-TEST_F(BrowserUITest, StripDoesNotNavigateAway)
+TEST_F(ShellBrowserUITest, StripDoesNotNavigateAway)
 {
     openWithUI(titledPage("First", "00ff00"));
 
@@ -968,7 +968,7 @@ TEST_F(BrowserUITest, StripDoesNotNavigateAway)
     EXPECT_EQ("1", evaluateUI("tabCount()"));
 }
 
-TEST_F(BrowserUITest, PageCannotReachShellCommands)
+TEST_F(ShellBrowserUITest, PageCannotReachShellCommands)
 {
     openWithUI(titledPage("First", "00ff00"));
     EXPECT_EQ("undefined", evaluate("typeof shell"));

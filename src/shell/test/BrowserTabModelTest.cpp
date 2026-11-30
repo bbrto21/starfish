@@ -48,7 +48,7 @@ namespace {
 
 } // namespace
 
-TEST(BrowserTabModelTest, StartsEmpty)
+TEST(ShellBrowserTabModelTest, StartsEmpty)
 {
     TabModel model;
     EXPECT_TRUE(model.tabs().empty());
@@ -56,7 +56,7 @@ TEST(BrowserTabModelTest, StartsEmpty)
     EXPECT_FALSE(model.hasTab(1));
 }
 
-TEST(BrowserTabModelTest, AddedTabBecomesActive)
+TEST(ShellBrowserTabModelTest, AddedTabBecomesActive)
 {
     TabModel model;
     TabModel::TabId first = model.addTab("https://a.test/");
@@ -72,7 +72,7 @@ TEST(BrowserTabModelTest, AddedTabBecomesActive)
     EXPECT_FALSE(model.tab(first).isLoading);
 }
 
-TEST(BrowserTabModelTest, ActivateTab)
+TEST(ShellBrowserTabModelTest, ActivateTab)
 {
     TabModel model;
     TabModel::TabId first = model.addTab("a");
@@ -84,7 +84,7 @@ TEST(BrowserTabModelTest, ActivateTab)
     EXPECT_EQ(first, model.activeTab());
 }
 
-TEST(BrowserTabModelTest, ClosingActiveTabActivatesNeighbour)
+TEST(ShellBrowserTabModelTest, ClosingActiveTabActivatesNeighbour)
 {
     TabModel model;
     TabModel::TabId first = model.addTab("a");
@@ -105,7 +105,7 @@ TEST(BrowserTabModelTest, ClosingActiveTabActivatesNeighbour)
     EXPECT_TRUE(model.tabs().empty());
 }
 
-TEST(BrowserTabModelTest, ClosingInactiveTabKeepsActiveTab)
+TEST(ShellBrowserTabModelTest, ClosingInactiveTabKeepsActiveTab)
 {
     TabModel model;
     TabModel::TabId first = model.addTab("a");
@@ -117,7 +117,7 @@ TEST(BrowserTabModelTest, ClosingInactiveTabKeepsActiveTab)
     EXPECT_FALSE(model.hasTab(first));
 }
 
-TEST(BrowserTabModelTest, IdsAreNotReused)
+TEST(ShellBrowserTabModelTest, IdsAreNotReused)
 {
     TabModel model;
     TabModel::TabId first = model.addTab("a");
@@ -125,7 +125,7 @@ TEST(BrowserTabModelTest, IdsAreNotReused)
     EXPECT_NE(first, model.addTab("b"));
 }
 
-TEST(BrowserTabModelTest, ObserverSeesListAndActiveChanges)
+TEST(ShellBrowserTabModelTest, ObserverSeesListAndActiveChanges)
 {
     TabModel model;
     CountingObserver observer;
@@ -148,7 +148,7 @@ TEST(BrowserTabModelTest, ObserverSeesListAndActiveChanges)
     EXPECT_EQ(0, observer.tabUpdatedCount);
 }
 
-TEST(BrowserTabModelTest, ObserverSeesTabUpdatesOnlyOnChange)
+TEST(ShellBrowserTabModelTest, ObserverSeesTabUpdatesOnlyOnChange)
 {
     TabModel model;
     CountingObserver observer;
