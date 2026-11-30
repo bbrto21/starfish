@@ -77,7 +77,7 @@ texture of one view; a view is one `WebContainer`.
  X window (BrowserWindow)
 +----------------------------------------------------------+
 | [ Tab A ][ Tab B* ][ Tab C ] [+]                          |  tab strip view
-| [<] [>] [R] [ address bar                               ] |  ui/index.html, 76 CSS px
+| [<] [>] [R] [ address bar                               ] |  ui/ui.html, 76 CSS px
 +----------------------------------------------------------+
 |                                                          |
 |                                                          |
@@ -97,7 +97,7 @@ screen. The others stay alive, paused, with their last frame:
  tab A  View ---- page A -------- context A ---> texture A     paused, not drawn
  tab B  View ---- page B -------- context B ---> texture B --+
  tab C  View ---- page C -------- context C ---> texture C   |  paused, not drawn
- strip  View ---- ui/index.html - context U ---> texture U --+
+ strip  View ---- ui/ui.html - context U ---> texture U --+
                                                              |
                     contexts share textures with             v
                     the compositor's context           Compositor
@@ -332,7 +332,7 @@ on to a page. Everything else goes to `InputRouter`:
 
 ## Tab strip
 
-`ui/index.html` is loaded from disk at start-up into a view above the
+`ui/ui.html` is loaded from disk at start-up into a view above the
 pages, so it can be edited without rebuilding. By default it is found by
 walking up from the executable to the `src/shell/browser/ui` of the source
 tree it was built in; a build that is moved away from its tree needs

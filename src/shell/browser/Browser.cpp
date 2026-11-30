@@ -36,7 +36,7 @@ namespace StarfishShell {
 
 namespace {
 
-    // The height of browser/ui/index.html in CSS pixels: its tab row and its
+    // The height of browser/ui/ui.html in CSS pixels: its tab row and its
     // toolbar.
     const unsigned kUIHeight = 76;
 
@@ -136,7 +136,7 @@ std::string Browser::findUIDirectory()
     while ((slash = directory.rfind('/')) != std::string::npos && slash > 0) {
         directory.erase(slash);
         std::string candidate = directory + "/src/shell/browser/ui";
-        if (access((candidate + "/index.html").c_str(), R_OK) == 0) {
+        if (access((candidate + "/ui.html").c_str(), R_OK) == 0) {
             return candidate;
         }
     }
@@ -146,7 +146,7 @@ std::string Browser::findUIDirectory()
 bool Browser::createUIView(const std::string& uiDir)
 {
     std::string directory = uiDir.empty() ? findUIDirectory() : uiDir;
-    std::string page = directory + "/index.html";
+    std::string page = directory + "/ui.html";
     char resolved[PATH_MAX];
     if (directory.empty() || !realpath(page.c_str(), resolved)) {
         fprintf(stderr,
