@@ -252,6 +252,25 @@ TEST_F(BrowserTest, KeysReachFocusedPage)
     EXPECT_EQ("ab", evaluate("field.value"));
 }
 
+TEST_F(BrowserTest, KeypadKeysAreKeys)
+{
+    open(
+        "<body><input id='field'><script>"
+        "var keys = '';"
+        "onkeydown = function(e) { keys += e.key + ' '; };"
+        "field.focus();"
+        "</script></body>");
+
+    for (KeySym keysym : { XK_KP_Enter, XK_KP_Left, XK_KP_Home }) {
+        sendKey(KeyPress, keysym);
+        sendKey(KeyRelease, keysym);
+    }
+    EXPECT_TRUE(runUntil([this] {
+        return evaluate("keys") == "Enter ArrowLeft Home ";
+    })) << evaluate("keys");
+    EXPECT_EQ("", evaluate("field.value"));
+}
+
 TEST_F(BrowserTest, PageFollowsWindowSize)
 {
     open("<body style='margin:0;background:%2300ff00'></body>");

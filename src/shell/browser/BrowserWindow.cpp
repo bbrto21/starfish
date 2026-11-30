@@ -44,32 +44,44 @@ namespace {
         case XK_BackSpace:
             return LWE::KeyValue::BackspaceKey;
         case XK_Tab:
+        case XK_KP_Tab:
         // Shift+Tab.
         case XK_ISO_Left_Tab:
             return LWE::KeyValue::TabKey;
         case XK_Return:
+        case XK_KP_Enter:
             return LWE::KeyValue::EnterKey;
         case XK_Escape:
             return LWE::KeyValue::EscapeKey;
         case XK_Left:
+        case XK_KP_Left:
             return LWE::KeyValue::ArrowLeftKey;
         case XK_Up:
+        case XK_KP_Up:
             return LWE::KeyValue::ArrowUpKey;
         case XK_Right:
+        case XK_KP_Right:
             return LWE::KeyValue::ArrowRightKey;
         case XK_Down:
+        case XK_KP_Down:
             return LWE::KeyValue::ArrowDownKey;
         case XK_Delete:
+        case XK_KP_Delete:
             return LWE::KeyValue::DeleteKey;
         case XK_Insert:
+        case XK_KP_Insert:
             return LWE::KeyValue::InsertKey;
         case XK_Home:
+        case XK_KP_Home:
             return LWE::KeyValue::HomeKey;
         case XK_End:
+        case XK_KP_End:
             return LWE::KeyValue::EndKey;
         case XK_Page_Up:
+        case XK_KP_Page_Up:
             return LWE::KeyValue::PageUpKey;
         case XK_Page_Down:
+        case XK_KP_Page_Down:
             return LWE::KeyValue::PageDownKey;
         case XK_Shift_L:
             return LWE::KeyValue::ShiftLeftKey;
@@ -380,7 +392,10 @@ void BrowserWindow::handleKeyEvent(XEvent& event)
         m_client.keyChanged(
             static_cast<LWE::KeyValue>(static_cast<unsigned char>(text[0])),
             isPressed, modifiers);
-    } else if (length > 0 && isPressed) {
+    } else if (length > 0 && isPressed &&
+               !iscntrl(static_cast<unsigned char>(text[0]))) {
+        // Not a control character: that is a key this table does not
+        // know, not text.
         m_client.textCommitted(std::string(text, length));
     }
 }
