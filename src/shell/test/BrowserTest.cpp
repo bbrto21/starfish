@@ -29,6 +29,7 @@
 #include <chrono>
 #include <glib.h>
 #include <functional>
+#include <random>
 #include <string>
 
 // After gtest: Xlib defines None, Bool and Status as macros.
@@ -814,6 +815,109 @@ protected:
         return m_browser.tabs().tab(m_browser.tabs().activeTab());
     }
 };
+
+// Commands, pointer and key input, resizes and navigations in an arbitrary
+// order and without waiting for one to finish before the next: nothing may
+// bring the browser down or leave it unable to show a page.
+TEST_F(ShellBrowserUITest, RandomInputKeepsTheBrowserWorking)
+{
+    openWithUI(titledPage("One", "ff0000"));
+    // A fixed seed, so a failure can be run again.
+    std::mt19937 random(1);
+    auto pick = [&random](int n) { return static_cast<int>(random() % n); };
+    const std::string pages[] = {
+        titledPage("Plain", "00ff00"),
+        page("<title>Text</title><body><input autofocus><textarea></textarea>"
+             "<p>Some text to lay out and paint.</p><div style='height:3000px'>"
+             "tall</div></body>"),
+        page("<title>Anim</title><body><div id=d style='width:50px;height:50px;"
+             "background:blue;position:absolute'></div><script>var x=0;"
+             "function f(){x=(x+3)%25300;d.style.left=x+'px';"
+             "requestAnimationFrame(f);}f();setInterval(function(){"
+             "document.title='t'+x;},30);</script></body>"),
+        "about:blank",
+    };
+    int width = 800, height = 400;
+    for (int i = 0; i < 400; i++) {
+        size_t tabs = m_browser.tabs().tabs().size();
+        int action = pick(11);
+        ASSERT_GT(tabs, 0u) << "after " << i << " actions";
+        switch (action) {
+        case 0:
+            if (tabs < 8) {
+                command(XK_t);
+            }
+            break;
+        case 1:
+            // Not down to the last tab, also if a click on a close button
+            // is still on its way.
+            if (tabs > 2) {
+                command(XK_w);
+            }
+            break;
+        case 2:
+            command(XK_Tab);
+            break;
+        case 3:
+            width = 300 + pick(700);
+            height = 200 + pick(500);
+            XResizeWindow(m_display, m_browser.window().nativeHandle(), width,
+                          height);
+            XFlush(m_display);
+            break;
+        case 4: {
+            int x = pick(width), y = pick(height);
+            if (y < kUIHeight && tabs <= 2) {
+                break;
+            }
+            sendButton(ButtonPress, 1, x, y);
+            sendButton(ButtonRelease, 1, x, y);
+            break;
+        }
+        case 5:
+            sendKey(KeyPress, XK_a);
+            sendKey(KeyRelease, XK_a);
+            break;
+        case 6: {
+            XEvent motion = {};
+            motion.xmotion.type = MotionNotify;
+            motion.xmotion.x = pick(width);
+            motion.xmotion.y = pick(height);
+            motion.xmotion.same_screen = True;
+            send(motion, PointerMotionMask);
+            break;
+        }
+        case 7: {
+            int x = pick(width), y = kUIHeight + pick(100);
+            unsigned button = 4 + pick(2);
+            sendButton(ButtonPress, button, x, y);
+            sendButton(ButtonRelease, button, x, y);
+            break;
+        }
+        case 8:
+            command(XK_l);
+            break;
+        case 9:
+            if (m_browser.activeView()) {
+                m_browser.activeView()->container()->LoadURL(pages[pick(4)]);
+            }
+            break;
+        case 10:
+            if (tabs < 8) {
+                m_browser.newTab(pages[pick(4)]);
+            }
+            break;
+        }
+        m_browser.run(0.005 + pick(3) * 0.01);
+    }
+
+    XResizeWindow(m_display, m_browser.window().nativeHandle(), 800, 400);
+    XFlush(m_display);
+    newTab(titledPage("Last", "00ff00"));
+    EXPECT_TRUE(
+        runUntil([this] { return windowPixel(400, 300) == 0x00ff00; }, 10));
+    EXPECT_TRUE(waitForUI("activeTitle()", "Last"));
+}
 
 TEST_F(ShellBrowserUITest, ShowsStripAbovePage)
 {
