@@ -298,6 +298,41 @@ TEST_F(BrowserTest, HeldModifierFollowsTheKeys)
     })) << evaluateIn(first, "keys");
 }
 
+// Input the engine has queued for a view must not outlive it.
+TEST_F(BrowserTest, ClosingTabWithQueuedInput)
+{
+    open("<body style='margin:0;background:%23ff0000'></body>");
+    newTab(colorPage("00ff00"));
+
+    // All in one batch of X events: keys and a pointer move for the page,
+    // then the command that closes it.
+    sendKey(KeyPress, XK_a);
+    sendKey(KeyRelease, XK_a);
+    XEvent motion = {};
+    motion.xmotion.type = MotionNotify;
+    motion.xmotion.x = 100;
+    motion.xmotion.y = 100;
+    motion.xmotion.same_screen = True;
+    send(motion, PointerMotionMask);
+    sendKey(KeyPress, XK_Control_L);
+    command(XK_w);
+    sendKey(KeyRelease, XK_Control_L, ControlMask);
+
+    ASSERT_TRUE(
+        runUntil([this] { return m_browser.tabs().tabs().size() == 1; }));
+    EXPECT_TRUE(showsColor(0xff0000));
+
+    // The same without the X events in between.
+    TabModel::TabId tab = newTab(colorPage("00ff00"));
+    LWE::WebContainer* container = m_browser.viewOf(tab)->container();
+    container->DispatchKeyDownEvent(LWE::KeyValue::AKey);
+    container->DispatchMouseMoveEvent(LWE::MouseButtonValue::NoButton,
+                                      LWE::MouseButtonsValue::NoButtonDown, 10,
+                                      10);
+    ASSERT_TRUE(m_browser.closeTab(tab));
+    EXPECT_TRUE(showsColor(0xff0000));
+}
+
 TEST_F(BrowserTest, PageSettingsApplyToEveryTab)
 {
     Browser::Options options;
