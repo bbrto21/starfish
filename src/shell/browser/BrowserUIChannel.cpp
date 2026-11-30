@@ -151,7 +151,7 @@ void BrowserUIChannel::addCommand(
 
 void BrowserUIChannel::evaluate(const std::string& script)
 {
-    if (m_isReady) {
+    if (m_isReady && m_container) {
         m_container->EvaluateJavaScript(script, [](const std::string&) {});
     }
 }

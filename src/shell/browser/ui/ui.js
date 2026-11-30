@@ -14,6 +14,10 @@
 var browserUI = (function() {
     var tabs = [];
     var activeId = 0;
+    // The element of each tab, by tab id. A tab keeps its element while
+    // its state changes: an element replaced between a button going down
+    // and coming up on it would lose the click.
+    var tabElements = {};
 
     var tabsElement = document.getElementById('tabs');
     var address = document.getElementById('address');
@@ -38,15 +42,18 @@ var browserUI = (function() {
         return tab.title || tab.url || 'New tab';
     }
 
-    function createTabElement(tab) {
-        var element = document.createElement('div');
+    function updateTabElement(element, tab) {
         element.className = 'tab' + (tab.id === activeId ? ' active' : '') +
             (tab.isLoading ? ' loading' : '');
+        element.firstChild.textContent = tabLabel(tab);
+    }
+
+    function createTabElement(tab) {
+        var element = document.createElement('div');
         element.setAttribute('data-tab', tab.id);
 
         var title = document.createElement('span');
         title.className = 'title';
-        title.textContent = tabLabel(tab);
         element.appendChild(title);
 
         var close = document.createElement('button');
@@ -67,11 +74,25 @@ var browserUI = (function() {
     }
 
     function renderTabs() {
-        while (tabsElement.firstChild) {
-            tabsElement.removeChild(tabsElement.firstChild);
-        }
+        var shown = {};
         for (var i = 0; i < tabs.length; i++) {
-            tabsElement.appendChild(createTabElement(tabs[i]));
+            var tab = tabs[i];
+            var element = tabElements[tab.id];
+            if (!element) {
+                element = tabElements[tab.id] = createTabElement(tab);
+            }
+            updateTabElement(element, tab);
+            shown[tab.id] = true;
+            var current = tabsElement.children[i];
+            if (current !== element) {
+                tabsElement.insertBefore(element, current || null);
+            }
+        }
+        for (var id in tabElements) {
+            if (!shown[id]) {
+                tabsElement.removeChild(tabElements[id]);
+                delete tabElements[id];
+            }
         }
     }
 

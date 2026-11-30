@@ -198,10 +198,7 @@ BrowserWindow::BrowserWindow(Client& client)
 
 BrowserWindow::~BrowserWindow()
 {
-    if (m_eventSource) {
-        g_source_destroy(m_eventSource);
-        g_source_unref(m_eventSource);
-    }
+    stopEvents();
     if (m_inputContext) {
         XDestroyIC(m_inputContext);
     }
@@ -251,7 +248,7 @@ bool BrowserWindow::init(const char* title, unsigned width, unsigned height,
     XSelectInput(m_display, m_window,
                  StructureNotifyMask | ExposureMask | ButtonPressMask |
                      ButtonReleaseMask | PointerMotionMask | KeyPressMask |
-                     KeyReleaseMask);
+                     KeyReleaseMask | FocusChangeMask);
     XStoreName(m_display, m_window, title);
 
     // Lets the window manager ask for a close instead of killing the
@@ -286,8 +283,18 @@ bool BrowserWindow::init(const char* title, unsigned width, unsigned height,
     return true;
 }
 
+void BrowserWindow::stopEvents()
+{
+    if (m_eventSource) {
+        g_source_destroy(m_eventSource);
+        g_source_unref(m_eventSource);
+        m_eventSource = nullptr;
+    }
+}
+
 void BrowserWindow::setInputMethodActive(bool isActive)
 {
+    m_isInputMethodActive = isActive;
     if (!m_inputContext) {
         return;
     }
@@ -346,6 +353,9 @@ void BrowserWindow::dispatchPendingEvents()
         case KeyPress:
         case KeyRelease:
             handleKeyEvent(event);
+            break;
+        case FocusOut:
+            m_client.windowLostFocus();
             break;
         case ClientMessage:
             if (static_cast<unsigned long>(event.xclient.data.l[0]) ==

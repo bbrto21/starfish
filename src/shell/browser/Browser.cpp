@@ -70,14 +70,24 @@ Browser::Browser()
     : m_uiChannel(*this)
 {
     m_tabs.setObserver(this);
+    m_inputRouter.setFocusObserver([this] { updateInputMethod(); });
 }
 
 Browser::~Browser()
 {
+    // Destroying a view runs what is still queued for its page, on the
+    // loop that also delivers the window's events and the commands of the
+    // tab strip. Neither may reach a browser that is being taken apart.
+    if (m_window) {
+        m_window->stopEvents();
+    }
+    m_uiChannel.disconnect();
     // Views before the compositor they render with, the compositor before
     // the window it draws into.
     m_inputRouter.setVisibleViews({});
-    m_views.clear();
+    std::vector<TabView> views;
+    views.swap(m_views);
+    views.clear();
     m_uiView.reset();
     m_compositor.reset();
     m_window.reset();
@@ -130,6 +140,10 @@ bool Browser::init(const Options& options)
 
 int Browser::run(double timeoutInSec)
 {
+    // The last tab may have been closed before the loop was started.
+    if (m_tabs.tabs().empty()) {
+        return 0;
+    }
     return m_appLoop->start(timeoutInSec);
 }
 
@@ -181,6 +195,7 @@ bool Browser::createUIView(const std::string& uiDir)
     }
     LWE::WebContainer* container = m_uiView->container();
     m_uiChannel.connect(container);
+    watchTextInput(m_uiView.get());
     // The UI view shows the UI page and nothing else.
     container->RegisterShouldOverrideUrlLoadingHandler(
         [url](LWE::WebContainer*, const std::string& target) {
@@ -229,10 +244,7 @@ TabModel::TabId Browser::newTab(const std::string& url)
             m_tabs.setLoading(tab, false);
             updateHistoryState(tab);
         });
-    container->RegisterOnShowSoftwareKeyboardIfPossibleHandler(
-        [this](LWE::WebContainer*) { m_window->setInputMethodActive(true); });
-    container->RegisterOnHideSoftwareKeyboardIfPossibleHandler(
-        [this](LWE::WebContainer*) { m_window->setInputMethodActive(false); });
+    watchTextInput(view.get());
     container->LoadURL(url);
 
     m_views.push_back(TabView{ tab, std::move(view) });
@@ -334,6 +346,30 @@ void Browser::focusAddress()
     if (m_uiView) {
         m_inputRouter.setFocusedView(m_uiView.get());
         m_uiChannel.sendFocusAddress();
+    }
+}
+
+void Browser::watchTextInput(View* view)
+{
+    // A page also reports these while another view has the focus, when it
+    // navigates in a background tab for one.
+    view->container()->RegisterOnShowSoftwareKeyboardIfPossibleHandler(
+        [this, view](LWE::WebContainer*) {
+            view->setWantsTextInput(true);
+            updateInputMethod();
+        });
+    view->container()->RegisterOnHideSoftwareKeyboardIfPossibleHandler(
+        [this, view](LWE::WebContainer*) {
+            view->setWantsTextInput(false);
+            updateInputMethod();
+        });
+}
+
+void Browser::updateInputMethod()
+{
+    if (m_window) {
+        View* view = m_inputRouter.focusedView();
+        m_window->setInputMethodActive(view && view->wantsTextInput());
     }
 }
 
@@ -527,6 +563,11 @@ void Browser::windowExposed()
 void Browser::windowCloseRequested()
 {
     quit();
+}
+
+void Browser::windowLostFocus()
+{
+    m_inputRouter.releaseModifiers();
 }
 
 void Browser::pointerMoved(int x, int y)

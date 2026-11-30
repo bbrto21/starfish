@@ -77,6 +77,14 @@ public:
         m_isReady = isReady;
     }
 
+    // Commands still waiting for their turn are dropped, and so are the
+    // ones the page sends from now on.
+    void disconnect()
+    {
+        *m_isAlive = false;
+        m_container = nullptr;
+    }
+
     void sendTabsChanged(const TabModel& tabs);
     void sendTabUpdated(const TabModel::Tab& tab);
     void sendFocusAddress();

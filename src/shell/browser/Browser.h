@@ -139,6 +139,10 @@ private:
     void activateNeighbourTab(int offset);
     // Puts the caret in the address bar of the UI.
     void focusAddress();
+    // Follows what the page of `view` says about wanting text input.
+    void watchTextInput(View* view);
+    // The input method is on while the focused view wants text input.
+    void updateInputMethod();
     void updateHistoryState(TabModel::TabId tab);
     // True when the key is one of the keyboard commands, which the page
     // then does not see.
@@ -162,6 +166,7 @@ private:
     void windowResized(unsigned width, unsigned height) override;
     void windowExposed() override;
     void windowCloseRequested() override;
+    void windowLostFocus() override;
     void pointerMoved(int x, int y) override;
     void pointerButtonChanged(int x, int y, bool isPressed) override;
     void wheelScrolled(int x, int y, int delta) override;

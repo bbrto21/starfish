@@ -77,6 +77,18 @@ public:
         return m_hasFrame;
     }
 
+    // Whether the page has asked for text input, which it does while a
+    // text field of it has the focus.
+    void setWantsTextInput(bool wantsTextInput)
+    {
+        m_wantsTextInput = wantsTextInput;
+    }
+
+    bool wantsTextInput() const
+    {
+        return m_wantsTextInput;
+    }
+
     LWE::WebContainer* container()
     {
         return m_container;
@@ -99,6 +111,7 @@ private:
     // The texture currently attached to m_framebuffer.
     unsigned m_attachedTexture = 0;
     bool m_hasFrame = false;
+    bool m_wantsTextInput = false;
     bool m_isPaused = false;
 };
 

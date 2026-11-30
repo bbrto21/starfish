@@ -52,6 +52,8 @@ public:
         // The window content was lost and must be drawn again.
         virtual void windowExposed() = 0;
         virtual void windowCloseRequested() = 0;
+        // Keys go to another window from now on.
+        virtual void windowLostFocus() = 0;
         virtual void pointerMoved(int x, int y) = 0;
         // The primary button.
         virtual void pointerButtonChanged(int x, int y, bool isPressed) = 0;
@@ -94,6 +96,14 @@ public:
     // Whether key presses go through the input method.
     void setInputMethodActive(bool isActive);
 
+    bool isInputMethodActive() const
+    {
+        return m_isInputMethodActive;
+    }
+
+    // No event reaches the client after this.
+    void stopEvents();
+
 private:
     struct EventSource;
 
@@ -109,6 +119,7 @@ private:
     _GSource* m_eventSource = nullptr;
     unsigned m_width = 0;
     unsigned m_height = 0;
+    bool m_isInputMethodActive = true;
 };
 
 } // namespace StarfishShell

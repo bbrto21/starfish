@@ -22,6 +22,7 @@
 
 #include "PlatformIntegrationData.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,16 @@ public:
         return m_focusedView;
     }
 
+    // Called whenever another view, or none, gets the keys.
+    void setFocusObserver(const std::function<void()>& observer)
+    {
+        m_focusObserver = observer;
+    }
+
+    // The window stopped getting keys: the releases of the modifiers that
+    // are down go elsewhere, so the focused view is sent them here.
+    void releaseModifiers();
+
     // Positions are in window pixels, origin at the top left.
     void pointerMoved(int x, int y);
     void pointerButtonChanged(int x, int y, bool isPressed);
@@ -74,6 +85,7 @@ private:
     // press; Control would otherwise stay down in a page for good after
     // a command such as Ctrl+T took the keys away.
     std::vector<LWE::KeyValue> m_heldModifiers;
+    std::function<void()> m_focusObserver;
 };
 
 } // namespace StarfishShell

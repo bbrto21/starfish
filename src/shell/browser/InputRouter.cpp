@@ -53,7 +53,21 @@ void InputRouter::moveKeysTo(View* view)
             view->container()->DispatchKeyDownEvent(key);
         }
     }
+    bool isChanged = m_focusedView != view;
     m_focusedView = view;
+    if (isChanged && m_focusObserver) {
+        m_focusObserver();
+    }
+}
+
+void InputRouter::releaseModifiers()
+{
+    if (m_focusedView) {
+        for (LWE::KeyValue key : m_heldModifiers) {
+            m_focusedView->container()->DispatchKeyUpEvent(key);
+        }
+    }
+    m_heldModifiers.clear();
 }
 
 void InputRouter::setVisibleViews(const std::vector<View*>& views)

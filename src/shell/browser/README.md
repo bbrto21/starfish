@@ -328,6 +328,13 @@ on to a page. Everything else goes to `InputRouter`:
 - A press gives its view the focus. The view keeps the pointer until the
   button is released, so a drag that leaves it still ends in it.
 - Keys and committed input-method text go to the focused view.
+- The input method is on while the focused view has a text field focused.
+  Every view reports when its page starts and stops wanting text, a page
+  in a background tab too (it stops on each navigation), so the reports
+  are kept per view and only the focused view's counts.
+- When the window loses the keyboard focus, the modifier keys that are
+  down are released in the focused view; their real releases go to
+  another window.
 
 ## Tab strip
 
@@ -349,7 +356,9 @@ A tab is `{ id, url, title, isLoading, canGoBack, canGoForward }`.
 - A command is run on a later turn of the main loop, not inside the page's
   call, so it may create and destroy views.
 - The `shell` object exists only in the tab strip's view. Pages cannot
-  reach it, and the tab strip's view refuses to navigate anywhere else.
+  reach it. A navigation of the tab strip's view by `location.href` or
+  `location.assign()` is refused; `location.replace()` is not, because the
+  engine asks the embedder only for the former.
 - Text sent to the page is escaped as a JavaScript string literal; page
   titles and URLs are untrusted.
 
@@ -387,6 +396,10 @@ would run into as well:
 
 - The API has no callback for a title change. A tab's title is read when a
   load finishes, so a later change to `document.title` is not shown.
+- Nothing is reported for a navigation within a document (a fragment
+  link, `history.pushState`): the page-started and page-loaded callbacks
+  are not called. A tab's URL and its back and forward state are read in
+  those callbacks, so they are stale until the next full load.
 - The engine has no notion of a view having the system focus.
   `WebContainer::Focus()` does nothing and `Blur()` makes the page drop its
   focused element, so moving the focus between the tab strip and a page
@@ -401,5 +414,4 @@ Limits of this implementation:
 - A resized view is left out of the composite, so its rectangle is blank,
   until its page has painted at the new size.
 - Every frame of a visible view recomposites the whole window.
-- The tab strip page rebuilds all its tab elements on every tab update.
 - Not tried under a window manager; tests run on a bare Xvfb display.

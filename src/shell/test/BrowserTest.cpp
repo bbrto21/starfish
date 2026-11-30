@@ -300,6 +300,28 @@ TEST_F(ShellBrowserTest, HeldModifierFollowsTheKeys)
     })) << evaluateIn(first, "keys");
 }
 
+// The release of a modifier goes to whichever window has the keys by then.
+TEST_F(ShellBrowserTest, ModifierIsReleasedWhenTheWindowLosesFocus)
+{
+    open(
+        "<body><script>"
+        "var keys = '';"
+        "onkeydown = function(e) {"
+        "  if (e.key == 'a') keys += 'a:' + e.ctrlKey + ' '; };"
+        "</script></body>");
+
+    sendKey(KeyPress, XK_Control_L);
+    XEvent focus = {};
+    focus.xfocus.type = FocusOut;
+    focus.xfocus.mode = NotifyNormal;
+    focus.xfocus.detail = NotifyNonlinear;
+    send(focus, FocusChangeMask);
+    sendKey(KeyPress, XK_a);
+    sendKey(KeyRelease, XK_a);
+    EXPECT_TRUE(runUntil([&] { return evaluate("keys") == "a:false "; }))
+        << evaluate("keys");
+}
+
 // Input the engine has queued for a view must not outlive it.
 TEST_F(ShellBrowserTest, ClosingTabWithQueuedInput)
 {
@@ -337,7 +359,8 @@ TEST_F(ShellBrowserTest, ClosingTabWithQueuedInput)
 
 // Destroying a view runs what is still queued for it, and with that the
 // loop the window's events come from: a command can arrive while a tab is
-// being closed.
+// being closed. Whether this one does depends on when the X server
+// delivers it; StripCommandArrivingWhileATabCloses always does.
 TEST_F(ShellBrowserTest, CommandArrivingWhileATabCloses)
 {
     open(colorPage("ff0000"));
@@ -387,6 +410,27 @@ TEST_F(ShellBrowserTest, LastTabClosedWhileAnotherCloses)
               std::chrono::seconds(5));
     EXPECT_TRUE(close.isDone);
     EXPECT_TRUE(m_browser.tabs().tabs().empty());
+}
+
+TEST_F(ShellBrowserTest, RunEndsAtOnceWithoutTabs)
+{
+    open("<body></body>");
+    ASSERT_TRUE(m_browser.closeTab(m_browser.tabs().activeTab()));
+
+    auto start = std::chrono::steady_clock::now();
+    m_browser.run(10);
+    EXPECT_LT(std::chrono::steady_clock::now() - start,
+              std::chrono::seconds(5));
+}
+
+TEST_F(ShellBrowserTest, FailedLoadStopsLoading)
+{
+    open("<body></body>");
+    TabModel::TabId tab =
+        m_browser.newTab("file:///nonexistent/starfish_browser_test.html");
+    ASSERT_NE(TabModel::kNoTab, tab);
+    EXPECT_TRUE(
+        runUntil([&] { return !m_browser.tabs().tab(tab).isLoading; }, 5));
 }
 
 TEST_F(ShellBrowserTest, PageSettingsApplyToEveryTab)
@@ -1116,6 +1160,117 @@ TEST_F(ShellBrowserUITest, StripScalesWithDevicePixelRatio)
         return windowPixel(790, 6) == 0xdee1e6 &&
                windowPixel(400, 2 * kUIHeight + 1) == 0x00ff00;
     }));
+}
+
+// Destroying the views runs the main loop, and with it a command that was
+// still waiting for its turn.
+TEST_F(ShellBrowserUITest, CommandQueuedWhenTheBrowserEnds)
+{
+    openWithUI(titledPage("First", "00ff00"));
+
+    evaluateUI("shell.newTab('')");
+    // Something queued for each view, so that destroying it has work to
+    // finish.
+    m_browser.activeView()->container()->DispatchKeyDownEvent(
+        LWE::KeyValue::AKey);
+    m_browser.uiView()->container()->DispatchKeyDownEvent(LWE::KeyValue::AKey);
+    // The browser ends with the test.
+}
+
+// The strip is sent a tab's new state while the button is held on its
+// close button; the click must still count.
+TEST_F(ShellBrowserUITest, CloseButtonWorksWhileTheTabUpdates)
+{
+    openWithUI(titledPage("First", "00ff00"));
+    TabModel::TabId second = newTab(titledPage("Second", "0000ff"));
+    ASSERT_TRUE(waitForUI("tabCount()", "2"));
+
+    std::string id = std::to_string(second);
+    std::string position =
+        evaluateUI("center(\".tab[data-tab='" + id + "'] .close\")");
+    size_t comma = position.find(',');
+    ASSERT_NE(std::string::npos, comma) << position;
+    int x = std::stoi(position.substr(0, comma));
+    int y = std::stoi(position.substr(comma + 1));
+
+    sendButton(ButtonPress, 1, x, y);
+    runUntil([] { return false; }, 0.2);
+    evaluateUI("browserUI.tabUpdated({id:" + id +
+               ",url:'u',title:'Renamed',isLoading:true,canGoBack:false,"
+               "canGoForward:false})");
+    ASSERT_TRUE(waitForUI("activeTitle()", "Renamed"));
+    sendButton(ButtonRelease, 1, x, y);
+
+    EXPECT_TRUE(waitForUI("tabCount()", "1"));
+}
+
+// Titles come from pages; whatever is in one reaches the strip as text.
+TEST_F(ShellBrowserUITest, TitleWithScriptSyntaxIsShownAsText)
+{
+    openWithUI(titledPage("First", "00ff00"));
+    // a"b\c'</script><b> and the line separator U+2028, which ends a line
+    // in script source.
+    newTab(page("<title>a%22b%5Cc'%3C/script%3E%3Cb%3E%E2%80%A8z</title>"
+                "<body></body>"));
+    EXPECT_TRUE(waitForUI("encodeURIComponent(activeTitle())",
+                          "a%22b%5Cc'%3C%2Fscript%3E%3Cb%3E%E2%80%A8z"))
+        << evaluateUI("encodeURIComponent(activeTitle())");
+    EXPECT_EQ("2", evaluateUI("tabCount()"));
+}
+
+// A command of the strip waits for its turn on the main loop, which a
+// closing tab runs: the second close happens inside the first.
+TEST_F(ShellBrowserUITest, StripCommandArrivingWhileATabCloses)
+{
+    openWithUI(titledPage("First", "00ff00"));
+    TabModel::TabId second = newTab(titledPage("Second", "0000ff"));
+    TabModel::TabId third = newTab(titledPage("Third", "ff0000"));
+    ASSERT_TRUE(waitForUI("tabCount()", "3"));
+
+    evaluateUI("shell.closeTab('" + std::to_string(second) + "')");
+    m_browser.viewOf(third)->container()->DispatchKeyDownEvent(
+        LWE::KeyValue::AKey);
+    ASSERT_TRUE(m_browser.closeTab(third));
+    EXPECT_EQ(1u, m_browser.tabs().tabs().size());
+
+    EXPECT_TRUE(waitForUI("tabCount()", "1"));
+    EXPECT_TRUE(waitForUI("activeTitle()", "First"));
+    EXPECT_TRUE(
+        runUntil([this] { return windowPixel(400, 300) == 0x00ff00; }, 5));
+}
+
+// The input method is on for the view that has the keys, when that view
+// has a text field focused; what other views report does not change it.
+TEST_F(ShellBrowserUITest, InputMethodFollowsTheFocusedView)
+{
+    openWithUI(page("<title>Form</title><body><input id='i'></body>"));
+    TabModel::TabId first = m_browser.tabs().activeTab();
+    auto isActive = [this] {
+        return m_browser.window().isInputMethodActive();
+    };
+    auto isInactive = [this] {
+        return !m_browser.window().isInputMethodActive();
+    };
+
+    EXPECT_TRUE(runUntil(isInactive, 5));
+    evaluate("i.focus()");
+    EXPECT_TRUE(runUntil(isActive, 5));
+
+    // A tab without a text field takes the keys.
+    TabModel::TabId second = newTab(titledPage("Second", "0000ff"));
+    EXPECT_TRUE(runUntil(isInactive, 5));
+    ASSERT_TRUE(m_browser.activateTab(first));
+    EXPECT_TRUE(runUntil(isActive, 5));
+
+    // A navigation in the background tab ends its text input, not ours.
+    evaluateIn(second, "location.reload()");
+    runUntil([] { return false; }, 1);
+    EXPECT_TRUE(isActive());
+
+    // The address field is a text field of the strip's view.
+    command(XK_l);
+    ASSERT_TRUE(waitForUI("document.activeElement.id", "address"));
+    EXPECT_TRUE(runUntil(isActive, 5));
 }
 
 TEST_F(ShellBrowserUITest, StripDoesNotNavigateAway)
