@@ -406,4 +406,5 @@ Limits of this implementation:
 - A resized view is left out of the composite, so its rectangle is blank,
   until its page has painted at the new size.
 - Every frame of a visible view recomposites the whole window.
+- The tab strip page rebuilds all its tab elements on every tab update.
 - Not tried under a window manager; tests run on a bare Xvfb display.
