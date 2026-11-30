@@ -66,8 +66,10 @@ TEST(ShellTest, CreateDestroyTest)
 }
 
 #if defined(SHELL_ENABLE_BROWSER)
+#if defined(STARFISH_ENABLE_TEST)
 // --screen-shot makes the engine exit the process and leaves its settings
-// in the environment, hence the fresh process.
+// in the environment, hence the fresh process. The engine takes
+// screenshots in test builds only.
 TEST(ShellBrowserDeathTest, ScreenShot)
 {
     const char* path = "/tmp/starfish_shell_browser_test.png";
@@ -94,6 +96,7 @@ TEST(ShellBrowserDeathTest, ScreenShot)
     EXPECT_EQ(240u, static_cast<unsigned>(header[22] << 8 | header[23]));
     unlink(path);
 }
+#endif
 
 TEST(ShellTest, BrowserMode)
 {
@@ -122,6 +125,9 @@ TEST(ShellTest, BrowserMode)
 }
 #endif
 
+#if defined(STARFISH_ENABLE_TEST)
+// Without the replay command its name is taken for a URL, and that run
+// never ends.
 TEST(ShellTest, ReplayRecording)
 {
     EXPECT_EQ(1, runShell({ "Starfish", "replay" }));
@@ -150,6 +156,7 @@ TEST(ShellTest, ReplayRecording)
                             "--timeout=2" }));
     unlink(path);
 }
+#endif
 
 TEST(ShellTest, MiniBrowserControls)
 {
