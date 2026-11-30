@@ -135,7 +135,10 @@ var browserUI = (function() {
 
         focusAddress: function() {
             address.focus();
-            address.select();
+            // The engine does not implement select() yet.
+            if (address.select) {
+                address.select();
+            }
         }
     };
 })();
