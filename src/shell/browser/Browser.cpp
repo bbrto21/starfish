@@ -254,6 +254,9 @@ bool Browser::closeTab(TabModel::TabId tab)
         }
     }
     // Nothing refers to the view any more once the next tab is shown.
+    // That has to hold before the view goes: destroying it runs what is
+    // still queued for its page on the loop the window's events come from
+    // too, so another command can be handled in the middle of this one.
     showActiveTab();
     closedView.reset();
 

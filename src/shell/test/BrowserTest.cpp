@@ -27,6 +27,7 @@
 #include "browser/Browser.h"
 
 #include <chrono>
+#include <glib.h>
 #include <functional>
 #include <string>
 
@@ -331,6 +332,60 @@ TEST_F(ShellBrowserTest, ClosingTabWithQueuedInput)
                                       10);
     ASSERT_TRUE(m_browser.closeTab(tab));
     EXPECT_TRUE(showsColor(0xff0000));
+}
+
+// Destroying a view runs what is still queued for it, and with that the
+// loop the window's events come from: a command can arrive while a tab is
+// being closed.
+TEST_F(ShellBrowserTest, CommandArrivingWhileATabCloses)
+{
+    open(colorPage("ff0000"));
+    newTab(colorPage("00ff00"));
+    TabModel::TabId last = newTab(colorPage("0000ff"));
+
+    m_browser.viewOf(last)->container()->DispatchKeyDownEvent(
+        LWE::KeyValue::AKey);
+    // Closes the tab that is active once `last` is gone.
+    command(XK_w);
+    XSync(m_display, False);
+    ASSERT_TRUE(m_browser.closeTab(last));
+
+    ASSERT_TRUE(
+        runUntil([this] { return m_browser.tabs().tabs().size() == 1; }));
+    EXPECT_TRUE(showsColor(0xff0000));
+}
+
+TEST_F(ShellBrowserTest, LastTabClosedWhileAnotherCloses)
+{
+    open(colorPage("ff0000"));
+    TabModel::TabId last = newTab(colorPage("00ff00"));
+
+    command(XK_w);
+    XSync(m_display, False);
+    // Inside the loop and ahead of the command, as a close requested by
+    // the tab strip is.
+    struct Close {
+        Browser& browser;
+        TabModel::TabId tab;
+        bool isDone;
+    } close = { m_browser, last, false };
+    g_idle_add_full(
+        G_PRIORITY_HIGH,
+        [](gpointer data) -> gboolean {
+            Close* close = static_cast<Close*>(data);
+            close->browser.viewOf(close->tab)->container()->DispatchKeyDownEvent(
+                LWE::KeyValue::AKey);
+            close->isDone = close->browser.closeTab(close->tab);
+            return G_SOURCE_REMOVE;
+        },
+        &close, nullptr);
+
+    auto start = std::chrono::steady_clock::now();
+    m_browser.run(10);
+    EXPECT_LT(std::chrono::steady_clock::now() - start,
+              std::chrono::seconds(5));
+    EXPECT_TRUE(close.isDone);
+    EXPECT_TRUE(m_browser.tabs().tabs().empty());
 }
 
 TEST_F(ShellBrowserTest, PageSettingsApplyToEveryTab)
