@@ -271,6 +271,33 @@ TEST_F(BrowserTest, KeypadKeysAreKeys)
     EXPECT_EQ("", evaluate("field.value"));
 }
 
+// A modifier that is held while a command moves the keys to another view
+// is released in the view that saw it go down.
+TEST_F(BrowserTest, HeldModifierFollowsTheKeys)
+{
+    open(
+        "<body><script>"
+        "var keys = '';"
+        "onkeydown = function(e) {"
+        "  if (e.key == 'a') keys += 'a:' + e.ctrlKey + ' '; };"
+        "</script></body>");
+    TabModel::TabId first = m_browser.tabs().activeTab();
+
+    sendKey(KeyPress, XK_Control_L);
+    command(XK_t);
+    sendKey(KeyRelease, XK_Control_L, ControlMask);
+    ASSERT_TRUE(
+        runUntil([this] { return m_browser.tabs().tabs().size() == 2; }));
+    waitForActiveTab();
+
+    ASSERT_TRUE(m_browser.activateTab(first));
+    sendKey(KeyPress, XK_a);
+    sendKey(KeyRelease, XK_a);
+    EXPECT_TRUE(runUntil([&] {
+        return evaluateIn(first, "keys") == "a:false ";
+    })) << evaluateIn(first, "keys");
+}
+
 TEST_F(BrowserTest, PageFollowsWindowSize)
 {
     open("<body style='margin:0;background:%2300ff00'></body>");

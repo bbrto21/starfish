@@ -31,6 +31,31 @@
 
 namespace StarfishShell {
 
+namespace {
+
+    bool isModifier(LWE::KeyValue key)
+    {
+        return key == LWE::KeyValue::ShiftLeftKey ||
+               key == LWE::KeyValue::ShiftRightKey ||
+               key == LWE::KeyValue::ControlLeftKey ||
+               key == LWE::KeyValue::AltLeftKey;
+    }
+
+} // namespace
+
+void InputRouter::moveKeysTo(View* view)
+{
+    for (LWE::KeyValue key : m_heldModifiers) {
+        if (m_focusedView) {
+            m_focusedView->container()->DispatchKeyUpEvent(key);
+        }
+        if (view) {
+            view->container()->DispatchKeyDownEvent(key);
+        }
+    }
+    m_focusedView = view;
+}
+
 void InputRouter::setVisibleViews(const std::vector<View*>& views)
 {
     m_views = views;
@@ -44,7 +69,7 @@ void InputRouter::setVisibleViews(const std::vector<View*>& views)
         // Not Blur(): the engine forgets which element had the focus
         // when a view is blurred, and a tab that comes back should still
         // have the caret where it was.
-        m_focusedView = nullptr;
+        moveKeysTo(nullptr);
     }
 }
 
@@ -69,7 +94,7 @@ void InputRouter::setFocusedView(View* view)
     if (m_focusedView) {
         m_focusedView->container()->Blur();
     }
-    m_focusedView = view;
+    moveKeysTo(view);
     if (m_focusedView) {
         m_focusedView->container()->Focus();
     }
@@ -125,6 +150,15 @@ void InputRouter::wheelScrolled(int x, int y, int delta)
 
 void InputRouter::keyChanged(LWE::KeyValue key, bool isPressed)
 {
+    if (isModifier(key)) {
+        auto held =
+            std::find(m_heldModifiers.begin(), m_heldModifiers.end(), key);
+        if (isPressed && held == m_heldModifiers.end()) {
+            m_heldModifiers.push_back(key);
+        } else if (!isPressed && held != m_heldModifiers.end()) {
+            m_heldModifiers.erase(held);
+        }
+    }
     if (!m_focusedView) {
         return;
     }

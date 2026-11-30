@@ -59,12 +59,21 @@ public:
     void textCommitted(const std::string& text);
 
 private:
+    // Moves the focus without telling either page.
+    void moveKeysTo(View* view);
+
     std::vector<View*> m_views;
     View* m_focusedView = nullptr;
     // The view the primary button went down on. It keeps receiving the
     // pointer until the button is released, so a drag that leaves the
     // view still ends in it.
     View* m_pressedView = nullptr;
+    // The modifier keys that are down. The engine tracks them per view
+    // from the key events it gets, so a view that loses the keys while
+    // one is held is sent its release, and the view that gets them its
+    // press; Control would otherwise stay down in a page for good after
+    // a command such as Ctrl+T took the keys away.
+    std::vector<LWE::KeyValue> m_heldModifiers;
 };
 
 } // namespace StarfishShell
