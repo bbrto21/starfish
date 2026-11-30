@@ -82,7 +82,16 @@ TEST(ShellBrowserDeathTest, ScreenShot)
             exit(1);
         },
         ::testing::ExitedWithCode(0), "");
-    EXPECT_EQ(0, access(path, R_OK));
+    // The page fills the window: a screenshot run has no tab strip, which
+    // could be the view that gets captured otherwise.
+    unsigned char header[24] = {};
+    FILE* png = fopen(path, "rb");
+    ASSERT_NE(png, nullptr);
+    EXPECT_EQ(sizeof(header), fread(header, 1, sizeof(header), png));
+    fclose(png);
+    // Width and height, big-endian, at the start of the IHDR chunk.
+    EXPECT_EQ(320u, static_cast<unsigned>(header[18] << 8 | header[19]));
+    EXPECT_EQ(240u, static_cast<unsigned>(header[22] << 8 | header[23]));
     unlink(path);
 }
 
@@ -102,6 +111,10 @@ TEST(ShellTest, BrowserMode)
     EXPECT_EQ(1, runShell({ "Starfish", "browser", "about:blank",
                             "--prefer-isolated-thread", "--timeout=0.5" }));
     EXPECT_EQ(1, runShell({ "Starfish", "browser", "about:blank", "--headless",
+                            "--timeout=0.5" }));
+    // A screenshot is taken of one view, so of one tab.
+    EXPECT_EQ(1, runShell({ "Starfish", "browser", "about:blank", "about:blank",
+                            "--screen-shot=/tmp/starfish_shell_browser.png",
                             "--timeout=0.5" }));
     // One tab per URL.
     EXPECT_EQ(0, runShell({ "Starfish", "browser", "about:blank", "about:blank",

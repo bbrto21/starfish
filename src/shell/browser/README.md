@@ -57,7 +57,10 @@ of the plain shell apply (`--width`, `--height`, `--timeout`,
 `--disable-web-security`, `--use-http2`, ...) apply to every tab's page
 and not to the tab strip. `--prefer-isolated-thread`, `--crash-test` and
 `--headless` are errors, `--posX`, `--posY` and `--disable-console` do
-nothing. Two options are its own:
+nothing. `--screen-shot` runs without the tab strip and takes a single
+URL: the engine keeps a requested capture in one place for the process and
+takes it from the view that renders next, whichever that is. Two options
+are its own:
 
 | Option | Effect |
 |---|---|
