@@ -150,6 +150,8 @@ measured on the build described at the end; nothing here is inferred.
  |                                thread all views run on
  |     engine instance            one per process: atomic and static
  |                                strings, line-break iterators, HTTP cache
+ |     system font faces          one map for the thread: a font file is
+ |                                opened once, whichever view asks first
  |     storage                    cookies and localStorage of one
  |                                --storage-dir, visible to every tab
  |     shell                      X window, EGL surface, compositor context
@@ -184,6 +186,10 @@ Where each of these comes from:
   binding instance from the view's VM (`src/core/page/Window.cpp`).
 - Font cache and selector, timers and renderer are members of the
   engine's `WebView` and are released in `WebView::destroy`.
+- System font faces: `g_systemFontFaces` in
+  `src/platform/canvas/font/FontImplCairo.cpp`, a thread-local map from
+  font file to face that lives while the thread has a view. Web font
+  faces belong to their document.
 
 Measured behaviour:
 
@@ -206,50 +212,36 @@ no tab strip, six seconds after start):
 
 | Tabs | Blank pages | Pages of 200 paragraphs |
 |---|---|---|
-| 1 | 207 MB | 212 MB |
+| 1 | 207 MB | 213 MB |
 | 2 | 219 MB | 226 MB |
-| 4 | 245 MB | 257 MB |
-| 8 | 298 MB | 317 MB |
-| 16 | 402 MB | 438 MB |
+| 4 | 245 MB | 255 MB |
+| 8 | 296 MB | 313 MB |
+| 16 | 398 MB | 429 MB |
 
-That is about 13 MB for each added blank tab and 15 MB for each added
+That is about 13 MB for each added blank tab and 14 MB for each added
 text tab. A view's texture at this size is 3.7 MB of it.
 
-Closing tabs returns their memory, except for one thing that is kept per
-closed tab up to a limit. Starting from one tab, opening 15 more and
-closing them again, 14 times over (text pages, 1280x720, eight seconds
-after the last close):
+Closing tabs returns their memory. Starting from one tab, opening 15 more
+and closing them again, 14 times over (text pages, 1280x720, eight seconds
+after the last close; 207 MB resident before the first round):
 
 | Tabs closed so far | Resident | Proportional (PSS) |
 |---|---|---|
-| 15 | 218 MB | 169 MB |
-| 30 | 228 MB | 173 MB |
-| 60 | 246 MB | 182 MB |
-| 90 | 264 MB | 189 MB |
-| 120 | 284 MB | 200 MB |
-| 150 | 285 MB | 198 MB |
-| 180 | 290 MB | 204 MB |
-| 210 | 292 MB | 205 MB |
+| 15 | 214 MB | 169 MB |
+| 30 | 214 MB | 170 MB |
+| 60 | 215 MB | 171 MB |
+| 90 | 216 MB | 171 MB |
+| 120 | 210 MB | 165 MB |
+| 150 | 210 MB | 165 MB |
+| 180 | 213 MB | 169 MB |
+| 210 | 209 MB | 165 MB |
 
-- With blank pages the size was the same after each of three rounds
-  (202 MB against 200 MB at the start).
-- With text it rises until about 130 tabs have been closed and then stays.
-  What is kept is the font: each view loads its own FreeType face for a
-  font file, and the face of a closed view stays loaded. In a run with
-  one-word pages the font file was mapped once per tab opened so far (16,
-  31, 46, 61 mappings after 15, 30, 45, 60 closed tabs) until the count
-  stopped between 131 and 141, up to 600 closed tabs.
-- A face is held by a `FontFaceReferenceHolder`
-  (`src/platform/canvas/CanvasCairo.cpp`), an uncollectable object that is
-  freed only when Cairo destroys the Cairo font face it is attached to.
-  The number of live holders equalled the number of mappings at every
-  step; a forced full collection released none of them.
-- This is in the engine, not in the shell, and nothing here works around
-  it.
+The process had two font files mapped at every step of this run, with 16
+tabs open as well as after closing them.
 
 The same rounds with plain `WebContainer::CreateGL` views, each with a
 window and context of its own (no browser mode), leave the process larger
-after every round too, but that memory is not in use: the allocator
+after every round, but that memory is not in use: the allocator
 reported 2 MB in use and 533 MB free after 75 views, and in another run
 `malloc_trim` after 45 views brought the resident size from 539 MB down to
 181 MB.
