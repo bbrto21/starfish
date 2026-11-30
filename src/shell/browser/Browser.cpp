@@ -26,6 +26,7 @@
 #include "AppLoop.h"
 #include "LWEWebView.h"
 
+#include <cctype>
 #include <climits>
 #include <cstdio>
 #include <cstdlib>
@@ -47,7 +48,20 @@ namespace {
                 return true;
             }
         }
-        return text.find("://") != std::string::npos;
+        // Otherwise a scheme followed by "//", as in RFC 3986; neither
+        // "host:8000/" nor a URL further inside the text is one.
+        size_t end = text.find("://");
+        if (end == std::string::npos || end == 0 ||
+            !isalpha(static_cast<unsigned char>(text[0]))) {
+            return false;
+        }
+        for (size_t i = 1; i < end; i++) {
+            unsigned char c = text[i];
+            if (!isalnum(c) && c != '+' && c != '-' && c != '.') {
+                return false;
+            }
+        }
+        return true;
     }
 
 } // namespace

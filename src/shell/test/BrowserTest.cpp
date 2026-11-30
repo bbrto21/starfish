@@ -769,6 +769,23 @@ TEST_F(BrowserUITest, TypedHostNameGetsAScheme)
     })) << activeTab().url;
 }
 
+// Only a scheme at the start counts; a URL inside the query does not make
+// the text a URL, and neither does a port.
+TEST_F(BrowserUITest, TypedTextWithInnerURLGetsAScheme)
+{
+    openWithUI(titledPage("First", "00ff00"));
+
+    press(XK_l, ControlMask);
+    ASSERT_TRUE(waitForUI("document.activeElement.id", "address"));
+    evaluateUI("address.value = 'host.invalid:8000/?next=http://a.invalid/'");
+    press(XK_Return);
+
+    EXPECT_TRUE(runUntil([&] {
+        return activeTab().url ==
+               "http://host.invalid:8000/?next=http://a.invalid/";
+    })) << activeTab().url;
+}
+
 TEST_F(BrowserUITest, TabStripSwitchesAndClosesTabs)
 {
     openWithUI(titledPage("First", "ff0000"));
