@@ -298,6 +298,25 @@ TEST_F(BrowserTest, HeldModifierFollowsTheKeys)
     })) << evaluateIn(first, "keys");
 }
 
+TEST_F(BrowserTest, PageSettingsApplyToEveryTab)
+{
+    Browser::Options options;
+    options.width = 400;
+    options.height = 300;
+    options.storageDir = "/tmp/starfish_storage/";
+    options.hasUI = false;
+    options.urls.push_back(page("<body></body>"));
+    options.configurePageSettings = [](LWE::Settings& settings) {
+        settings.SetUserAgentString("BrowserTest/1.0");
+    };
+    ASSERT_TRUE(m_browser.init(options));
+    waitForActiveTab();
+    EXPECT_EQ("BrowserTest/1.0", evaluate("navigator.userAgent"));
+
+    newTab(page("<body></body>"));
+    EXPECT_EQ("BrowserTest/1.0", evaluate("navigator.userAgent"));
+}
+
 TEST_F(BrowserTest, PageFollowsWindowSize)
 {
     open("<body style='margin:0;background:%2300ff00'></body>");

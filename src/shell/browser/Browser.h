@@ -27,6 +27,9 @@
 #include "browser/TabModel.h"
 #include "browser/View.h"
 
+#include "LWEWebView.h"
+
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -64,6 +67,10 @@ public:
         std::string uiDir;
         // One tab per URL, the last one active. A blank tab when empty.
         std::vector<std::string> urls;
+        // Adjusts the engine settings of each tab's page. The tab strip
+        // keeps the defaults.
+        std::function<void(LWE::Settings&)> configurePageSettings;
+        bool useIncrementalGC = false;
     };
 
     Browser();
@@ -173,6 +180,7 @@ private:
     // The tab whose view is on screen; follows m_tabs.activeTab().
     TabModel::TabId m_shownTab = TabModel::kNoTab;
     float m_devicePixelRatio = 1;
+    std::function<void(LWE::Settings&)> m_configurePageSettings;
     bool m_isEngineInitialized = false;
 };
 

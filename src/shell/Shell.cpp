@@ -238,6 +238,14 @@ int Shell::runBrowser(int argc, char* argv[])
     init.geometry = { 0, 0, options.width, options.height };
     MiniBrowser::parseArgs(static_cast<int>(miniBrowserArgv.size()),
                            miniBrowserArgv.data(), env, init, settings, others);
+    // The views all render on the thread that owns the window, and there
+    // is no mode without one.
+    if (others.preferSeparateThread || others.crashTest || init.headless) {
+        fprintf(stderr,
+                "browser: --prefer-isolated-thread, --crash-test and "
+                "--headless are not supported\n");
+        return 1;
+    }
     // Engine options (--screen-shot, --regression-test, ...) work as in
     // the mini browser.
     MiniBrowser::setEnvironmentValues(env);
@@ -254,6 +262,10 @@ int Shell::runBrowser(int argc, char* argv[])
     options.devicePixelRatio = init.scaleFactor;
     // A screenshot run shows no window either, as in the mini browser.
     options.isWindowVisible = !env.hideWindow && env.screenShot.empty();
+    options.useIncrementalGC = others.preferIncrementalGC;
+    options.configurePageSettings = [settings](LWE::Settings& lweSettings) {
+        MiniBrowser::applySettings(settings, lweSettings);
+    };
     options.storageDir = others.storageDir.empty()
                              ? MiniBrowser::defaultStorageDir()
                              : others.storageDir;

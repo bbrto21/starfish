@@ -107,7 +107,10 @@ bool Browser::init(const Options& options)
 
     LWE::LWE::SetVersionPreference(true);
     LWE::LWE::Initialize(options.storageDir.c_str(),
-                         LWE::InitializeOption::None);
+                         options.useIncrementalGC
+                             ? LWE::InitializeOption::PreferIncrementalGC
+                             : LWE::InitializeOption::None);
+    m_configurePageSettings = options.configurePageSettings;
     m_isEngineInitialized = true;
 
     if (options.hasUI && !createUIView(options.uiDir)) {
@@ -208,6 +211,11 @@ TabModel::TabId Browser::newTab(const std::string& url)
 
     TabModel::TabId tab = m_tabs.addTab(url);
     LWE::WebContainer* container = view->container();
+    if (m_configurePageSettings) {
+        LWE::Settings settings = container->GetSettings();
+        m_configurePageSettings(settings);
+        container->SetSettings(settings);
+    }
     container->RegisterOnPageStartedHandler(
         [this, tab](LWE::WebContainer*, const std::string& url) {
             m_tabs.setURL(tab, url);

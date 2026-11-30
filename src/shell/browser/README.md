@@ -53,7 +53,11 @@ OpenGL ES 3.
 Each URL opens in its own tab; without one a blank tab opens. The options
 of the plain shell apply (`--width`, `--height`, `--timeout`,
 `--storage-dir`, `--hide-window`, `--device-pixel-ratio`, `--screen-shot`,
-`--regression-test`, ...), plus two of its own:
+`--regression-test`, ...). Its settings options (`--useragent=`,
+`--disable-web-security`, `--use-http2`, ...) apply to every tab's page
+and not to the tab strip. `--prefer-isolated-thread`, `--crash-test` and
+`--headless` are errors, `--posX`, `--posY` and `--disable-console` do
+nothing. Two options are its own:
 
 | Option | Effect |
 |---|---|
@@ -380,8 +384,8 @@ Left out on purpose, as outside the scope above:
 - Product features and hardening; see Purpose and scope.
 - Platforms other than X11 with the GLib main loop; the `uv_cairo_gl`
   backend is not supported.
-- Running the engine on its own thread: `--prefer-isolated-thread` has no
-  effect here.
+- Running the engine on its own thread: `--prefer-isolated-thread` is
+  rejected.
 
 Findings about the engine or its embedding API that a product browser
 would run into as well:

@@ -98,6 +98,11 @@ TEST(ShellTest, BrowserMode)
     // A UI directory without the UI page is an error.
     EXPECT_EQ(1, runShell({ "Starfish", "browser", "about:blank",
                             "--ui-dir=/nonexistent", "--timeout=0.5" }));
+    // Options the mode cannot honor are errors, not silently dropped.
+    EXPECT_EQ(1, runShell({ "Starfish", "browser", "about:blank",
+                            "--prefer-isolated-thread", "--timeout=0.5" }));
+    EXPECT_EQ(1, runShell({ "Starfish", "browser", "about:blank", "--headless",
+                            "--timeout=0.5" }));
     // One tab per URL.
     EXPECT_EQ(0, runShell({ "Starfish", "browser", "about:blank", "about:blank",
                             "--timeout=0.5" }));
