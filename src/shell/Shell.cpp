@@ -247,10 +247,12 @@ int Shell::runBrowser(int argc, char* argv[])
         return 1;
     }
     // The engine keeps a requested capture in one place for the process
-    // and takes it from whichever view renders next, so a screenshot run
-    // has a single view: one tab and no tab strip.
-    if (!env.screenShot.empty() && options.urls.size() > 1) {
-        fprintf(stderr, "browser: --screen-shot takes a single URL\n");
+    // and takes it from whichever view renders next, so a run that
+    // captures has a single view: one tab and no tab strip.
+    bool isCapturing = !env.screenShot.empty() || env.referenceTestState;
+    if (isCapturing && options.urls.size() > 1) {
+        fprintf(stderr,
+                "browser: --screen-shot and --ref-test take a single URL\n");
         return 1;
     }
     // Engine options (--screen-shot, --regression-test, ...) work as in
@@ -264,7 +266,7 @@ int Shell::runBrowser(int argc, char* argv[])
             options.uiDir = argv[i] + 9;
         }
     }
-    if (!env.screenShot.empty()) {
+    if (isCapturing) {
         options.hasUI = false;
     }
     options.width = init.geometry.width;

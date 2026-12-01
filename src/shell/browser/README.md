@@ -57,9 +57,10 @@ of the plain shell apply (`--width`, `--height`, `--timeout`,
 `--disable-web-security`, `--use-http2`, ...) apply to every tab's page
 and not to the tab strip. `--prefer-isolated-thread`, `--crash-test` and
 `--headless` are errors, `--posX`, `--posY` and `--disable-console` do
-nothing. `--screen-shot` runs without the tab strip and takes a single
-URL: the engine keeps a requested capture in one place for the process and
-takes it from the view that renders next, whichever that is. Two options
+nothing. `--screen-shot` and `--ref-test` run without the tab strip and
+take a single URL: the engine keeps a requested capture in one place for
+the process and takes it from the view that renders next, whichever that
+is. Two options
 are its own:
 
 | Option | Effect |
@@ -242,12 +243,16 @@ after the last close; 207 MB resident before the first round):
 The process had two font files mapped at every step of this run, with 16
 tabs open as well as after closing them.
 
-The same rounds with plain `WebContainer::CreateGL` views, each with a
-window and context of its own (no browser mode), leave the process larger
-after every round, but that memory is not in use: the allocator
-reported 2 MB in use and 533 MB free after 75 views, and in another run
-`malloc_trim` after 45 views brought the resident size from 539 MB down to
-181 MB.
+Rounds of 15 plain `WebContainer::CreateGL` views, each with a window and
+context of its own (no browser mode; text pages, 1280x720, eight seconds
+after closing them), leave the process larger after every round: 295, 404,
+485, 555 and 606 MB after 15, 30, 45, 60 and 75 views. Most of that is
+memory the allocator holds without using it: it reported 2 MB in use and
+455 MB free after 75 views. `malloc_trim` brought the resident size down
+to 207, 222 and 240 MB when called after 15, 45 and 75 views, in three
+separate runs. That still rises by about 0.5 MB for each closed view; what
+that part is was not looked into. The browser mode's views share one
+window, and its size after closing tabs does not rise (the table above).
 
 All measurements: debug build, Mesa software rendering (llvmpipe), Xvfb.
 Software rendering keeps textures in ordinary memory, so sizes on a GPU

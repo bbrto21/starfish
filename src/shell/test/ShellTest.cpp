@@ -119,6 +119,8 @@ TEST(ShellTest, BrowserMode)
     EXPECT_EQ(1, runShell({ "Starfish", "browser", "about:blank", "about:blank",
                             "--screen-shot=/tmp/starfish_shell_browser.png",
                             "--timeout=0.5" }));
+    EXPECT_EQ(1, runShell({ "Starfish", "browser", "about:blank", "about:blank",
+                            "--ref-test", "--timeout=0.5" }));
     // One tab per URL.
     EXPECT_EQ(0, runShell({ "Starfish", "browser", "about:blank", "about:blank",
                             "--timeout=0.5" }));

@@ -355,6 +355,29 @@ TEST_F(ShellBrowserTest, ClosingTabWithQueuedInput)
                                       10);
     ASSERT_TRUE(m_browser.closeTab(tab));
     EXPECT_TRUE(showsColor(0xff0000));
+
+    // Every other kind of input the shell sends.
+    tab = newTab(page("<body><input autofocus></body>"));
+    container = m_browser.viewOf(tab)->container();
+    const float point[] = { 10, 10 };
+    const int id[] = { 0 };
+    container->DispatchMouseDownEvent(LWE::MouseButtonValue::LeftButton,
+                                      LWE::MouseButtonsValue::LeftButtonDown,
+                                      10, 10);
+    container->DispatchMouseUpEvent(LWE::MouseButtonValue::LeftButton,
+                                    LWE::MouseButtonsValue::NoButtonDown, 10,
+                                    10);
+    container->DispatchMouseWheelEvent(10, 10, 1);
+    container->DispatchTouchStartEvent(point, id, 1);
+    container->DispatchTouchMoveEvent(point, id, 1);
+    container->DispatchTouchEndEvent(point, id, 1);
+    container->DispatchKeyPressEvent(LWE::KeyValue::AKey);
+    container->DispatchKeyUpEvent(LWE::KeyValue::AKey);
+    container->DispatchCompositionStartEvent("a");
+    container->DispatchCompositionUpdateEvent("ab");
+    container->DispatchCompositionEndEvent("abc");
+    ASSERT_TRUE(m_browser.closeTab(tab));
+    EXPECT_TRUE(showsColor(0xff0000));
 }
 
 // Destroying a view runs what is still queued for it, and with that the
