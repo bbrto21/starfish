@@ -248,11 +248,18 @@ context of its own (no browser mode; text pages, 1280x720, eight seconds
 after closing them), leave the process larger after every round: 295, 404,
 485, 555 and 606 MB after 15, 30, 45, 60 and 75 views. Most of that is
 memory the allocator holds without using it: it reported 2 MB in use and
-455 MB free after 75 views. `malloc_trim` brought the resident size down
-to 207, 222 and 240 MB when called after 15, 45 and 75 views, in three
-separate runs. That still rises by about 0.5 MB for each closed view; what
-that part is was not looked into. The browser mode's views share one
-window, and its size after closing tabs does not rise (the table above).
+455 MB free after 75 views. With `malloc_trim` called after every round
+the resident size was 213, 222, 228, 233 and 235 MB. What still rises
+there is the collector's heap: over 14 rounds (210 views) the size stopped
+rising from the sixth round on, at 251 to 264 MB, and with a collection
+forced after every round it stayed between 165 and 176 MB.
+
+Every round also leaves one more mapping of each font file, 14 after 14
+rounds, with or without the forced collections. The font faces are shared
+only while the thread has a view; once the last view is gone cairo still
+holds one font face made from each of them, which keeps the file mapped.
+With its tab strip the browser mode always has a view, so it keeps the two
+mappings it starts with (above).
 
 All measurements: debug build, Mesa software rendering (llvmpipe), Xvfb.
 Software rendering keeps textures in ordinary memory, so sizes on a GPU
