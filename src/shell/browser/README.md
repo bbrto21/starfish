@@ -417,8 +417,13 @@ would run into as well:
 Limits of this implementation:
 
 - Input-method text arrives only when it is committed: the X input
-  context is created without preedit callbacks (`XIMPreeditNothing`). This
-  path has not been run against a real input method.
+  context is created without preedit callbacks (`XIMPreeditNothing`).
+- Moving the focus does not end a composition: nothing resets the input
+  context, and committed text goes to the view that has the focus when it
+  arrives. With IBus Hangul, a syllable still being composed when another
+  text field of the page or the address bar is clicked is committed into
+  the clicked one; after Ctrl+Tab it goes to the field of the tab that was
+  left.
 - A resized view is left out of the composite, so its rectangle is blank,
   until its page has painted at the new size.
 - Every frame of a visible view recomposites the whole window.
