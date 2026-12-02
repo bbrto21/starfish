@@ -250,9 +250,9 @@ after closing them), leave the process larger after every round: 304, 413,
 memory the allocator holds without using it: it reported 2 MB in use and
 466 MB free after 75 views. With `malloc_trim` called after every round
 the resident size was 214, 220, 226, 222 and 228 MB, and between 227 and
-251 MB over the nine rounds after those (to 210 views). With a collection
-forced before each trim it was 209 MB after the first round and 216 to
-221 MB after each of the other 13.
+251 MB over the nine rounds after those (to 210 views). With two
+collections forced before each trim it stayed between 165 and 170 MB over
+the 14 rounds, and with one collection between 209 and 220 MB.
 
 Two font files were mapped after every one of these rounds: the font
 faces outlive the views, so the next round draws with the same ones.
