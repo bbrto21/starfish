@@ -192,8 +192,8 @@ Where each of these comes from:
   engine's `WebView` and are released in `WebView::destroy`.
 - System font faces: `g_systemFontFaces` in
   `src/platform/canvas/font/FontImplCairo.cpp`, a thread-local map from
-  font file to face that lives while the thread has a view. Web font
-  faces belong to their document.
+  font file to face that lives until the engine instance is destroyed.
+  Web font faces belong to their document.
 
 Measured behaviour:
 
@@ -245,21 +245,17 @@ tabs open as well as after closing them.
 
 Rounds of 15 plain `WebContainer::CreateGL` views, each with a window and
 context of its own (no browser mode; text pages, 1280x720, eight seconds
-after closing them), leave the process larger after every round: 295, 404,
-485, 555 and 606 MB after 15, 30, 45, 60 and 75 views. Most of that is
+after closing them), leave the process larger after every round: 304, 413,
+511, 570 and 612 MB after 15, 30, 45, 60 and 75 views. Most of that is
 memory the allocator holds without using it: it reported 2 MB in use and
-455 MB free after 75 views. With `malloc_trim` called after every round
-the resident size was 213, 222, 228, 233 and 235 MB. What still rises
-there is the collector's heap: over 14 rounds (210 views) the size stopped
-rising from the sixth round on, at 251 to 264 MB, and with a collection
-forced after every round it stayed between 165 and 176 MB.
+466 MB free after 75 views. With `malloc_trim` called after every round
+the resident size was 214, 220, 226, 222 and 228 MB, and between 227 and
+251 MB over the nine rounds after those (to 210 views). With a collection
+forced before each trim it was 209 MB after the first round and 216 to
+221 MB after each of the other 13.
 
-Every round also leaves one more mapping of each font file, 14 after 14
-rounds, with or without the forced collections. The font faces are shared
-only while the thread has a view; once the last view is gone cairo still
-holds one font face made from each of them, which keeps the file mapped.
-With its tab strip the browser mode always has a view, so it keeps the two
-mappings it starts with (above).
+Two font files were mapped after every one of these rounds: the font
+faces outlive the views, so the next round draws with the same ones.
 
 All measurements: debug build, Mesa software rendering (llvmpipe), Xvfb.
 Software rendering keeps textures in ordinary memory, so sizes on a GPU
