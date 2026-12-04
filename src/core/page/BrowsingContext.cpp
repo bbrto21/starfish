@@ -1034,6 +1034,10 @@ void BrowsingContext::releaseFocusedNode(Node* n, bool resetActiveElement)
     m_spaceActivationPending = false;
     didFocusEvent();
 
+    // A composition belongs to the node it started in, so it ends before
+    // that node loses the focus: the text composed so far stays there.
+    webView()->finishCompositionIn(this);
+
     if (m_focusedNode) {
         if (m_focusedNode->isHTMLIFrameElement()) {
             auto childBrowsingContext =

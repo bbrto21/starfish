@@ -555,6 +555,40 @@ TEST_F(CompositionTest, CommittedTextNeedsNoComposition)
     EXPECT_EQ("x", value("a"));
 }
 
+TEST_F(CompositionTest, EndsBeforeTheFocusMoves)
+{
+    compose("a", "그");
+    js("b.focus()");
+    EXPECT_EQ("compositionend:a:그 blur:a focus:b", log());
+    EXPECT_EQ(1, m_hides);
+    EXPECT_EQ("그", value("a"));
+    EXPECT_EQ("", value("b"));
+}
+
+TEST_F(CompositionTest, OtherTextAfterTheMoveGoesToTheNewField)
+{
+    compose("a", "그");
+    js("b.focus()");
+    m_lwe->DispatchCompositionEndEvent("가");
+    EXPECT_EQ("compositionend:a:그 blur:a focus:b compositionend:b:가", log());
+    EXPECT_EQ("그", value("a"));
+    EXPECT_EQ("가", value("b"));
+}
+
+TEST_F(CompositionTest, NewCompositionAfterTheMove)
+{
+    compose("a", "그");
+    js("b.focus()");
+    m_lwe->DispatchCompositionUpdateEvent("그");
+    m_lwe->DispatchCompositionEndEvent("그");
+    EXPECT_EQ(
+        "compositionend:a:그 blur:a focus:b compositionstart:b: "
+        "compositionupdate:b:그 compositionend:b:그",
+        log());
+    EXPECT_EQ("그", value("a"));
+    EXPECT_EQ("그", value("b"));
+}
+
 TEST_F(CompositionTest, EndsWhenItsFieldIsRemoved)
 {
     compose("a", "그");
@@ -563,6 +597,16 @@ TEST_F(CompositionTest, EndsWhenItsFieldIsRemoved)
     m_lwe->DispatchCompositionEndEvent("나");
     log();
     EXPECT_EQ("나", value("b"));
+}
+
+TEST_F(CompositionTest, EndsInAFrameBeforeTheFocusLeavesIt)
+{
+    compose("c", "그");
+    js("b.focus()");
+    std::string seen = log();
+    EXPECT_EQ(0u, seen.find("compositionend:c:그 blur:c")) << seen;
+    EXPECT_EQ("그", value("c"));
+    EXPECT_EQ("", value("b"));
 }
 
 TEST_F(CompositionTest, IsDroppedByANavigation)

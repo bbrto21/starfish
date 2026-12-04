@@ -573,8 +573,10 @@ public:
     // The composition of an input method. An update without a start begins
     // one; an end without one is text committed at once.
     //
-    // A composition stays in the field it started in, also when the focus
-    // moves before it ends.
+    // A composition stays in the field it started in. The engine ends it,
+    // keeping the text of the last update, before that field loses the
+    // focus. The hide-keyboard handler runs when a text field loses the
+    // focus: make the input method drop its composition there.
     void DispatchCompositionStartEvent(
         const std::string& currentCompositionString);
     void DispatchCompositionUpdateEvent(

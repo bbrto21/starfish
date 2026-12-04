@@ -2799,6 +2799,14 @@ void WebView::finishComposition()
         CompositionEventKind::CompositionEventEnd, data, target);
 }
 
+void WebView::finishCompositionIn(BrowsingContext* context)
+{
+    if (m_compositionTarget &&
+        m_compositionTarget->document()->browsingContext() == context) {
+        finishComposition();
+    }
+}
+
 void WebView::addGlobalPointingEventInterceptListener(EventTarget* node)
 {
     STARFISH_ASSERT(node != nullptr);

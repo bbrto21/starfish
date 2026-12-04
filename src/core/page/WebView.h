@@ -481,6 +481,8 @@ public:
                                   Optional<Node*> node);
     // Ends the composition in progress with the text composed so far.
     void finishComposition();
+    // Ends it only when its target is in the given browsing context.
+    void finishCompositionIn(BrowsingContext* context);
     // starting global pointing Intercept must use default event.
     void addGlobalPointingEventInterceptListener(EventTarget* node);
     void removeGlobalPointingEventInterceptListener(EventTarget* node);
