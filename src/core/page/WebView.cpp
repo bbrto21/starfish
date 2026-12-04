@@ -597,6 +597,8 @@ void* WebView::operator new(size_t size)
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_jsInterfaceList));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_compositionTarget));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_compositionData));
+        GC_set_bit(desc,
+                   GC_WORD_OFFSET(WebView, m_compositionCommittedByEngine));
 
         descr = GC_make_descriptor(desc, GC_WORD_LEN(WebView));
         typeInited = true;
@@ -1161,6 +1163,7 @@ void WebView::navigateCrossDocument(ResourceURL* url, HistoryManagerAction type,
     // The document of the composition is going away.
     m_compositionTarget = nullptr;
     m_compositionData = nullptr;
+    m_compositionCommittedByEngine = nullptr;
     m_topLevelBrowsingContext = BrowsingContext::create(this);
 
     removeScriptEngineInstance();
@@ -2716,6 +2719,21 @@ void WebView::dispatchCompositionEvent(CompositionEventKind kind, String* data,
         return;
     }
 
+    if (m_compositionCommittedByEngine) {
+        // An input method that is told to reset may still confirm the
+        // composition the engine has ended. That text is in the page already.
+        if (kind == CompositionEventKind::CompositionEventUpdate &&
+            data->isEmpty()) {
+            return;
+        }
+        String* committed = m_compositionCommittedByEngine;
+        m_compositionCommittedByEngine = nullptr;
+        if (kind == CompositionEventKind::CompositionEventEnd &&
+            data->equals(committed)) {
+            return;
+        }
+    }
+
     if (m_compositionTarget && !isInActiveDocument(m_compositionTarget)) {
         m_compositionTarget = nullptr;
         m_compositionData = nullptr;
@@ -2794,6 +2812,9 @@ void WebView::finishComposition()
     m_compositionData = nullptr;
     if (!isInActiveDocument(target)) {
         return;
+    }
+    if (!data->isEmpty()) {
+        m_compositionCommittedByEngine = data;
     }
     target->document()->browsingContext()->dispatchCompositionEvent(
         CompositionEventKind::CompositionEventEnd, data, target);

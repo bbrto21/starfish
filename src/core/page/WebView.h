@@ -805,6 +805,8 @@ private:
     // target is where it started, and stays that while the focus moves.
     Node* m_compositionTarget = nullptr;
     String* m_compositionData = nullptr;
+    // What finishComposition() committed, until the next composition call.
+    String* m_compositionCommittedByEngine = nullptr;
     PlatformFontSelector* m_platformFontSelector;
     PlatformFontCache* m_platformFontCache;
     FontFamilyData* m_initialFontFamilyDatas;

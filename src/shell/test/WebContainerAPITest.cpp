@@ -565,6 +565,31 @@ TEST_F(CompositionTest, EndsBeforeTheFocusMoves)
     EXPECT_EQ("", value("b"));
 }
 
+TEST_F(CompositionTest, LateCommitOfAnEndedCompositionIsDropped)
+{
+    compose("a", "그");
+    js("b.focus()");
+    m_lwe->DispatchCompositionEndEvent("그");
+    EXPECT_EQ("compositionend:a:그 blur:a focus:b", log());
+    EXPECT_EQ("그", value("a"));
+    EXPECT_EQ("", value("b"));
+
+    // Only once: the same text typed again is new input.
+    m_lwe->DispatchCompositionEndEvent("그");
+    EXPECT_EQ("compositionend:a:그 blur:a focus:b compositionend:b:그", log());
+    EXPECT_EQ("그", value("b"));
+}
+
+TEST_F(CompositionTest, LateCommitAfterAnEmptyUpdateIsDropped)
+{
+    compose("a", "그");
+    js("b.focus()");
+    m_lwe->DispatchCompositionUpdateEvent("");
+    m_lwe->DispatchCompositionEndEvent("그");
+    EXPECT_EQ("compositionend:a:그 blur:a focus:b", log());
+    EXPECT_EQ("", value("b"));
+}
+
 TEST_F(CompositionTest, OtherTextAfterTheMoveGoesToTheNewField)
 {
     compose("a", "그");
@@ -603,6 +628,7 @@ TEST_F(CompositionTest, EndsInAFrameBeforeTheFocusLeavesIt)
 {
     compose("c", "그");
     js("b.focus()");
+    m_lwe->DispatchCompositionEndEvent("그");
     std::string seen = log();
     EXPECT_EQ(0u, seen.find("compositionend:c:그 blur:c")) << seen;
     EXPECT_EQ("그", value("c"));
