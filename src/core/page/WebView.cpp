@@ -2538,6 +2538,10 @@ void WebView::dispatchTouchEvent(TouchEventKind kind, TouchData* touches,
 {
     STARFISH_ASSERT(touches != nullptr);
 
+    if (kind == TouchEventKind::TouchEventStart) {
+        finishComposition();
+    }
+
     if (m_globalPointingEventListener.size()) {
         float x, y;
         if (kind == TouchEventKind::TouchEventStart ||
@@ -2604,6 +2608,12 @@ void WebView::dispatchTouchEvent(TouchEventKind kind, TouchData* touches,
 
 void WebView::dispatchMouseEvent(MouseEventKind kind, MouseData data)
 {
+    if (kind == MouseEventKind::MouseEventDown) {
+        // A press ends the composition even inside its own field, where no
+        // focus moves: the caret is about to.
+        finishComposition();
+    }
+
     if (m_globalPointingEventListener.size()) {
         float x, y;
         if (kind == MouseEventKind::MouseEventDown ||

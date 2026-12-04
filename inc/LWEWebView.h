@@ -575,9 +575,10 @@ public:
     //
     // A composition stays in the field it started in. The engine ends it,
     // keeping the text of the last update, before that field loses the
-    // focus. The hide-keyboard handler runs when a text field loses the
-    // focus: make the input method drop its composition there. If it then
-    // commits the text the engine has kept, that one end call is ignored.
+    // focus and on a pointer or touch press. The hide-keyboard handler
+    // runs when a text field loses the focus: make the input method drop
+    // its composition there, and on a press. If it then commits the text
+    // the engine has kept, that one end call is ignored.
     //
     // A view only knows its own compositions. An input method shared by
     // several views needs the same care from the embedder when it moves

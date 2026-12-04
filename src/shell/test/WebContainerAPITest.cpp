@@ -644,6 +644,15 @@ TEST_F(CompositionTest, IsDroppedByANavigation)
     EXPECT_TRUE(runUntil([&] { return js("n.value") == "x"; }));
 }
 
+TEST_F(CompositionTest, EndsOnAPressInItsOwnField)
+{
+    compose("a", "그");
+    m_lwe->DispatchMouseDownEvent(LWE::LeftButton, LWE::LeftButtonDown, 50, 20);
+    m_lwe->DispatchMouseUpEvent(LWE::LeftButton, LWE::NoButtonDown, 50, 20);
+    EXPECT_EQ("compositionend:a:그 mousedown:a", log());
+    EXPECT_EQ("그", value("a"));
+}
+
 TEST_F(WebContainerAPITest, WheelScrollChainsOutOfFrame)
 {
     loadData(R"HTML(
