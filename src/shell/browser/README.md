@@ -431,11 +431,11 @@ would run into as well:
 
 Limits of this implementation:
 
-- On tcore_wl, input-method text arrives only when it is committed, and
-  nothing resets the input method when the focus moves: committed text
-  goes to the view that has the focus when it arrives. On X11 the same
-  holds for an input method that cannot report its composition text
-  (`XIMPreeditCallbacks`).
+- On tcore_wl the window reports the composition text and resets the
+  input method the same way, but that has not been tried on a device.
+- On X11, an input method that cannot report its composition text
+  (`XIMPreeditCallbacks`) delivers committed text only, which goes to the
+  view that has the focus when it arrives.
 - A resized view is left out of the composite, so its rectangle is blank,
   until its page has painted at the new size.
 - Every frame of a visible view recomposites the whole window.
