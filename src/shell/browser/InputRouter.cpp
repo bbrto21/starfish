@@ -187,8 +187,14 @@ void InputRouter::keyChanged(LWE::KeyValue key, bool isPressed)
 void InputRouter::textCommitted(const std::string& text)
 {
     if (m_focusedView) {
-        // XIM reports a finished composition only, with no updates.
         m_focusedView->container()->DispatchCompositionEndEvent(text);
+    }
+}
+
+void InputRouter::textComposing(const std::string& text)
+{
+    if (m_focusedView) {
+        m_focusedView->container()->DispatchCompositionUpdateEvent(text);
     }
 }
 

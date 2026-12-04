@@ -68,6 +68,7 @@ public:
     void wheelScrolled(int x, int y, int delta);
     void keyChanged(LWE::KeyValue key, bool isPressed);
     void textCommitted(const std::string& text);
+    void textComposing(const std::string& text);
 
 private:
     // Moves the focus without telling either page.

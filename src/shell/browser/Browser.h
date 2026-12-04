@@ -173,6 +173,7 @@ private:
     void keyChanged(LWE::KeyValue key, bool isPressed,
                     unsigned modifiers) override;
     void textCommitted(const std::string& text) override;
+    void textComposing(const std::string& text) override;
 
     std::unique_ptr<AppLoop> m_appLoop;
     std::unique_ptr<BrowserWindow> m_window;
