@@ -70,7 +70,12 @@ Browser::Browser()
     : m_uiChannel(*this)
 {
     m_tabs.setObserver(this);
-    m_inputRouter.setFocusObserver([this] { updateInputMethod(); });
+    m_inputRouter.setFocusObserver([this] {
+        if (m_window) {
+            m_window->resetInputMethod();
+        }
+        updateInputMethod();
+    });
 }
 
 Browser::~Browser()
@@ -367,6 +372,15 @@ void Browser::watchTextInput(View* view)
     view->container()->RegisterOnHideSoftwareKeyboardIfPossibleHandler(
         [this, view](LWE::WebContainer*) {
             view->setWantsTextInput(false);
+            if (view == m_inputRouter.focusedView()) {
+                // The engine has ended the composition of the field that
+                // lost the focus; the input method must drop it too, or
+                // the next key continues it in another field.
+                m_inputRouter.compositionEndedByPage();
+                if (m_window) {
+                    m_window->resetInputMethod();
+                }
+            }
             updateInputMethod();
         });
 }
@@ -584,6 +598,11 @@ void Browser::pointerMoved(int x, int y)
 void Browser::pointerButtonChanged(int x, int y, bool isPressed)
 {
     m_inputRouter.pointerButtonChanged(x, y, isPressed);
+    if (isPressed && m_window) {
+        // The engine ends a composition on a press, also when the focus
+        // stays where it is and no page reports a change.
+        m_window->resetInputMethod();
+    }
 }
 
 void Browser::wheelScrolled(int x, int y, int delta)

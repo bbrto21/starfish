@@ -69,6 +69,11 @@ public:
     void keyChanged(LWE::KeyValue key, bool isPressed);
     void textCommitted(const std::string& text);
     void textComposing(const std::string& text);
+    // The page of the focused view ended the composition by itself.
+    void compositionEndedByPage()
+    {
+        m_composition.clear();
+    }
 
 private:
     // Moves the focus without telling either page.
@@ -87,6 +92,11 @@ private:
     // a command such as Ctrl+T took the keys away.
     std::vector<LWE::KeyValue> m_heldModifiers;
     std::function<void()> m_focusObserver;
+    // The composition text the focused view was last sent.
+    std::string m_composition;
+    // The text of a composition that ended because its view lost the keys.
+    // The input method is shared by the views, and may still commit it.
+    std::string m_endedComposition;
 };
 
 } // namespace StarfishShell

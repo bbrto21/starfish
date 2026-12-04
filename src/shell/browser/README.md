@@ -344,6 +344,13 @@ on to a page. Everything else goes to `InputRouter`:
   button is released, so a drag that leaves it still ends in it.
 - Keys and input-method text go to the focused view. On X11 that
   includes the text of a composition in progress, which the page shows.
+- A composition ends in the field it started in. The engine ends it when
+  that field loses the focus and on every press; the shell then resets the
+  X input context. When the keys move to another view, the shell ends the
+  composition in the view that had them, and drops the same text if the
+  input method commits it afterwards. With IBus Hangul, a syllable being
+  composed stays in its field when another field, the same field or the
+  address bar is clicked.
 - The input method is on while the focused view has a text field focused.
   Every view reports when its page starts and stops wanting text, a page
   in a background tab too (it stops on each navigation), so the reports
@@ -424,14 +431,11 @@ would run into as well:
 
 Limits of this implementation:
 
-- On tcore_wl, input-method text arrives only when it is committed. On
-  X11 the same holds for an input method that cannot report its
-  composition text (`XIMPreeditCallbacks`).
-- Moving the keys to another view while composing duplicates the text.
-  The page ends the composition in its field, but nothing resets the
-  input method, and what it commits afterwards goes to the view that has
-  the keys then. With IBus Hangul, a syllable being composed when the
-  address bar is clicked ends up in both.
+- On tcore_wl, input-method text arrives only when it is committed, and
+  nothing resets the input method when the focus moves: committed text
+  goes to the view that has the focus when it arrives. On X11 the same
+  holds for an input method that cannot report its composition text
+  (`XIMPreeditCallbacks`).
 - A resized view is left out of the composite, so its rectangle is blank,
   until its page has painted at the new size.
 - Every frame of a visible view recomposites the whole window.

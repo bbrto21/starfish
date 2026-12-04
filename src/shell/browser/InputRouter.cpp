@@ -54,6 +54,15 @@ void InputRouter::moveKeysTo(View* view)
         }
     }
     bool isChanged = m_focusedView != view;
+    if (isChanged && !m_composition.empty()) {
+        // A composition stays in the view it started in.
+        if (m_focusedView) {
+            m_focusedView->container()->DispatchCompositionEndEvent(
+                m_composition);
+        }
+        m_endedComposition = m_composition;
+        m_composition.clear();
+    }
     m_focusedView = view;
     if (isChanged && m_focusObserver) {
         m_focusObserver();
@@ -137,6 +146,8 @@ void InputRouter::pointerButtonChanged(int x, int y, bool isPressed)
             return;
         }
         setFocusedView(view);
+        // The page ends its composition on a press.
+        m_composition.clear();
         view->container()->DispatchMouseDownEvent(
             LWE::MouseButtonValue::LeftButton,
             LWE::MouseButtonsValue::LeftButtonDown, x - view->rect().x,
@@ -186,6 +197,15 @@ void InputRouter::keyChanged(LWE::KeyValue key, bool isPressed)
 
 void InputRouter::textCommitted(const std::string& text)
 {
+    m_composition.clear();
+    if (!m_endedComposition.empty()) {
+        bool isLate = m_endedComposition == text;
+        m_endedComposition.clear();
+        if (isLate) {
+            // Already in the view that lost the keys.
+            return;
+        }
+    }
     if (m_focusedView) {
         m_focusedView->container()->DispatchCompositionEndEvent(text);
     }
@@ -193,6 +213,13 @@ void InputRouter::textCommitted(const std::string& text)
 
 void InputRouter::textComposing(const std::string& text)
 {
+    if (text.empty() && m_composition.empty()) {
+        return;
+    }
+    if (!text.empty()) {
+        m_endedComposition.clear();
+    }
+    m_composition = text;
     if (m_focusedView) {
         m_focusedView->container()->DispatchCompositionUpdateEvent(text);
     }
