@@ -457,6 +457,123 @@ TEST_F(WebContainerAPITest, InputEventDispatch)
     m_lwe->Focus();
 }
 
+// A composition belongs to the field it started in. These drive it the way
+// an embedder does, through the public composition calls.
+class CompositionTest : public WebContainerAPITest {
+protected:
+    void SetUp() override
+    {
+        WebContainerAPITest::SetUp();
+        m_lwe->RegisterOnShowSoftwareKeyboardIfPossibleHandler(
+            [](LWE::WebContainer*) {});
+        m_lwe->RegisterOnHideSoftwareKeyboardIfPossibleHandler(
+            [this](LWE::WebContainer*) { m_hides++; });
+        loadData(R"HTML(
+            <body style='margin:0'>
+            <input id=a style='position:absolute;left:0;top:0;width:200px;height:40px'>
+            <input id=b style='position:absolute;left:0;top:50px;width:200px;height:40px'>
+            <iframe id=f style='position:absolute;left:0;top:100px;width:300px;height:60px;border:0'
+                srcdoc="<body style='margin:0'><input id=c style='width:200px;height:40px'>"></iframe>
+            <script>
+            window.log = [];
+            function watch(doc) {
+                for (const t of ['compositionstart', 'compositionupdate',
+                                 'compositionend', 'blur', 'focus', 'mousedown'])
+                    doc.addEventListener(t, e => log.push(
+                        t + ':' + e.target.id +
+                        (e.data === undefined ? '' : ':' + e.data)), true);
+            }
+            watch(document);
+            </script>
+            </body>)HTML");
+        ASSERT_TRUE(runUntil([&] {
+            return js("String(!!f.contentDocument.getElementById('c'))") ==
+                   "true";
+        }));
+        js("watch(f.contentDocument)");
+    }
+
+    std::string value(const char* id)
+    {
+        return js(std::string("(document.getElementById('") + id +
+                  "') || f.contentDocument.getElementById('" + id +
+                  "')).value");
+    }
+
+    // Composes `text` in the field `id` and leaves the composition open.
+    void compose(const char* id, const char* text)
+    {
+        js(std::string("(document.getElementById('") + id +
+           "') || f.contentDocument.getElementById('" + id + "')).focus()");
+        m_lwe->DispatchCompositionUpdateEvent(text);
+        ASSERT_TRUE(runUntil([&] { return value(id) == text; }));
+        m_hides = 0;
+        js("log.length = 0");
+    }
+
+    std::string log()
+    {
+        // Lets the calls posted so far reach the engine.
+        spin(0.3);
+        return js("log.join(' ')");
+    }
+
+    int m_hides = 0;
+};
+
+TEST_F(CompositionTest, StaysInItsField)
+{
+    js("a.focus()");
+    m_lwe->DispatchCompositionStartEvent("");
+    m_lwe->DispatchCompositionUpdateEvent("그");
+    m_lwe->DispatchCompositionEndEvent("그");
+    EXPECT_EQ(
+        "focus:a compositionstart:a: compositionupdate:a:그 "
+        "compositionend:a:그",
+        log());
+    EXPECT_EQ("그", value("a"));
+}
+
+TEST_F(CompositionTest, StartsWithoutAStartCall)
+{
+    js("a.focus()");
+    m_lwe->DispatchCompositionUpdateEvent("ㄱ");
+    m_lwe->DispatchCompositionUpdateEvent("그");
+    m_lwe->DispatchCompositionEndEvent("그");
+    EXPECT_EQ(
+        "focus:a compositionstart:a: compositionupdate:a:ㄱ "
+        "compositionupdate:a:그 compositionend:a:그",
+        log());
+    EXPECT_EQ("그", value("a"));
+}
+
+TEST_F(CompositionTest, CommittedTextNeedsNoComposition)
+{
+    js("a.focus()");
+    m_lwe->DispatchCompositionEndEvent("x");
+    EXPECT_EQ("focus:a compositionend:a:x", log());
+    EXPECT_EQ("x", value("a"));
+}
+
+TEST_F(CompositionTest, EndsWhenItsFieldIsRemoved)
+{
+    compose("a", "그");
+    js("a.remove(); b.focus()");
+    m_lwe->DispatchCompositionUpdateEvent("나");
+    m_lwe->DispatchCompositionEndEvent("나");
+    log();
+    EXPECT_EQ("나", value("b"));
+}
+
+TEST_F(CompositionTest, IsDroppedByANavigation)
+{
+    compose("a", "그");
+    loadData("<body><input id=n></body>");
+    js("n.focus()");
+    m_lwe->DispatchCompositionEndEvent("x");
+    EXPECT_TRUE(runUntil([&] { return js("n.value") == "x"; }));
+}
+
 TEST_F(WebContainerAPITest, WheelScrollChainsOutOfFrame)
 {
     loadData(R"HTML(

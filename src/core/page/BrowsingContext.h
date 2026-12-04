@@ -217,8 +217,9 @@ public:
         float screenX, float screenY, int z,
         bool isVerticalWheelEvent); // z : -1(up, left) or 1(down, right)
     void dispatchKeyEvent(KeyEventKind kind, PlatformKeyEventData& data);
-    void dispatchCompositionEvent(CompositionEventKind kind, String* data,
-                                  Optional<Node*> node);
+    // Returns whether the event was dispatched to the target.
+    bool dispatchCompositionEvent(CompositionEventKind kind, String* data,
+                                  Node* target);
 
     bool setActiveNode(Node* n);
     void releaseActiveNode();

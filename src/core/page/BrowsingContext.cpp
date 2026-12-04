@@ -2521,50 +2521,16 @@ void BrowsingContext::focusNavigation(bool forward)
                                                           false);
 }
 
-void BrowsingContext::dispatchCompositionEvent(CompositionEventKind kind,
-                                               String* data,
-                                               Optional<Node*> node)
+bool BrowsingContext::dispatchCompositionEvent(CompositionEventKind kind,
+                                               String* data, Node* target)
 {
-    // Set target
-    // 1) currently focused element if possible
-    // or 2) body element if possible
-    // or 3) root element
-    Node* target;
-    if (node.hasValue()) {
-        target = node.value();
-    } else {
-        target = m_focusedNode;
-    }
-    if (!target) {
-        if (document()->body()) {
-            target = document()->body();
-        } else if (document()->rootElement()) {
-            target = document()->rootElement();
-        } else {
-            return;
-        }
-    } else if (target && target->isHTMLIFrameElement()) {
-        if (target->asHTMLIFrameElement()->browsingContext()) {
-            if (target->asHTMLIFrameElement()->frame()) {
-                target->asHTMLIFrameElement()
-                    ->browsingContext()
-                    ->dispatchCompositionEvent(kind, data, nullptr);
-            }
-        }
-        return;
-    }
-
-    if (keydownEventDefaultPrevented()) {
-        return;
-    }
-
     // Dispatch event
     String* eventType = String::emptyString;
     if (kind == CompositionEventKind::CompositionEventStart) {
         eventType = starfish()->staticStrings()->m_compositionstart.localName();
     } else if (kind == CompositionEventKind::CompositionEventUpdate) {
         if (compositionStartEventDefaultPrevented()) {
-            return;
+            return false;
         }
         eventType =
             starfish()->staticStrings()->m_compositionupdate.localName();
@@ -2584,6 +2550,7 @@ void BrowsingContext::dispatchCompositionEvent(CompositionEventKind kind,
     e->setComposed(true);
     e->setView(document()->window());
     document()->window()->dispatchEventByUA(target, e);
+    return true;
 }
 
 void BrowsingContext::pause()

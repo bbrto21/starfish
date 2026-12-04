@@ -479,6 +479,8 @@ public:
     void dispatchKeyEvent(KeyEventKind kind, PlatformKeyEventData data);
     void dispatchCompositionEvent(CompositionEventKind kind, String* data,
                                   Optional<Node*> node);
+    // Ends the composition in progress with the text composed so far.
+    void finishComposition();
     // starting global pointing Intercept must use default event.
     void addGlobalPointingEventInterceptListener(EventTarget* node);
     void removeGlobalPointingEventInterceptListener(EventTarget* node);
@@ -797,6 +799,10 @@ private:
 #if defined(STARFISH_ENABLE_CDP)
     CDPServer* m_cdpServer = nullptr; // GC: not inherited -> plain pointer
 #endif
+    // The composition in progress: an input method has one per view. The
+    // target is where it started, and stays that while the focus moves.
+    Node* m_compositionTarget = nullptr;
+    String* m_compositionData = nullptr;
     PlatformFontSelector* m_platformFontSelector;
     PlatformFontCache* m_platformFontCache;
     FontFamilyData* m_initialFontFamilyDatas;

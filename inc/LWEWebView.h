@@ -570,6 +570,11 @@ public:
     void DispatchKeyPressEvent(KeyValue keyCode);
     void DispatchKeyUpEvent(KeyValue keyCode);
 
+    // The composition of an input method. An update without a start begins
+    // one; an end without one is text committed at once.
+    //
+    // A composition stays in the field it started in, also when the focus
+    // moves before it ends.
     void DispatchCompositionStartEvent(
         const std::string& currentCompositionString);
     void DispatchCompositionUpdateEvent(

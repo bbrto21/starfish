@@ -595,6 +595,8 @@ void* WebView::operator new(size_t size)
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_builtinPolyfillPathString));
 
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_jsInterfaceList));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_compositionTarget));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_compositionData));
 
         descr = GC_make_descriptor(desc, GC_WORD_LEN(WebView));
         typeInited = true;
@@ -1156,6 +1158,9 @@ void WebView::navigateCrossDocument(ResourceURL* url, HistoryManagerAction type,
     }
 
     renderer()->hideSoftwareKeyboardIfPossible();
+    // The document of the composition is going away.
+    m_compositionTarget = nullptr;
+    m_compositionData = nullptr;
     m_topLevelBrowsingContext = BrowsingContext::create(this);
 
     removeScriptEngineInstance();
@@ -2671,14 +2676,127 @@ void WebView::dispatchKeyEvent(KeyEventKind kind, PlatformKeyEventData data)
     }
 }
 
+// Whether a node can still take the events of its composition.
+static bool isInActiveDocument(Node* node)
+{
+    return node->isInDocumentScope() && node->document()->browsingContext() &&
+           node->document()->browsingContext()->document() == node->document();
+}
+
+// The innermost focused node; the body or root element of the innermost
+// focused browsing context when nothing in it has the focus.
+static Optional<Node*> compositionTargetFromFocus(BrowsingContext* context)
+{
+    while (true) {
+        Node* node = context->focusedNode();
+        if (node && node->isHTMLIFrameElement()) {
+            HTMLIFrameElement* frame = node->asHTMLIFrameElement();
+            if (!frame->browsingContext() || !frame->frame()) {
+                return nullptr;
+            }
+            context = frame->browsingContext();
+            continue;
+        }
+        if (node) {
+            return node;
+        }
+        if (context->document()->body()) {
+            return context->document()->body();
+        }
+        return context->document()->rootElement();
+    }
+}
+
 void WebView::dispatchCompositionEvent(CompositionEventKind kind, String* data,
                                        Optional<Node*> node)
 {
     STARFISH_ASSERT(data != nullptr);
 
-    if (mainBrowsingContext()) {
-        mainBrowsingContext()->dispatchCompositionEvent(kind, data, node);
+    if (!mainBrowsingContext()) {
+        return;
     }
+
+    if (m_compositionTarget && !isInActiveDocument(m_compositionTarget)) {
+        m_compositionTarget = nullptr;
+        m_compositionData = nullptr;
+    }
+
+    if (kind == CompositionEventKind::CompositionEventStart) {
+        finishComposition();
+    }
+
+    bool isOpen = m_compositionTarget;
+    Optional<Node*> target = m_compositionTarget;
+    if (!isOpen) {
+        target = node;
+        if (!target) {
+            target = compositionTargetFromFocus(mainBrowsingContext());
+        }
+    }
+    if (!target) {
+        return;
+    }
+    BrowsingContext* context = target->document()->browsingContext();
+    if (context->keydownEventDefaultPrevented()) {
+        if (kind == CompositionEventKind::CompositionEventEnd) {
+            m_compositionTarget = nullptr;
+            m_compositionData = nullptr;
+        }
+        return;
+    }
+
+    if (kind == CompositionEventKind::CompositionEventEnd) {
+        // Without a composition this is text committed at once, and goes
+        // to the focused node.
+        m_compositionTarget = nullptr;
+        m_compositionData = nullptr;
+        context->dispatchCompositionEvent(kind, data, target.value());
+        return;
+    }
+
+    if (!isOpen) {
+        if (kind == CompositionEventKind::CompositionEventUpdate &&
+            data->isEmpty()) {
+            return;
+        }
+        m_compositionTarget = target.value();
+        m_compositionData = String::emptyString;
+        if (kind == CompositionEventKind::CompositionEventUpdate) {
+            // https://w3c.github.io/uievents/#events-composition-order
+            // A composition begins with compositionstart; some embedders
+            // only report its text.
+            context->dispatchCompositionEvent(
+                CompositionEventKind::CompositionEventStart,
+                String::emptyString, target.value());
+            if (m_compositionTarget != target.value()) {
+                // The listener moved the focus.
+                return;
+            }
+        }
+    }
+
+    if (context->dispatchCompositionEvent(kind, data, target.value()) &&
+        kind == CompositionEventKind::CompositionEventUpdate &&
+        m_compositionTarget == target.value()) {
+        m_compositionData = data;
+    }
+}
+
+void WebView::finishComposition()
+{
+    if (!m_compositionTarget) {
+        return;
+    }
+    // Closed first: the listeners of compositionend can move the focus.
+    Node* target = m_compositionTarget;
+    String* data = m_compositionData;
+    m_compositionTarget = nullptr;
+    m_compositionData = nullptr;
+    if (!isInActiveDocument(target)) {
+        return;
+    }
+    target->document()->browsingContext()->dispatchCompositionEvent(
+        CompositionEventKind::CompositionEventEnd, data, target);
 }
 
 void WebView::addGlobalPointingEventInterceptListener(EventTarget* node)
