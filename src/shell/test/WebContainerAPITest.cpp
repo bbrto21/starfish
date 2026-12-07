@@ -509,6 +509,38 @@ TEST_F(WebContainerAPITest, EditingReplacesTextControlSelection)
     }));
 }
 
+TEST_F(WebContainerAPITest, ShortcutKeysDoNotInsertText)
+{
+    loadData(R"HTML(
+        <input id=i>
+        <script>
+        window.modifiedKeydowns = 0;
+        document.getElementById('i').addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'a') modifiedKeydowns++;
+        });
+        </script>)HTML");
+    js("document.getElementById('i').focus()");
+
+    auto typeKey = [&](LWE::KeyValue key) {
+        m_lwe->DispatchKeyDownEvent(key);
+        m_lwe->DispatchKeyPressEvent(key);
+        m_lwe->DispatchKeyUpEvent(key);
+    };
+    for (LWE::KeyValue modifier : { LWE::ControlLeftKey, LWE::MetaKey }) {
+        m_lwe->DispatchKeyDownEvent(modifier);
+        typeKey(LWE::LowerAKey);
+        m_lwe->DispatchKeyUpEvent(modifier);
+    }
+    // Events are handled in order, so once "b" lands the shortcuts have
+    // been handled too.
+    typeKey(LWE::LowerBKey);
+
+    EXPECT_TRUE(runUntil(
+        [&] { return js("document.getElementById('i').value") != ""; }));
+    EXPECT_EQ("b", js("document.getElementById('i').value"));
+    EXPECT_EQ("2", js("String(modifiedKeydowns)"));
+}
+
 TEST_F(WebContainerAPITest, WheelScrollChainsOutOfFrame)
 {
     loadData(R"HTML(

@@ -216,10 +216,15 @@ bool HTMLTextEditable::handleDefaultEvent(Event* event)
             webView()->renderer()->hideSoftwareKeyboardIfPossible();
         } break;
         default: {
-            if (String::isASCIIPrintableKey(
-                    event->asKeyboardEvent()->keyValue()) &&
+            KeyboardEvent* keyEvent = event->asKeyboardEvent();
+            // Ctrl and Meta chords are shortcuts, not text. Ctrl+Alt is
+            // left alone because it is how some platforms report AltGr.
+            bool isShortcut = (keyEvent->ctrlKey() && !keyEvent->altKey()) ||
+                              keyEvent->metaKey();
+            if (!isShortcut &&
+                String::isASCIIPrintableKey(keyEvent->keyValue()) &&
                 m_currentCaretPosition < (size_t)maxLength()) {
-                char key = (char)event->asKeyboardEvent()->keyValue();
+                char key = (char)keyEvent->keyValue();
                 value = removeSelectedText(value);
 
                 StringBuilder sb;
