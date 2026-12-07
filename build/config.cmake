@@ -654,7 +654,7 @@ IF (${BACKEND} STREQUAL "glib_cairo_gl" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86
     # EFL libs are only used by EFL-based shells (sources guarded by
     # STARFISH_SHELL_EFL / STARFISH_SHELL_ECORE_X). Non-EFL shells (e.g. x11)
     # must not require them.
-    IF (${SHELL} STREQUAL "efl" OR ${SHELL} STREQUAL "ecore_x" OR ${SHELL} STREQUAL "ecore_wl2")
+    IF ("${SHELL}" STREQUAL "efl" OR "${SHELL}" STREQUAL "ecore_x" OR "${SHELL}" STREQUAL "ecore_wl2")
         # ecore-x only exists on X11 desktops; Tizen (incl. the x86_64
         # emulator) is wayland-only and ships no ecore-x package.
         IF (CMAKE_SYSTEM_NAME STREQUAL "Tizen")
@@ -673,7 +673,7 @@ ELSEIF (${BACKEND} STREQUAL "glib_headless" AND ${HEADLESS_ACCURATE_LAYOUT} STRE
 ELSEIF (${BACKEND} STREQUAL "glib_headless")
     pkg_check_modules (STARFISH_BACKEND REQUIRED glib-2.0)
 ELSEIF (${BACKEND} STREQUAL "glib_cairo_gl" AND CMAKE_SYSTEM_NAME STREQUAL "Tizen")
-    IF (${SHELL} STREQUAL "efl" OR ${SHELL} STREQUAL "ecore_x" OR ${SHELL} STREQUAL "ecore_wl2")
+    IF ("${SHELL}" STREQUAL "efl" OR "${SHELL}" STREQUAL "ecore_x" OR "${SHELL}" STREQUAL "ecore_wl2")
         pkg_check_modules (STARFISH_BACKEND REQUIRED freetype2 fontconfig harfbuzz elementary ecore ecore-imf)
         pkg_check_modules (STARFISH_BACKEND_ECORE_IMF_EVAS REQUIRED ecore-imf-evas)
     ELSE()
@@ -733,7 +733,7 @@ IF (CMAKE_SYSTEM_NAME STREQUAL "Tizen")
         pkg_check_modules (STARFISH_TIZEN_A11Y REQUIRED tts vconf)
         # AT-SPI2 provider prototype (ATK plug registration). Needs the EFL
         # shell (plug id is exposed on the app window evas object).
-        IF (${SHELL} STREQUAL "efl")
+        IF ("${SHELL}" STREQUAL "efl")
             pkg_check_modules (STARFISH_TIZEN_A11Y_ATSPI REQUIRED atk atk-bridge-2.0 atspi-2 dbus-1)
             SET (LWE_DEFINES_CUSTOM ${LWE_DEFINES_CUSTOM}
                 -DSTARFISH_ENABLE_A11Y_ATSPI
