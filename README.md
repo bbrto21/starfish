@@ -163,8 +163,9 @@ Default values are in **bold**.
   Define target output name
 * -DCOVERAGE=[ **0** | 1 ]<br>
   Enable coverage measurements with gcov
-* -DSHELL=[ **x11** | glib_headless ]<br>
-  Create an executable build target.
+* -DSHELL=[ x11 | glib_headless ]<br>
+  Create an executable build target. Leave it unset to build only the
+  engine libraries, for an embedder that brings its own window.
 * -DSTARFISH_SHELL_BROWSER=[ **OFF** | ON ]<br>
   Build the tabbed browser mode (`Starfish browser`), a development test
   bed for multi-view embedding, into the shell. Needs
