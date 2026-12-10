@@ -310,6 +310,10 @@ public:
     // New virtual methods go below, after the destructor's slots, so an
     // older API library keeps finding every existing slot where it was.
     virtual void ResizeToAsync(size_t width, size_t height) = 0;
+    virtual void AddJavaScriptInterfaceWithThreading(
+        const std::string& exposedObjectName, const std::string& jsFunctionName,
+        std::function<std::string(const std::string&)> cb,
+        ::LWE::JavaScriptInterfaceThreading threading) = 0;
 };
 
 } // namespace LWEDelegate

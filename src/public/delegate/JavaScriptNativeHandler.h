@@ -31,7 +31,8 @@ class JavaScriptNativeHandler : public ScriptWrappable, public WebViewHoldable {
 public:
     typedef std::function<std::string(std::string)> NativeFunctionPtr;
     JavaScriptNativeHandler(WebView* wv, String* functionName,
-                            NativeFunctionPtr nativeCallback);
+                            NativeFunctionPtr nativeCallback,
+                            bool pausesMainThread);
     virtual void init(ScriptBindingInstance* instance,
                       void* domObjectPointer) override
     {
@@ -50,6 +51,7 @@ public:
 protected:
     String* m_name;
     NativeFunctionPtr m_callback;
+    bool m_pausesMainThread;
 };
 } // namespace Starfish
 #endif

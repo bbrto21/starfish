@@ -27,11 +27,13 @@
 namespace Starfish {
 
 JavaScriptNativeHandler::JavaScriptNativeHandler(
-    WebView* wv, String* functionName, NativeFunctionPtr nativeCallback)
+    WebView* wv, String* functionName, NativeFunctionPtr nativeCallback,
+    bool pausesMainThread)
     : ScriptWrappable(this)
     , WebViewHoldable(wv)
     , m_name(functionName)
     , m_callback(nativeCallback)
+    , m_pausesMainThread(pausesMainThread)
 {
     GC_REGISTER_FINALIZER_NO_ORDER(
         this,
@@ -47,6 +49,12 @@ String* JavaScriptNativeHandler::callNativeHandler(String* param)
     STARFISH_ASSERT(m_callback != nullptr);
     std::string nonGCParam = param->toUTF8NonGCString();
     std::string returnValue;
+    if (!m_pausesMainThread) {
+        // The embedder registered this callback as safe to run alongside
+        // the process main thread.
+        returnValue = m_callback(nonGCParam);
+        return String::fromUTF8(returnValue.data(), returnValue.size());
+    }
     // The embedder's callback may assume it runs on the process main thread
     // (that used to be guaranteed pre-isolated-thread-mode). Exclude the
     // process main thread while it runs instead of hopping the call onto it:

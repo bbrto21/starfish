@@ -231,6 +231,10 @@ public:
     void AddJavaScriptInterface(
         const std::string& exposedObjectName, const std::string& jsFunctionName,
         std::function<std::string(const std::string&)> cb) override;
+    void AddJavaScriptInterfaceWithThreading(
+        const std::string& exposedObjectName, const std::string& jsFunctionName,
+        std::function<std::string(const std::string&)> cb,
+        ::LWE::JavaScriptInterfaceThreading threading) override;
     std::string EvaluateJavaScript(const std::string& script) override;
     void EvaluateJavaScript(
         const std::string& script,
@@ -986,6 +990,18 @@ void WebContainerImpl::AddJavaScriptInterface(
     const std::string& exposedObjectName, const std::string& jsFunctionName,
     std::function<std::string(const std::string&)> cb)
 {
+    AddJavaScriptInterfaceWithThreading(
+        exposedObjectName, jsFunctionName, cb,
+        ::LWE::JavaScriptInterfaceThreading::PauseMainThread);
+}
+
+void WebContainerImpl::AddJavaScriptInterfaceWithThreading(
+    const std::string& exposedObjectName, const std::string& jsFunctionName,
+    std::function<std::string(const std::string&)> cb,
+    ::LWE::JavaScriptInterfaceThreading threading)
+{
+    bool pausesMainThread =
+        threading == ::LWE::JavaScriptInterfaceThreading::PauseMainThread;
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
         m_webView->messageLoop(), [=]() -> void {
             Starfish::String* objectName = Starfish::String::fromUTF8(
@@ -996,7 +1012,7 @@ void WebContainerImpl::AddJavaScriptInterface(
             m_webView->addJavaScriptNativeInterface(
                 objectName, functionName,
                 new Starfish::JavaScriptNativeHandler(m_webView, functionName,
-                                                      cb),
+                                                      cb, pausesMainThread),
                 nativeCallbackFunction);
 
             if (m_webView->mainBrowsingContext()) {
@@ -1005,8 +1021,8 @@ void WebContainerImpl::AddJavaScriptInterface(
                         ->window()
                         ->scriptBindingInstance(),
                     objectName, functionName,
-                    new Starfish::JavaScriptNativeHandler(m_webView,
-                                                          functionName, cb),
+                    new Starfish::JavaScriptNativeHandler(
+                        m_webView, functionName, cb, pausesMainThread),
                     nativeCallbackFunction);
             }
         });

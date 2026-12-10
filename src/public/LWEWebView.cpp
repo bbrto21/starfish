@@ -1221,6 +1221,19 @@ void WebContainer::AddJavaScriptInterface(
         ->AddJavaScriptInterface(exposedObjectName, jsFunctionName, cb);
 }
 
+void WebContainer::AddJavaScriptInterface(
+    const std::string& exposedObjectName, const std::string& jsFunctionName,
+    std::function<std::string(const std::string&)> cb,
+    JavaScriptInterfaceThreading threading)
+{
+    STARFISH_API_RECORD_EVENT_STR2("AddJavaScriptInterface", "object",
+                                   exposedObjectName, "function",
+                                   jsFunctionName);
+    toImpl<LWEDelegate::WebContainer>(m_delegate.get())
+        ->AddJavaScriptInterfaceWithThreading(exposedObjectName, jsFunctionName,
+                                              cb, threading);
+}
+
 std::string WebContainer::EvaluateJavaScript(const std::string& script)
 {
     STARFISH_API_RECORD_EVENT_STR("EvaluateJavaScript", "script", script);
@@ -1911,6 +1924,19 @@ void WebView::AddJavaScriptInterface(
                                    jsFunctionName);
     toImpl<LWEDelegate::WebView>(m_delegate.get())
         ->AddJavaScriptInterface(exposedObjectName, jsFunctionName, cb);
+}
+
+void WebView::AddJavaScriptInterface(
+    const std::string& exposedObjectName, const std::string& jsFunctionName,
+    std::function<std::string(const std::string&)> cb,
+    JavaScriptInterfaceThreading threading)
+{
+    STARFISH_API_RECORD_EVENT_STR2("AddJavaScriptInterface", "object",
+                                   exposedObjectName, "function",
+                                   jsFunctionName);
+    toImpl<LWEDelegate::WebView>(m_delegate.get())
+        ->AddJavaScriptInterfaceWithThreading(exposedObjectName, jsFunctionName,
+                                              cb, threading);
 }
 
 std::string WebView::EvaluateJavaScript(const std::string& script)

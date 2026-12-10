@@ -257,6 +257,22 @@ enum TTSMode {
 
 enum class WebSecurityMode { Enable = 0, Disable = 1 };
 
+// How a JavaScript interface callback runs when the engine has its own thread
+// (InitializeOption::PreferSeparateThread, GLib backends). The callback always
+// runs on the engine thread; this decides what the process main thread does
+// meanwhile. Without a separate engine thread both values behave the same.
+enum class JavaScriptInterfaceThreading {
+    // The process main thread is paused for the whole callback, so the
+    // callback may touch state the main thread owns without locking, as it
+    // could when the engine ran on the main thread. The main thread pauses
+    // only while it iterates the default GLib context; if it does not do so
+    // within 300 ms, the callback runs without the pause.
+    PauseMainThread = 0,
+    // The main thread keeps running. The callback must be safe to run
+    // concurrently with it and must not wait for it.
+    Concurrent = 1,
+};
+
 enum class IdleModeJob {
     ClearDrawnBuffers = 1,
     ForceGC = 1 << 1, // it also includes calling malloc_trim(0)

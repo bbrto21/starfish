@@ -482,6 +482,13 @@ public:
     void AddJavaScriptInterface(
         const std::string& exposedObjectName, const std::string& jsFunctionName,
         std::function<std::string(const std::string&)> cb);
+    // Same as above, choosing how the callback runs with respect to the
+    // process main thread. The three-argument form uses
+    // JavaScriptInterfaceThreading::PauseMainThread.
+    void AddJavaScriptInterface(
+        const std::string& exposedObjectName, const std::string& jsFunctionName,
+        std::function<std::string(const std::string&)> cb,
+        JavaScriptInterfaceThreading threading);
     std::string EvaluateJavaScript(const std::string& script);
     void EvaluateJavaScript(const std::string& script,
                             std::function<void(const std::string&)> cb);
@@ -852,6 +859,18 @@ public:
     void AddJavaScriptInterface(
         const std::string& exposedObjectName, const std::string& jsFunctionName,
         std::function<std::string(const std::string&)> cb);
+
+    /**
+     * \brief Injects the supplied native callback into this webview, choosing
+     * how it runs with respect to the process main thread.
+     *
+     * \param threading See JavaScriptInterfaceThreading. The three-argument
+     * form uses JavaScriptInterfaceThreading::PauseMainThread.
+     */
+    void AddJavaScriptInterface(
+        const std::string& exposedObjectName, const std::string& jsFunctionName,
+        std::function<std::string(const std::string&)> cb,
+        JavaScriptInterfaceThreading threading);
 
     /**
      * \brief Synchronously evaluates JavaScript in the context of the currently

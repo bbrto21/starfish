@@ -24,6 +24,7 @@
 #include "LWEWebView.h"
 #include "Window.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -35,6 +36,13 @@
 #include <sys/stat.h>
 #include <thread>
 #include <vector>
+
+#if (defined(STARFISH_SHELL_X11) ||              \
+     defined(STARFISH_SHELL_X11_WEBCONTAINER) || \
+     defined(STARFISH_SHELL_GLIB_HEADLESS)) &&   \
+    (defined(STARFISH_GLIB_CAIRO_GL) || defined(STARFISH_GLIB_HEADLESS))
+#include <glib.h>
+#endif
 
 namespace StarfishShell {
 
@@ -899,5 +907,101 @@ TEST(WebContainerThreadModeDeathTest, ResizeToAsyncDoesNotWaitForTheEngine)
         },
         ::testing::ExitedWithCode(0), "");
 }
+
+#if (defined(STARFISH_SHELL_X11) ||              \
+     defined(STARFISH_SHELL_X11_WEBCONTAINER) || \
+     defined(STARFISH_SHELL_GLIB_HEADLESS)) &&   \
+    (defined(STARFISH_GLIB_CAIRO_GL) || defined(STARFISH_GLIB_HEADLESS))
+// Calls a JavaScript interface whose callback takes 300 ms while this, the
+// process main thread, keeps iterating its default GLib context, and
+// returns the longest stall between two iterations.
+static double mainLoopStallDuringCallback(
+    LWE::JavaScriptInterfaceThreading threading)
+{
+    LWE::LWE::Initialize("/tmp/starfish_storage/",
+                         LWE::InitializeOption::PreferSeparateThread);
+    static const unsigned kWidth = 800, kHeight = 600;
+    std::vector<uint32_t> pixels(kWidth * kHeight);
+    LWE::WebContainer* view = LWE::WebContainer::CreateSoftwareWithRenderTarget(
+        getWebContainerArgs(),
+        [&pixels](LWE::WebContainer*,
+                  LWE::WebContainer::SoftwareRenderTarget& target) {
+            target.pixels = pixels.data();
+            target.stride = kWidth * 4;
+            target.width = kWidth;
+            target.height = kHeight;
+            return true;
+        },
+        [](LWE::WebContainer*, bool) {});
+    EXPECT_TRUE(view);
+    if (!view) {
+        return 0;
+    }
+    view->AddJavaScriptInterface(
+        "host", "work",
+        [](const std::string& arg) -> std::string {
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            return arg + " done";
+        },
+        threading);
+    std::atomic<bool> loaded{ false };
+    view->RegisterOnPageLoadedHandler(
+        [&loaded](LWE::WebContainer*, const std::string&) { loaded = true; });
+    view->LoadData("<p>interface</p>");
+    EXPECT_TRUE(waitFor([&] { return loaded.load(); }));
+
+    std::atomic<bool> done{ false };
+    std::string result;
+    view->EvaluateJavaScript("host.work('job')",
+                             [&](const std::string& value) {
+                                 result = value;
+                                 done = true;
+                             });
+    double longestStall = 0;
+    auto last = std::chrono::steady_clock::now();
+    auto end = last + std::chrono::seconds(10);
+    while (!done && std::chrono::steady_clock::now() < end) {
+        g_main_context_iteration(nullptr, FALSE);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        auto now = std::chrono::steady_clock::now();
+        longestStall = std::max(
+            longestStall,
+            std::chrono::duration<double, std::milli>(now - last).count());
+        last = now;
+    }
+    EXPECT_TRUE(done.load());
+    EXPECT_EQ("job done", result);
+
+    view->Destroy();
+    LWE::LWE::Finalize();
+    return longestStall;
+}
+
+TEST(WebContainerThreadModeDeathTest, JavaScriptInterfacePausesMainThread)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+        {
+            double stall = mainLoopStallDuringCallback(
+                LWE::JavaScriptInterfaceThreading::PauseMainThread);
+            EXPECT_GE(stall, 250);
+            exit(::testing::Test::HasFailure() ? 1 : 0);
+        },
+        ::testing::ExitedWithCode(0), "");
+}
+
+TEST(WebContainerThreadModeDeathTest, ConcurrentJavaScriptInterfaceKeepsMainThreadRunning)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+        {
+            double stall = mainLoopStallDuringCallback(
+                LWE::JavaScriptInterfaceThreading::Concurrent);
+            EXPECT_LT(stall, 100);
+            exit(::testing::Test::HasFailure() ? 1 : 0);
+        },
+        ::testing::ExitedWithCode(0), "");
+}
+#endif
 
 } // namespace StarfishShell
