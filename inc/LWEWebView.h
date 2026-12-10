@@ -491,6 +491,23 @@ public:
     void Resume();
 
     void ResizeTo(size_t width, size_t height);
+    /**
+     * \brief Resizes the view without waiting for the engine.
+     *
+     * The resize is queued on the engine thread and applied in order with
+     * the other queued calls; Width() and Height() report the new size once
+     * it is applied. ResizeTo() instead waits until the engine is free,
+     * which with InitializeOption::PreferSeparateThread blocks the caller
+     * while a script, layout or paint runs.
+     *
+     * Use it with a container that takes its target every frame
+     * (CreateSoftwareWithRenderTarget, CreateGLWithRenderTarget): a frame
+     * whose target is smaller than the view is skipped, so the new size and
+     * the new target do not have to arrive together. With any other
+     * renderer, keep the buffer or surface it draws into large enough for
+     * both sizes until the resize is applied.
+     */
+    void ResizeToAsync(size_t width, size_t height);
 
     void Focus();
     void Blur();

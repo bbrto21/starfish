@@ -1269,6 +1269,14 @@ void WebContainer::ResizeTo(size_t width, size_t height)
         ->ResizeTo(width, height);
 }
 
+void WebContainer::ResizeToAsync(size_t width, size_t height)
+{
+    STARFISH_API_RECORD_EVENT_FMT("ResizeToAsync", "{\"w\":%zu,\"h\":%zu}",
+                                  width, height);
+    toImpl<LWEDelegate::WebContainer>(m_delegate.get())
+        ->ResizeToAsync(width, height);
+}
+
 void WebContainer::Focus()
 {
     STARFISH_API_RECORD_EVENT("Focus", "{}");
