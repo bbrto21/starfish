@@ -55,6 +55,11 @@ public:
         const std::string& exposedObjectName, const std::string& jsFunctionName,
         std::function<std::string(const std::string&)> cb) override;
 
+    virtual void AddJavaScriptInterfaceWithThreading(
+        const std::string& exposedObjectName, const std::string& jsFunctionName,
+        std::function<std::string(const std::string&)> cb,
+        ::LWE::JavaScriptInterfaceThreading threading) override;
+
     virtual std::string EvaluateJavaScript(const std::string& script) override;
 
     virtual void EvaluateJavaScript(
