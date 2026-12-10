@@ -94,6 +94,15 @@ void WebViewImpl::AddJavaScriptInterface(
                                                 jsFunctionName, cb);
 }
 
+void WebViewImpl::AddJavaScriptInterfaceWithThreading(
+    const std::string& exposedObjectName, const std::string& jsFunctionName,
+    std::function<std::string(const std::string&)> cb,
+    ::LWE::JavaScriptInterfaceThreading threading)
+{
+    FetchWebContainer()->AddJavaScriptInterfaceWithThreading(
+        exposedObjectName, jsFunctionName, cb, threading);
+}
+
 std::string WebViewImpl::EvaluateJavaScript(const std::string& script)
 {
     return FetchWebContainer()->EvaluateJavaScript(script);
