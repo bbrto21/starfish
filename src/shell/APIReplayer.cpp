@@ -276,7 +276,7 @@ bool APIReplayer::parseLine(const char* line, size_t /*len*/)
                type == "DispatchKeyPressEvent" ||
                type == "DispatchKeyUpEvent") {
         extractInt(line, "key", ev.key);
-    } else if (type == "ResizeTo") {
+    } else if (type == "ResizeTo" || type == "ResizeToAsync") {
         int w = 0, h = 0;
         extractInt(line, "w", w);
         extractInt(line, "h", h);
@@ -335,6 +335,8 @@ static void dispatchEvent(LWE::WebContainer* wc, const ReplayEvent& ev)
         wc->Blur();
     } else if (t == "ResizeTo") {
         wc->ResizeTo(ev.uW, ev.uH);
+    } else if (t == "ResizeToAsync") {
+        wc->ResizeToAsync(ev.uW, ev.uH);
     } else if (t == "DispatchMouseMoveEvent") {
         wc->DispatchMouseMoveEvent((LWE::MouseButtonValue)ev.button,
                                    (LWE::MouseButtonsValue)ev.buttons, ev.x,

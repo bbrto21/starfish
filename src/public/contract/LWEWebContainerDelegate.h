@@ -305,6 +305,11 @@ protected:
     WebContainer() = default;
     // use Destroy function instead of using delete operator
     virtual ~WebContainer() = default;
+
+public:
+    // New virtual methods go below, after the destructor's slots, so an
+    // older API library keeps finding every existing slot where it was.
+    virtual void ResizeToAsync(size_t width, size_t height) = 0;
 };
 
 } // namespace LWEDelegate

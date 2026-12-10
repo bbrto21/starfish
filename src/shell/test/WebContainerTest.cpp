@@ -24,12 +24,16 @@
 #include "LWEWebView.h"
 #include "Window.h"
 
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <string>
 #include <sys/stat.h>
+#include <thread>
 #include <vector>
 
 namespace StarfishShell {
@@ -823,6 +827,77 @@ TEST_F(LocalStorageSharingTest, ContainersShareOneMapAndFile)
     ASSERT_TRUE(later);
     EXPECT_EQ("1", later->EvaluateJavaScript("localStorage.getItem('x')"));
     EXPECT_EQ("2", later->EvaluateJavaScript("localStorage.getItem('y')"));
+}
+
+static bool waitFor(const std::function<bool()>& done, double seconds = 10)
+{
+    auto end = std::chrono::steady_clock::now() +
+               std::chrono::duration<double>(seconds);
+    while (!done()) {
+        if (std::chrono::steady_clock::now() >= end) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return true;
+}
+
+// An embedder whose UI runs apart from the engine thread resizes while a
+// script is still running there; the call must not wait for the script.
+static void resizeToAsyncWhileEngineIsBusy()
+{
+    LWE::LWE::Initialize("/tmp/starfish_storage/",
+                         LWE::InitializeOption::PreferSeparateThread);
+    static const unsigned kMaxWidth = 1024, kMaxHeight = 768;
+    std::vector<uint32_t> pixels(kMaxWidth * kMaxHeight);
+    LWE::WebContainer* view = LWE::WebContainer::CreateSoftwareWithRenderTarget(
+        getWebContainerArgs(),
+        [&pixels](LWE::WebContainer*,
+                  LWE::WebContainer::SoftwareRenderTarget& target) {
+            target.pixels = pixels.data();
+            target.stride = kMaxWidth * 4;
+            target.width = kMaxWidth;
+            target.height = kMaxHeight;
+            return true;
+        },
+        [](LWE::WebContainer*, bool) {});
+    ASSERT_TRUE(view);
+
+    std::atomic<bool> loaded{ false };
+    view->RegisterOnPageLoadedHandler(
+        [&loaded](LWE::WebContainer*, const std::string&) { loaded = true; });
+    view->LoadData("<p>resize</p>");
+    ASSERT_TRUE(waitFor([&] { return loaded.load(); }));
+
+    std::atomic<bool> scriptDone{ false };
+    view->EvaluateJavaScript(
+        "(() => { const t = Date.now(); while (Date.now() - t < 1500); })()",
+        [&scriptDone](const std::string&) { scriptDone = true; });
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    auto start = std::chrono::steady_clock::now();
+    view->ResizeToAsync(640, 480);
+    auto waited = std::chrono::steady_clock::now() - start;
+    EXPECT_LT(waited, std::chrono::milliseconds(500));
+    EXPECT_FALSE(scriptDone.load()) << "the engine was not busy";
+
+    EXPECT_TRUE(waitFor([&] { return scriptDone.load(); }));
+    EXPECT_TRUE(waitFor(
+        [&] { return view->Width() == 640 && view->Height() == 480; }));
+
+    view->Destroy();
+    LWE::LWE::Finalize();
+}
+
+TEST(WebContainerThreadModeDeathTest, ResizeToAsyncDoesNotWaitForTheEngine)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+        {
+            resizeToAsyncWhileEngineIsBusy();
+            exit(::testing::Test::HasFailure() ? 1 : 0);
+        },
+        ::testing::ExitedWithCode(0), "");
 }
 
 } // namespace StarfishShell
