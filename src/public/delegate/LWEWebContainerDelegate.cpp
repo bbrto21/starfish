@@ -362,6 +362,7 @@ public:
         const std::function<TransformationMatrix(WebContainer*)>& cb) override;
 
     virtual void SetNeedsFullRepainting() override;
+    void ResizeToAsync(size_t width, size_t height) override;
 
     void RegisterOnConsoleMessageHandler(
         const std::function<void(WebContainer*, const ConsoleMessage&)>& cb);
@@ -790,6 +791,14 @@ void WebContainerImpl::ResizeTo(size_t width, size_t height)
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         m_webView->renderer()->resizeTo((int)width, (int)height);
     });
+}
+
+void WebContainerImpl::ResizeToAsync(size_t width, size_t height)
+{
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
+        m_webView->messageLoop(), [=]() -> void {
+            m_webView->renderer()->resizeTo((int)width, (int)height);
+        });
 }
 
 WebContainerImpl::WebContainerImpl(Starfish::WebView* webView)
