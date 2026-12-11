@@ -40,7 +40,7 @@ http://web-platform.test:8000/css/css-values/absolute-length-units-001.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-values/calc-infinity-nan-serialize-time.html
 http://web-platform.test:8000/css/css-values/calc-integer.html
 http://web-platform.test:8000/css/css-values/calc-invalid-parsing.html
-# [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-values/calc-letter-spacing.html
+http://web-platform.test:8000/css/css-values/calc-letter-spacing.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-values/calc-linear-radial-conic-gradient-001.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-values/calc-mix-computed.tentative.html
 http://web-platform.test:8000/css/css-values/calc-mix-invalid.tentative.html
@@ -99,7 +99,7 @@ http://web-platform.test:8000/css/css-values/calc-z-index-fractions-001.html
 # [vacuous-pass:PROPERTY_UNSUPPORTED] http://web-platform.test:8000/css/css-values/exp-log-invalid.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-values/exp-log-serialize.html
 # [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-values/getComputedStyle-border-radius-001.html
-# [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-values/getComputedStyle-border-radius-002.html
+http://web-platform.test:8000/css/css-values/getComputedStyle-border-radius-002.html
 http://web-platform.test:8000/css/css-values/getComputedStyle-border-radius-003.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-values/getComputedStyle-calc-mixed-units-001.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-values/getComputedStyle-calc-mixed-units-002.html
@@ -222,7 +222,7 @@ http://web-platform.test:8000/css/css-values/rgba-011.html
 # [vacuous-pass:URL_MODIFIERS_UNIMPLEMENTED] http://web-platform.test:8000/css/css-values/urls/integrity/url-font-integrity.sub.html
 # [vacuous-pass:URL_MODIFIERS_UNIMPLEMENTED] http://web-platform.test:8000/css/css-values/urls/referrer-policy/no-referrer/url-font-referrer-policy.sub.html
 # [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-values/urls/referrer-policy/no-referrer/url-import-referrer-policy.html
-# [auto-fail:TIMEOUT] http://web-platform.test:8000/css/css-values/urls/resolve-relative-to-base.sub.html
+http://web-platform.test:8000/css/css-values/urls/resolve-relative-to-base.sub.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-values/urls/resolve-relative-to-stylesheet.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-values/urls/url-request-modifiers-computed.sub.html
 # [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-values/urls/url-request-modifiers-font-face-parsing.html

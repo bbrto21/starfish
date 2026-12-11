@@ -1,4 +1,4 @@
-# [auto-fail:HARNESS_STATUS_2] http://web-platform.test:8000/css/css-cascade/all-prop-initial-xml.html
+http://web-platform.test:8000/css/css-cascade/all-prop-initial-xml.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-cascade/all-prop-revert-layer-noop.html?include=0
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-cascade/all-prop-revert-layer-noop.html?include=1
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-cascade/all-prop-revert-layer-noop.html?include=2
