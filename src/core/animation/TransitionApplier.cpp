@@ -608,7 +608,12 @@ void TransitionApplier::applyBackgroundPositionX(double duration, double delay,
         // TODO Inline Element
         return;
     }
-    FrameBox* oldPaintingBox = m_oldFrame->asFrameBox();
+    // An element that was not laid out yet has no box to resolve its old
+    // value against.
+    Optional<FrameBox*> oldPaintingBox;
+    if (m_oldFrame && m_oldFrame->isFrameBox()) {
+        oldPaintingBox = m_oldFrame->asFrameBox();
+    }
     size_t layerSize = m_toStyle->backgroundLayerSize();
     for (size_t i = 0; i < layerSize; i++) {
         AnimatedValue pos1, pos2;
@@ -643,7 +648,12 @@ void TransitionApplier::applyBackgroundPositionY(double duration, double delay,
         // TODO Inline Element
         return;
     }
-    FrameBox* oldPaintingBox = m_oldFrame->asFrameBox();
+    // An element that was not laid out yet has no box to resolve its old
+    // value against.
+    Optional<FrameBox*> oldPaintingBox;
+    if (m_oldFrame && m_oldFrame->isFrameBox()) {
+        oldPaintingBox = m_oldFrame->asFrameBox();
+    }
     size_t layerSize = m_toStyle->backgroundLayerSize();
     for (size_t i = 0; i < layerSize; i++) {
         AnimatedValue pos1, pos2;
@@ -677,7 +687,12 @@ void TransitionApplier::applyBackgroundSize(double duration, double delay,
         // TODO Inline Element
         return;
     }
-    FrameBox* oldPaintingBox = m_oldFrame->asFrameBox();
+    // An element that was not laid out yet has no box to resolve its old
+    // value against.
+    Optional<FrameBox*> oldPaintingBox;
+    if (m_oldFrame && m_oldFrame->isFrameBox()) {
+        oldPaintingBox = m_oldFrame->asFrameBox();
+    }
     size_t layerSize = m_toStyle->backgroundLayerSize();
     for (size_t i = 0; i < layerSize; i++) {
         AnimatedValue size1, size2;
