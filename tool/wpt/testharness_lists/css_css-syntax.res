@@ -3,10 +3,10 @@ http://web-platform.test:8000/css/css-syntax/anb-serialization.html
 # [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-syntax/at-rule-in-declaration-list.html
 http://web-platform.test:8000/css/css-syntax/cdc-vs-ident-tokens.html
 http://web-platform.test:8000/css/css-syntax/charset-is-not-a-rule.html
-# [auto-fail:TIMEOUT] http://web-platform.test:8000/css/css-syntax/charset/page-utf16-css-bomless-utf16.html
+http://web-platform.test:8000/css/css-syntax/charset/page-utf16-css-bomless-utf16.html
 # [auto-fail:TIMEOUT] http://web-platform.test:8000/css/css-syntax/charset/page-utf16-css-bomless-utf16be.html
-# [auto-fail:TIMEOUT] http://web-platform.test:8000/css/css-syntax/charset/page-utf16-css-no-decl-ascii-only.html
-# [auto-fail:TIMEOUT] http://web-platform.test:8000/css/css-syntax/charset/page-utf16-css-no-decl.html
+http://web-platform.test:8000/css/css-syntax/charset/page-utf16-css-no-decl-ascii-only.html
+http://web-platform.test:8000/css/css-syntax/charset/page-utf16-css-no-decl.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-syntax/charset/page-windows-1251-charset-attribute-bogus.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-syntax/charset/page-windows-1251-css-at-charset-1250-charset-attribute-windows-1253.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-syntax/charset/page-windows-1251-css-at-charset-bogus-charset-attribute-windows-1250.html

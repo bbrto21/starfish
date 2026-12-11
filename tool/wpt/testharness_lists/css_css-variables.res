@@ -12,9 +12,9 @@ http://web-platform.test:8000/css/css-variables/url-token-serialization.html
 # [auto-fail:HARNESS_STATUS_2] http://web-platform.test:8000/css/css-variables/variable-animation-from-to.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-variables/variable-animation-guaranteed-invalid.html
 # [auto-fail:HARNESS_STATUS_2] http://web-platform.test:8000/css/css-variables/variable-animation-over-transition.html
-# [auto-fail:HARNESS_STATUS_2] http://web-platform.test:8000/css/css-variables/variable-animation-substitute-into-keyframe-shorthand.html
+http://web-platform.test:8000/css/css-variables/variable-animation-substitute-into-keyframe-shorthand.html
 # [auto-fail:HARNESS_STATUS_2] http://web-platform.test:8000/css/css-variables/variable-animation-substitute-into-keyframe-transform.html
-# [auto-fail:HARNESS_STATUS_2] http://web-platform.test:8000/css/css-variables/variable-animation-substitute-into-keyframe.html
+http://web-platform.test:8000/css/css-variables/variable-animation-substitute-into-keyframe.html
 # [auto-fail:HARNESS_STATUS_2] http://web-platform.test:8000/css/css-variables/variable-animation-substitute-within-keyframe-fallback.html
 # [auto-fail:HARNESS_STATUS_2] http://web-platform.test:8000/css/css-variables/variable-animation-substitute-within-keyframe-multiple.html
 # [auto-fail:HARNESS_STATUS_2] http://web-platform.test:8000/css/css-variables/variable-animation-substitute-within-keyframe.html

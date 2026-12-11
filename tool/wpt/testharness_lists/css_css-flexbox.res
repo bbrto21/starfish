@@ -292,6 +292,6 @@ http://web-platform.test:8000/css/css-flexbox/stretch-after-sibling-size-change.
 http://web-platform.test:8000/css/css-flexbox/stretched-child-shrink-on-relayout.html
 http://web-platform.test:8000/css/css-flexbox/svg-root-as-flex-item-006.html
 http://web-platform.test:8000/css/css-flexbox/table-as-item-cross-size.html
-# [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-flexbox/table-with-percent-intrinsic-width.html
+http://web-platform.test:8000/css/css-flexbox/table-with-percent-intrinsic-width.html
 http://web-platform.test:8000/css/css-flexbox/text-as-flexitem-size-001.html
 http://web-platform.test:8000/css/css-flexbox/total-min-max-violation-zero.html

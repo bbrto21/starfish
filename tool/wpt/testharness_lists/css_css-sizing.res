@@ -73,7 +73,7 @@ http://web-platform.test:8000/css/css-sizing/fit-content-percentage-padding.html
 http://web-platform.test:8000/css/css-sizing/inheritance-002.html
 http://web-platform.test:8000/css/css-sizing/intrinsic-percent-non-replaced-006.html
 # [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-sizing/intrinsic-percent-replaced-028.html
-# [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-sizing/intrinsic-percent-replaced-033.html
+http://web-platform.test:8000/css/css-sizing/intrinsic-percent-replaced-033.html
 http://web-platform.test:8000/css/css-sizing/intrinsic-size-fallback-replaced.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-sizing/intrinsic-size-fallback-video.html
 # [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-sizing/keyword-sizes-for-intrinsic-contributions-002.html
@@ -175,7 +175,7 @@ http://web-platform.test:8000/css/css-sizing/replaced-fractional-height-from-asp
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-sizing/stretch/stretch-table-001.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-sizing/svg-intrinsic-size-001.html
 http://web-platform.test:8000/css/css-sizing/svg-intrinsic-size-002.html
-# [auto-fail:NO_COMPLETION] http://web-platform.test:8000/css/css-sizing/svg-intrinsic-size-003.html
+http://web-platform.test:8000/css/css-sizing/svg-intrinsic-size-003.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-sizing/svg-intrinsic-size-004.html
 http://web-platform.test:8000/css/css-sizing/svg-intrinsic-size-008.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/css/css-sizing/table-percentage-max-width-beside-float.html

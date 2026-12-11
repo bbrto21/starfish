@@ -1,12 +1,12 @@
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/css-scoping-shadow-dynamic-remove-style-detached.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/font-face-001.html
-# [auto-fail] http://web-platform.test:8000/css/css-shadow/font-face-002.html
-# [auto-fail] http://web-platform.test:8000/css/css-shadow/font-face-003.html
-# [auto-fail] http://web-platform.test:8000/css/css-shadow/font-face-004.html
+http://web-platform.test:8000/css/css-shadow/font-face-002.html
+http://web-platform.test:8000/css/css-shadow/font-face-003.html
+http://web-platform.test:8000/css/css-shadow/font-face-004.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/font-face-005.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/font-face-006.html
-# [auto-fail] http://web-platform.test:8000/css/css-shadow/font-face-007.html
-# [auto-fail] http://web-platform.test:8000/css/css-shadow/font-face-008.html
+http://web-platform.test:8000/css/css-shadow/font-face-007.html
+http://web-platform.test:8000/css/css-shadow/font-face-008.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/font-face-009.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/has-slotted-changing-001.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/has-slotted-changing-002.html
@@ -19,7 +19,7 @@ http://web-platform.test:8000/css/css-shadow/host-functional-descendant-invalida
 http://web-platform.test:8000/css/css-shadow/host-in-host-context-selector.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/host-in-host-selector.html
 http://web-platform.test:8000/css/css-shadow/host-is-featureless.html
-# [auto-fail] http://web-platform.test:8000/css/css-shadow/host-parsing.html
+http://web-platform.test:8000/css/css-shadow/host-parsing.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/idlharness.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/keyframes-001.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/keyframes-002.html
@@ -73,7 +73,7 @@ http://web-platform.test:8000/css/css-shadow/scope-pseudo-in-shadow.html
 http://web-platform.test:8000/css/css-shadow/shadow-host-removal-invalidation.html
 http://web-platform.test:8000/css/css-shadow/shadow-host-style-sharing.html
 http://web-platform.test:8000/css/css-shadow/shadow-multiple-links.html
-# [auto-fail] http://web-platform.test:8000/css/css-shadow/shadow-reassign-dynamic-003.html
+http://web-platform.test:8000/css/css-shadow/shadow-reassign-dynamic-003.html
 http://web-platform.test:8000/css/css-shadow/shadow-shared-style-cache-001.html
 http://web-platform.test:8000/css/css-shadow/slot-non-html-display-value.html
 # [auto-fail] http://web-platform.test:8000/css/css-shadow/slotted-invalidation.html

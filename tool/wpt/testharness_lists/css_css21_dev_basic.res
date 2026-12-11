@@ -15,17 +15,17 @@ http://web-platform.test:8000/css/CSS2/floats/inheritance.html
 http://web-platform.test:8000/css/CSS2/floats/list-item-taller-than-opportunity-001.html
 http://web-platform.test:8000/css/CSS2/floats/remove-float-in-first-line.html
 http://web-platform.test:8000/css/CSS2/floats/remove-float-then-abspos-in-inline.html
-# [auto-fail] http://web-platform.test:8000/css/CSS2/floats/zero-space-between-floats-001.html
-# [auto-fail] http://web-platform.test:8000/css/CSS2/floats/zero-space-between-floats-002.html
-# [auto-fail] http://web-platform.test:8000/css/CSS2/floats/zero-space-between-floats-003.html
-# [auto-fail] http://web-platform.test:8000/css/CSS2/floats/zero-space-between-floats-004.html
+http://web-platform.test:8000/css/CSS2/floats/zero-space-between-floats-001.html
+http://web-platform.test:8000/css/CSS2/floats/zero-space-between-floats-002.html
+http://web-platform.test:8000/css/CSS2/floats/zero-space-between-floats-003.html
+http://web-platform.test:8000/css/CSS2/floats/zero-space-between-floats-004.html
 # [auto-fail] http://web-platform.test:8000/css/CSS2/linebox/animations/line-height-interpolation.html
 http://web-platform.test:8000/css/CSS2/linebox/inline-children-root-linebox-crash-001.html
 # [auto-fail] http://web-platform.test:8000/css/CSS2/linebox/inline-negative-margin-001.html
 http://web-platform.test:8000/css/CSS2/linebox/inline-negative-margin-minmax-crash-001.html
 http://web-platform.test:8000/css/CSS2/linebox/needs-layout-transform.html
-# [auto-fail] http://web-platform.test:8000/css/CSS2/linebox/vertical-align-top-bottom-001.html
-# [auto-fail] http://web-platform.test:8000/css/CSS2/normal-flow/auto-margins-root-element.html
+http://web-platform.test:8000/css/CSS2/linebox/vertical-align-top-bottom-001.html
+http://web-platform.test:8000/css/CSS2/normal-flow/auto-margins-root-element.html
 http://web-platform.test:8000/css/CSS2/normal-flow/auto-margins-used-values.html
 # [auto-fail] http://web-platform.test:8000/css/CSS2/normal-flow/auto-margins-used-values-with-floats.tentative.html
 # [auto-fail] http://web-platform.test:8000/css/CSS2/normal-flow/block-in-inline-client-rects-001.html
@@ -52,7 +52,7 @@ http://web-platform.test:8000/css/CSS2/normal-flow/unresolvable-max-height.html
 http://web-platform.test:8000/css/CSS2/positioning/abspos-change-in-inline-block.html
 http://web-platform.test:8000/css/CSS2/positioning/abspos-inline-container-in-inline-block.html
 http://web-platform.test:8000/css/CSS2/positioning/detach-abspos-before-layout.html
-# [auto-fail] http://web-platform.test:8000/css/CSS2/positioning/inline-static-position-001.html
+http://web-platform.test:8000/css/CSS2/positioning/inline-static-position-001.html
 http://web-platform.test:8000/css/CSS2/positioning/line-break-after-leading-float.html
 http://web-platform.test:8000/css/CSS2/positioning/relpos-percentage-left-in-scrollable-2.html
 http://web-platform.test:8000/css/CSS2/positioning/relpos-percentage-left-in-scrollable.html
