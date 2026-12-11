@@ -1424,3 +1424,4 @@ tests/crash/transition-background-before-layout.html
 tests/crash/import-rule-deleted-while-loading.html
 tests/crash/flex-align-content-without-lines.html
 tests/crash/svg-text-without-block-child.html
+tests/assertion/css/cssom/computed-border-radius-calc.html
