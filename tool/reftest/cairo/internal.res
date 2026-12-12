@@ -1427,3 +1427,4 @@ tests/crash/svg-text-without-block-child.html
 tests/assertion/css/cssom/computed-border-radius-calc.html
 tests/assertion/css/cssom/border-shorthand-unset.html
 tests/assertion/css/cssom/computed-style-csstext-readonly.html
+tests/assertion/css/cssom/constructed-sheet-rule-mutation.html

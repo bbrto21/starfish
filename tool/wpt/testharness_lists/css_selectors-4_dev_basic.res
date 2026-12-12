@@ -73,7 +73,7 @@ http://web-platform.test:8000/css/selectors/focus-visible-script-focus-020.html
 http://web-platform.test:8000/css/selectors/has-argument-with-explicit-scope.html
 http://web-platform.test:8000/css/selectors/has-basic.html
 # [auto-fail] http://web-platform.test:8000/css/selectors/has-focus-display-change.html
-# [auto-fail] http://web-platform.test:8000/css/selectors/hash-collision-cssom.html
+http://web-platform.test:8000/css/selectors/hash-collision-cssom.html
 http://web-platform.test:8000/css/selectors/hash-collision.html
 http://web-platform.test:8000/css/selectors/has-matches-to-uninserted-elements.html
 http://web-platform.test:8000/css/selectors/has-relative-argument.html
