@@ -1131,7 +1131,7 @@ void Window::releaseCSSTarget()
     }
 }
 
-void Window::dispatchErrorEvent(ErrorEventInit& errorInfo)
+bool Window::dispatchErrorEvent(ErrorEventInit& errorInfo)
 {
     // HTML reports an uncaught exception with a cancelable error event.
     // https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception
@@ -1139,7 +1139,7 @@ void Window::dispatchErrorEvent(ErrorEventInit& errorInfo)
     Event* errorEvent =
         new ErrorEvent(document()->executionContext(),
                        staticStrings()->m_error.localName(), errorInfo);
-    dispatchEventByUA(errorEvent);
+    return dispatchEventByUA(errorEvent);
 }
 
 bool Window::checkSecurityPolicy()
@@ -1539,7 +1539,7 @@ void Window::notifyAboutRejectedPromises()
                                              promise->promiseResult()));
             STARFISH_LOG_ERROR("%s", logMsg->toUTF8NonGCString().data());
             if (webBase() && webBase()->console()) {
-                webBase()->console()->error(logMsg);
+                webBase()->console()->reportUnhandledRejection(logMsg);
             }
         }
         if (!m_notifyingRejectedPromises[i]) {
