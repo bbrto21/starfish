@@ -423,6 +423,6 @@ http://web-platform.test:8000/css/css-contain/content-visibility/scrollIntoView-
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-contain/quote-scoping-004.html
 http://web-platform.test:8000/css/css-contain/quote-scoping-empty-style-boundaries.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-contain/quote-scoping-invalidation-001.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-contain/quote-scoping-invalidation-002.html
+http://web-platform.test:8000/css/css-contain/quote-scoping-invalidation-002.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-contain/quote-scoping-invalidation-003.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-contain/quote-scoping-invalidation-004.html

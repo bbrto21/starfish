@@ -91,7 +91,7 @@ http://web-platform.test:8000/css/css-display/run-in/max-height-applies-to-011.x
 http://web-platform.test:8000/css/css-display/run-in/max-width-applies-to-011.xht
 http://web-platform.test:8000/css/css-display/run-in/min-height-applies-to-011.xht
 http://web-platform.test:8000/css/css-display/run-in/min-width-applies-to-011.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-display/run-in/quotes-applies-to-011.xht
+http://web-platform.test:8000/css/css-display/run-in/quotes-applies-to-011.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-display/run-in/run-in-abspos-between-001.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-display/run-in/run-in-abspos-between-002.xht
 http://web-platform.test:8000/css/css-display/run-in/run-in-abspos-between-003.xht

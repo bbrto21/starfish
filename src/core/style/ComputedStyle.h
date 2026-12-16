@@ -858,6 +858,9 @@ private:
                                         RareComputedStyleValue initial);
 };
 
+// The pairs of a `quotes` value, flattened: open, close, open, close, ...
+typedef GCTightVector<String*> QuotesList;
+
 class ComputedStyle : public gc {
     friend class StyleResolver;
     friend class Frame;
@@ -908,6 +911,10 @@ class ComputedStyle : public gc {
         // used color scheme is derived from.
         String* m_colorScheme;
 
+        // quotes: the open/close strings in pairs, outermost level first.
+        // nullptr for `auto`; an empty list for `none`.
+        QuotesList* m_quotes;
+
         // `color` computed from a non-legacy color (lab(), color-mix(), ...):
         // its color space and float components, inherited along with
         // m_color for serialization. nullptr for a legacy color.
@@ -948,6 +955,7 @@ class ComputedStyle : public gc {
             m_lineBreak = LineBreakValue::NormalLineBreakValue;
             m_extendedColor = nullptr;
             m_colorScheme = nullptr;
+            m_quotes = nullptr;
             m_colorSchemeLight = false;
             m_colorSchemeDark = false;
         }
@@ -1755,6 +1763,42 @@ public:
             return !a && !b;
         }
         return a.value()->equals(b.value());
+    }
+
+    // Empty for `auto`
+    Optional<QuotesList*> quotes()
+    {
+        if (m_inheritedStyles.m_rareData) {
+            return Optional<QuotesList*>(
+                m_inheritedStyles.m_rareData->m_quotes);
+        }
+        return Optional<QuotesList*>();
+    }
+
+    void setQuotes(Optional<QuotesList*> quotes)
+    {
+        if (!quotes && !m_inheritedStyles.m_rareData) {
+            return;
+        }
+        ensureInheritedRareData()->m_quotes = quotes ? quotes.value() : nullptr;
+    }
+
+    bool quotesEquals(ComputedStyle* other)
+    {
+        Optional<QuotesList*> a = quotes();
+        Optional<QuotesList*> b = other->quotes();
+        if (!a || !b) {
+            return !a && !b;
+        }
+        if (a.value()->size() != b.value()->size()) {
+            return false;
+        }
+        for (size_t i = 0; i < a.value()->size(); i++) {
+            if (!a.value()->at(i)->equals(b.value()->at(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // https://drafts.csswg.org/css-color-adjust-1/#color-scheme-processing

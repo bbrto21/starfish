@@ -161,6 +161,7 @@ CSSStyleValuePair::KeyKind CSSStyleLookupTrie::lookupCSSStyle(const char* data,
         // margin
         // stroke
         // cursor
+        // quotes
         // resize
         switch (data[0]) {
         case 'b':
@@ -193,6 +194,11 @@ CSSStyleValuePair::KeyKind CSSStyleLookupTrie::lookupCSSStyle(const char* data,
         case 'm':
             if (memcmp(data, "margin", 6) == 0) {
                 return CSSStyleValuePair::KeyKind::Margin;
+            }
+            break;
+        case 'q':
+            if (memcmp(data, "quotes", 6) == 0) {
+                return CSSStyleValuePair::KeyKind::Quotes;
             }
             break;
         case 'r':
@@ -1736,6 +1742,11 @@ CSSStyleValuePair::KeyKind CSSStyleLookupTrie::lookupCSSStyleCamelCase(
         case 'm':
             if (memcmp(data, "margin", 6) == 0) {
                 return CSSStyleValuePair::KeyKind::Margin;
+            }
+            break;
+        case 'q':
+            if (memcmp(data, "quotes", 6) == 0) {
+                return CSSStyleValuePair::KeyKind::Quotes;
             }
             break;
         case 'r':

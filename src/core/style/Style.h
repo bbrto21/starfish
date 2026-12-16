@@ -871,6 +871,7 @@ class CSSFilterFunction;
     F(TableLayout, tableLayout, "table-layout")                                \
     F(UnicodeBidi, unicodeBidi, "unicode-bidi")                                \
     F(Content, content, "content")                                             \
+    F(Quotes, quotes, "quotes")                                                \
     F(BoxShadow, boxShadow, "box-shadow")                                      \
     F(BoxSizing, boxSizing, "box-sizing")                                      \
     F(Fill, fill, "fill")                                                      \

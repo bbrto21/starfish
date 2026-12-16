@@ -1685,29 +1685,44 @@ void CountingContext::updateFrameCounterText(FrameCounterText* frame)
         Length(Length::Fixed, -indent.toFloat()));
 }
 
+// The quote mark for |depth| (0 is the outermost) from the generating
+// element's quotes. The last pair repeats for deeper levels, `none` yields
+// no mark, and `auto` uses English marks.
+// https://drafts.csswg.org/css-content-3/#quotes
+static String* quoteMark(ComputedStyle* style, size_t depth, bool open)
+{
+    Optional<QuotesList*> quotes = style->quotes();
+    if (!quotes) {
+        if (open) {
+            return String::createUTF32String(depth == 0 ? 0x201C : 0x2018);
+        }
+        return String::createUTF32String(depth == 0 ? 0x201D : 0x2019);
+    }
+    size_t pairCount = quotes.value()->size() / 2;
+    if (!pairCount) {
+        return String::emptyString;
+    }
+    size_t pair = std::min(depth, pairCount - 1);
+    return quotes.value()->at(pair * 2 + (open ? 0 : 1));
+}
+
 void QuoteContext::updateFrameQuoteText(FrameQuoteText* frame)
 {
     STARFISH_ASSERT(frame->node());
-    // TODO: Custom quotation marks
-    // TODO: Different quotation marks in each language
+    // TODO: Different quotation marks in each language for `auto`
     switch (frame->quote()) {
     case OpenQuoteValue:
-        if (m_quoteLevel == 0) {
-            frame->setText(String::createUTF32String(0x201C));
-        } else {
-            frame->setText(String::createUTF32String(0x2018));
-        }
+        frame->setText(quoteMark(frame->style(), m_quoteLevel, true));
         incrementQuoteLevel();
         break;
     case CloseQuoteValue:
+        // A close-quote at depth 0 inserts nothing and keeps the depth.
         if (m_quoteLevel == 0) {
             frame->setText(String::emptyString);
-        } else if (m_quoteLevel == 1) {
-            frame->setText(String::createUTF32String(0x201D));
         } else {
-            frame->setText(String::createUTF32String(0x2019));
+            decrementQuoteLevel();
+            frame->setText(quoteMark(frame->style(), m_quoteLevel, false));
         }
-        decrementQuoteLevel();
         break;
     case NoOpenQuoteValue:
         incrementQuoteLevel();

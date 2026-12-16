@@ -2399,6 +2399,46 @@ static bool parseCounters(Document* document, const CSSTokenValue& s,
     return true;
 }
 
+// https://drafts.csswg.org/css-content-3/#quotes-property
+//   auto | none | match-parent | [ <string> <string> ]+
+// match-parent is not supported.
+bool CSSStyleValuePair::updateValueQuotes(Document* document,
+                                          const CSSTokenVector& tokens)
+{
+    if (tokens.size() == 1) {
+        // Tokenized case-sensitively for the strings; keywords are not.
+        std::string keyword(tokens[0].data(), tokens[0].length());
+        std::transform(keyword.begin(), keyword.end(), keyword.begin(),
+                       tolower);
+        if (keyword == "auto") {
+            m_valueKind = CSSStyleValuePair::ValueKind::Auto;
+            return true;
+        }
+        if (keyword == "none") {
+            m_valueKind = CSSStyleValuePair::ValueKind::None;
+            return true;
+        }
+    }
+    if (tokens.size() == 0 || tokens.size() % 2) {
+        return false;
+    }
+    ValueList* values = new ValueList(Separator::SpaceSeparator);
+    for (size_t i = 0; i < tokens.size(); i++) {
+        const CSSTokenValue& token = tokens[i];
+        String* string;
+        if (!CSSPropertyParser::parseContentString(token.data(), token.length(),
+                                                   &string)) {
+            return false;
+        }
+        CSSStyleValuePair item;
+        item.setStringValue(string);
+        values->push_back(item);
+    }
+    m_valueKind = CSSStyleValuePair::ValueKind::ValueListKind;
+    m_value.m_multiValue = values;
+    return true;
+}
+
 bool CSSStyleValuePair::updateValueContent(Document* document,
                                            const CSSTokenVector& tokens)
 {

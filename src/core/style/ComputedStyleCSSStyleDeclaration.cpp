@@ -2256,6 +2256,25 @@ void ComputedStyleCSSStyleDeclaration::updateValue(
         p.setKeywordValue(v ? v.value() : String::fromUTF8("normal"));
         addValuePair(p);
     } break;
+    case CSSStyleValuePair::KeyKind::Quotes: {
+        CSSStyleValuePair p;
+        p.setKeyKind(CSSStyleValuePair::KeyKind::Quotes);
+        Optional<QuotesList*> quotes = style->quotes();
+        if (!quotes) {
+            p.setKeywordValue(String::fromUTF8("auto"));
+        } else if (!quotes.value()->size()) {
+            p.setValueKind(CSSStyleValuePair::ValueKind::None);
+        } else {
+            ValueList* values = new ValueList(Separator::SpaceSeparator);
+            for (size_t i = 0; i < quotes.value()->size(); i++) {
+                CSSStyleValuePair item;
+                item.setStringValue(quotes.value()->at(i));
+                values->pushBack(item);
+            }
+            p.setValueList(values);
+        }
+        addValuePair(p);
+    } break;
     case CSSStyleValuePair::KeyKind::MaskImage: {
         CSSStyleValuePair maskImage;
         maskImage.setKeyKind(CSSStyleValuePair::KeyKind::MaskImage);

@@ -1647,6 +1647,31 @@ void StyleResolver::applyProperty(Element* element,
             style->setColorScheme(newCssValue.keywordValue());
         }
         break;
+    case CSSStyleValuePair::KeyKind::Quotes:
+        if ((newCssValue.valueKind() ==
+             CSSStyleValuePair::ValueKind::Inherit) ||
+            (newCssValue.valueKind() == CSSStyleValuePair::ValueKind::Unset)) {
+            style->setQuotes(parentStyle->quotes());
+        } else if (newCssValue.valueKind() ==
+                       CSSStyleValuePair::ValueKind::Initial ||
+                   newCssValue.valueKind() ==
+                       CSSStyleValuePair::ValueKind::Auto) {
+            style->setQuotes(Optional<QuotesList*>());
+        } else if (newCssValue.valueKind() ==
+                   CSSStyleValuePair::ValueKind::None) {
+            style->setQuotes(new QuotesList());
+        } else {
+            STARFISH_ASSERT(newCssValue.valueKind() ==
+                            CSSStyleValuePair::ValueKind::ValueListKind);
+            ValueList* list = newCssValue.multiValue();
+            QuotesList* quotes = new QuotesList();
+            quotes->resize(list->size());
+            for (size_t i = 0; i < list->size(); i++) {
+                (*quotes)[i] = (*list)[i].stringValue();
+            }
+            style->setQuotes(quotes);
+        }
+        break;
     case CSSStyleValuePair::KeyKind::MixBlendMode:
         if ((newCssValue.valueKind() ==
              CSSStyleValuePair::ValueKind::Inherit) ||

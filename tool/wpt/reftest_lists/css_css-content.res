@@ -19,8 +19,8 @@ http://web-platform.test:8000/css/css-content/element-replacement-display-none.h
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/element-replacement.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/pseudo-element-inline-box.html
 http://web-platform.test:8000/css/css-content/quotes-001.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-002.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-003.html
+http://web-platform.test:8000/css/css-content/quotes-002.html
+http://web-platform.test:8000/css/css-content/quotes-003.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-004.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-005.html
 http://web-platform.test:8000/css/css-content/quotes-006.html
@@ -45,12 +45,12 @@ http://web-platform.test:8000/css/css-content/quotes-024.html
 http://web-platform.test:8000/css/css-content/quotes-025.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-026.html
 http://web-platform.test:8000/css/css-content/quotes-027.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-028.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-029.html
+http://web-platform.test:8000/css/css-content/quotes-028.html
+http://web-platform.test:8000/css/css-content/quotes-029.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-030.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-031.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-032.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-033.html
+http://web-platform.test:8000/css/css-content/quotes-031.html
+http://web-platform.test:8000/css/css-content/quotes-032.html
+http://web-platform.test:8000/css/css-content/quotes-033.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-034.html
 http://web-platform.test:8000/css/css-content/quotes-035.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-first-letter-001.html
@@ -60,4 +60,4 @@ http://web-platform.test:8000/css/css-content/quotes-first-letter-002.html
 http://web-platform.test:8000/css/css-content/quotes-first-letter-005.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-first-line.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-lang-dynamic-001.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-content/quotes-slot-scoping.html
+http://web-platform.test:8000/css/css-content/quotes-slot-scoping.html

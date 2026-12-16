@@ -1994,10 +1994,10 @@ http://web-platform.test:8000/css/CSS2/generated-content/content-150.xht
 http://web-platform.test:8000/css/CSS2/generated-content/content-152.xht
 http://web-platform.test:8000/css/CSS2/generated-content/content-153.xht
 http://web-platform.test:8000/css/CSS2/generated-content/content-155.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/content-156.xht
+http://web-platform.test:8000/css/CSS2/generated-content/content-156.xht
 http://web-platform.test:8000/css/CSS2/generated-content/content-157.xht
 http://web-platform.test:8000/css/CSS2/generated-content/content-158.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/content-159.xht
+http://web-platform.test:8000/css/CSS2/generated-content/content-159.xht
 http://web-platform.test:8000/css/CSS2/generated-content/content-171.xht
 http://web-platform.test:8000/css/CSS2/generated-content/content-172.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/content-173.xht
@@ -2043,17 +2043,17 @@ http://web-platform.test:8000/css/CSS2/generated-content/other-attribute-001.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-035.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-035a.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-036.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-001.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-004.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-007.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-008.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-009.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-012.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-013.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-014.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-015.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-001.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-002.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-003.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-004.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-007.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-008.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-009.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-012.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-013.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-014.xht
+http://web-platform.test:8000/css/CSS2/generated-content/quotes-applies-to-015.xht
 http://web-platform.test:8000/css/CSS2/inline-svg-100-percent-in-body.html
 http://web-platform.test:8000/css/CSS2/inline-svg-intrinsic-size-100-percent-1.html
 http://web-platform.test:8000/css/CSS2/inline-svg-intrinsic-size-100-percent-2.html
@@ -4911,7 +4911,7 @@ http://web-platform.test:8000/css/CSS2/selectors/first-letter-punctuation-411.xh
 http://web-platform.test:8000/css/CSS2/selectors/first-letter-punctuation-412.xht
 http://web-platform.test:8000/css/CSS2/selectors/first-letter-quote-001.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/selectors/first-letter-quote-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/selectors/first-letter-quote-003.xht
+http://web-platform.test:8000/css/CSS2/selectors/first-letter-quote-003.xht
 http://web-platform.test:8000/css/CSS2/selectors/first-letter-quote-004.xht
 http://web-platform.test:8000/css/CSS2/selectors/first-letter-quote-005.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/selectors/first-letter-quote-006.xht

@@ -2482,7 +2482,9 @@ bool CSSStyleDeclaration::setPropertyInternalFor<
     }
 
     CSSTokenVector tokens;
-    if (UNLIKELY(keyKind == CSSStyleValuePair::KeyKind::Content)) {
+    if (UNLIKELY(keyKind == CSSStyleValuePair::KeyKind::Content ||
+                 keyKind == CSSStyleValuePair::KeyKind::Quotes)) {
+        // Strings keep their case and whitespace.
         tokenizeCSSValue(tokens, value, valueLength, "", 0, true, true);
     } else if (UNLIKELY(keyKind == CSSStyleValuePair::KeyKind::Transform)) {
         tokenizeCSSValue(tokens, value, valueLength, ",", 1, true);

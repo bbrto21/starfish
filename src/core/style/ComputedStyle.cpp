@@ -141,6 +141,9 @@ void* ComputedStyle::InheritedStylesRareData::operator new(size_t size)
         GC_set_bit(obj_bitmap,
                    GC_WORD_OFFSET(ComputedStyle::InheritedStylesRareData,
                                   m_colorScheme));
+        GC_set_bit(
+            obj_bitmap,
+            GC_WORD_OFFSET(ComputedStyle::InheritedStylesRareData, m_quotes));
         GC_set_bit(obj_bitmap,
                    GC_WORD_OFFSET(ComputedStyle::InheritedStylesRareData,
                                   m_extendedColor));
@@ -3292,6 +3295,13 @@ ComputedStyleDamage compareStyle(ComputedStyle* oldStyle,
         damagedKeys[CSSStyleValuePair::KeyKind::ColorScheme] = true;
         damage = static_cast<ComputedStyleDamage>(
             ComputedStyleDamage::ComputedStyleDamageInherited | damage);
+    }
+    if (!newStyle->quotesEquals(oldStyle)) {
+        // Quote marks are filled in while the frame tree is built.
+        damagedKeys[CSSStyleValuePair::KeyKind::Quotes] = true;
+        damage = static_cast<ComputedStyleDamage>(
+            ComputedStyleDamage::ComputedStyleDamageInherited |
+            ComputedStyleDamage::ComputedStyleDamageRebuildFrame | damage);
     }
     if (newStyle->rx() != oldStyle->rx()) {
         damagedKeys[CSSStyleValuePair::KeyKind::RX] = true;
