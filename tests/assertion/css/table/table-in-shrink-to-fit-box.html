@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>An auto-width table in a shrink-to-fit box fits the available width</title>
+<style>
+  body { margin: 0; }
+  .cb { position: relative; height: 20px; }
+  table { border-spacing: 0; }
+  td { padding: 0; font-size: 0; }
+  i { display: inline-block; width: 60px; height: 10px; background: green; vertical-align: top; }
+</style>
+<script>
+if (typeof testEnd !== "function") {
+  var passed = 0, failed = 0;
+  var nativeAssert = console.assert.bind(console);
+  console.assert = function (condition, message) {
+    if (condition) passed++;
+    else { failed++; nativeAssert(false, message); }
+  };
+  window.testEnd = function () {
+    document.title = (failed ? "FAIL" : "PASS") + " (" + passed + " passed, " + failed + " failed)";
+    console.log("[table-in-shrink-to-fit-box] " + document.title);
+  };
+}
+</script>
+<!-- Each cell is 60px min-content and 120px max-content wide, so the table is
+     180px min-content and 360px max-content wide. -->
+<div class="cb" style="width: 300px"><div id="abspos" style="position: absolute"><table><tr><td><i></i> <i></i></td><td><i></i> <i></i></td><td><i></i> <i></i></td></tr></table></div></div>
+<div style="width: 300px"><div id="float" style="float: left"><table><tr><td><i></i> <i></i></td><td><i></i> <i></i></td><td><i></i> <i></i></td></tr></table></div></div>
+<div style="clear: both"></div>
+<div style="width: 300px"><div id="inlineBlock" style="display: inline-block"><table><tr><td><i></i> <i></i></td><td><i></i> <i></i></td><td><i></i> <i></i></td></tr></table></div></div>
+<div class="cb" style="width: 300px"><div id="nested" style="position: absolute; padding: 0 10px"><div><table><tr><td><i></i> <i></i></td><td><i></i> <i></i></td><td><i></i> <i></i></td></tr></table></div></div></div>
+<div class="cb" style="width: 100px"><div id="narrow" style="position: absolute"><table><tr><td><i></i> <i></i></td><td><i></i> <i></i></td><td><i></i> <i></i></td></tr></table></div></div>
+<div class="cb" style="width: 500px"><div id="wide" style="position: absolute"><table><tr><td><i></i> <i></i></td><td><i></i> <i></i></td><td><i></i> <i></i></td></tr></table></div></div>
+<div class="cb" style="width: 300px"><div id="maxContent" style="position: absolute"><table style="width: max-content"><tr><td><i></i> <i></i></td><td><i></i> <i></i></td><td><i></i> <i></i></td></tr></table></div></div>
+<script>
+// css-tables-3 §3.1: an auto-width table behaves as fit-content, so the
+// shrink-to-fit width of its container is min(max-content, max(min-content,
+// available)) (CSS2 §10.3.5, §10.3.7).
+function width(id) { return document.getElementById(id).getBoundingClientRect().width; }
+function check(what, actual, expected) { console.assert(Math.abs(actual - expected) < 0.01, what + ": " + actual + " != " + expected); }
+
+check("abspos", width("abspos"), 300);
+check("float", width("float"), 300);
+check("inlineBlock", width("inlineBlock"), 300);
+check("nested", width("nested"), 300);
+check("narrow", width("narrow"), 180);
+check("wide", width("wide"), 360);
+check("maxContent", width("maxContent"), 360);
+testEnd();
+</script>

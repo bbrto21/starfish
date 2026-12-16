@@ -5632,6 +5632,16 @@ void FrameTableBox::computePreferredWidth(PreferredWidthContext& ctx)
     tablePreferredMinWidth = std::max(tablePreferredMinWidth, captionWidth);
     tablePreferredWidth = std::max(tablePreferredWidth, captionWidth);
 
+    // css-tables-3 §3.9.2: an auto-width table is fit-content wide, so in a
+    // shrink-to-fit box it takes no more than the available space unless its
+    // min-content needs it, just as inline content wraps to that space.
+    if ((width.isAuto() || width.isFitContent()) &&
+        ctx.remainingWidth() != intMaxForLayoutUnit) {
+        tablePreferredWidth =
+            std::min(tablePreferredWidth,
+                     std::max(tablePreferredMinWidth, ctx.remainingWidth()));
+    }
+
     if ((hasMinWidth || hasMaxWidth) &&
         !(this == ctx.owner() && ctx.measuresOwnerSize())) {
         // The min-width and max-width clamp the contributions as they clamp

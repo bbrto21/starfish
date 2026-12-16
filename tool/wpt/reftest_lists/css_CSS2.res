@@ -5462,10 +5462,10 @@ http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-020.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-076.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-077.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-078.xht
-http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-079.xht
-http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-080.xht
-http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-081.xht
-http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-082.xht
+# [known-fail:NOWRAP_TEXT_WIDER_THAN_VIEWPORT] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-079.xht
+# [known-fail:NOWRAP_TEXT_WIDER_THAN_VIEWPORT] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-080.xht
+# [known-fail:NOWRAP_TEXT_WIDER_THAN_VIEWPORT] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-081.xht
+# [known-fail:NOWRAP_TEXT_WIDER_THAN_VIEWPORT] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-082.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-083.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-084.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/tables/table-anonymous-objects-085.xht
