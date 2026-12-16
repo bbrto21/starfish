@@ -1288,6 +1288,10 @@ bool CSSStyleDeclaration::parseFontShorthand(
     return true;
 }
 
+// list-style: <'list-style-position'> || <'list-style-image'> ||
+// <'list-style-type'>. Omitted longhands take their initial values, and a
+// 'none' goes to whichever of image and type is not otherwise set.
+// https://drafts.csswg.org/css-lists-3/#list-style-property
 static bool parseListStyleShorhand(Document* document,
                                    const CSSTokenVector& tokens,
                                    CSSStyleValuePair* type,
@@ -1295,34 +1299,23 @@ static bool parseListStyleShorhand(Document* document,
                                    CSSStyleValuePair* image)
 {
     size_t size = tokens.size();
-    if (size == 1 && tokens[0].equals("none")) {
-        type->setValueKind(CSSStyleValuePair::None);
-        image->setValueKind(CSSStyleValuePair::None);
-        position->setValueKind(CSSStyleValuePair::ListStylePositionValueKind);
-        position->setValue(ListStylePositionValue::ListStylePositionOutside);
-        return true;
-    }
-    if (size != 3) {
+    if (size == 0 || size > 3) {
         return false;
     }
     bool foundType = false, foundPos = false, foundImg = false;
     size_t noneCount = 0;
-    // NOTE Consider corner cases
-    //   none none inside       (O)
-    //   url(...) inside inside (O)
-    //   none url(...) inside   (O)
     for (size_t i = 0; i < size; i++) {
         const CSSTokenValue& token = tokens[i];
+        if (token.equals("none")) {
+            noneCount++;
+            continue;
+        }
         if (!foundPos && position->updateValueUnitListStylePosition(token)) {
             foundPos = true;
             continue;
         }
         if (!foundImg && image->updateValueUnitListStyleImage(token)) {
-            if (image->valueKind() != CSSStyleValuePair::None) {
-                foundImg = true;
-            } else {
-                noneCount++;
-            }
+            foundImg = true;
             continue;
         }
         if (!foundType && type->updateValueUnitListStyleType(document, token)) {
@@ -1331,17 +1324,33 @@ static bool parseListStyleShorhand(Document* document,
         }
         return false;
     }
-    if (!foundImg && noneCount > 0) {
-        noneCount--;
+
+    size_t unsetNoneTargets = (foundImg ? 0 : 1) + (foundType ? 0 : 1);
+    if (noneCount > unsetNoneTargets) {
+        return false;
+    }
+    if (noneCount) {
+        if (!foundImg) {
+            image->setValueKind(CSSStyleValuePair::None);
+            foundImg = true;
+        }
+        if (!foundType) {
+            type->setValueKind(CSSStyleValuePair::None);
+            foundType = true;
+        }
+    }
+
+    if (!foundPos) {
+        position->setValueKind(CSSStyleValuePair::ListStylePositionValueKind);
+        position->setValue(ListStylePositionValue::ListStylePositionOutside);
+    }
+    if (!foundImg) {
         image->setValueKind(CSSStyleValuePair::None);
-        foundImg = true;
     }
-    if (!foundType && noneCount > 0) {
-        noneCount--;
-        type->setValueKind(CSSStyleValuePair::None);
-        foundType = true;
+    if (!foundType) {
+        type->updateValueUnitListStyleType(document, CSSTokenValue("disc"));
     }
-    return foundPos && foundImg && foundType;
+    return true;
 }
 
 static void addOverflowCSSValuePairs(CSSStyleDeclaration* target,

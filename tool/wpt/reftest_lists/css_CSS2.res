@@ -2334,8 +2334,8 @@ http://web-platform.test:8000/css/CSS2/lists/counter-reset-not-generated-001.xht
 http://web-platform.test:8000/css/CSS2/lists/counter-reset-visibility-001.xht
 http://web-platform.test:8000/css/CSS2/lists/increment-counter-001.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-item-dynamic-color.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-019.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-020.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-019.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-020.xht
 http://web-platform.test:8000/css/CSS2/lists/list-style-021.xht
 http://web-platform.test:8000/css/CSS2/lists/list-style-applies-to-001.xht
 http://web-platform.test:8000/css/CSS2/lists/list-style-applies-to-002.xht
@@ -2389,20 +2389,20 @@ http://web-platform.test:8000/css/CSS2/lists/list-style-position-applies-to-014.
 http://web-platform.test:8000/css/CSS2/lists/list-style-position-applies-to-015.xht
 http://web-platform.test:8000/css/CSS2/lists/list-style-position-applies-to-016.html
 http://web-platform.test:8000/css/CSS2/lists/list-style-position-applies-to-017.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-001.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-004.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-007.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-008.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-009.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-010.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-012.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-013.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-014.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-015.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-016.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-017.html
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-001.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-002.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-003.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-004.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-007.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-008.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-009.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-010.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-012.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-013.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-014.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-015.xht
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-016.html
+http://web-platform.test:8000/css/CSS2/lists/list-style-type-applies-to-017.html
 http://web-platform.test:8000/css/CSS2/lists/reset-counter-001.xht
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-001.xht
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-002.xht

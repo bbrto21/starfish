@@ -6,18 +6,18 @@ http://web-platform.test:8000/css/css-lists/change-list-style-position-002.html
 http://web-platform.test:8000/css/css-lists/change-list-style-position-003.html
 http://web-platform.test:8000/css/css-lists/change-list-style-type-001.html
 http://web-platform.test:8000/css/css-lists/change-list-style-type-002.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-armenian.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-circle.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-decimal-leading-zero.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-decimal.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-disc.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-georgian.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-lower-greek.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-lower-latin.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-lower-roman.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-square.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-upper-latin.html
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-upper-roman.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-armenian.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-circle.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-decimal-leading-zero.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-decimal.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-disc.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-georgian.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-lower-greek.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-lower-latin.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-lower-roman.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-square.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-upper-latin.html
+http://web-platform.test:8000/css/css-lists/content-property/marker-text-matches-upper-roman.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/counter-001.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/counter-002.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/css-lists/counter-003.html
