@@ -1669,18 +1669,18 @@ http://web-platform.test:8000/css/CSS2/floats-clear/second-float-inside-empty-cl
 http://web-platform.test:8000/css/CSS2/floats-clear/second-float-inside-empty-cleared-block.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/table-among-floats-001.html
 http://web-platform.test:8000/css/CSS2/fonts/font-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-011.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-012.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-013.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-014.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-015.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-016.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-029.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-030.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-031.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-032.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-042.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/fonts/font-043.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-011.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-012.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-013.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-014.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-015.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-016.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-029.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-030.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-031.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-032.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-042.xht
+http://web-platform.test:8000/css/CSS2/fonts/font-043.xht
 http://web-platform.test:8000/css/CSS2/fonts/font-051.xht
 http://web-platform.test:8000/css/CSS2/fonts/font-146.xht
 http://web-platform.test:8000/css/CSS2/fonts/font-148.xht

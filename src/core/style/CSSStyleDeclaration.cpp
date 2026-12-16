@@ -1189,7 +1189,8 @@ bool CSSStyleDeclaration::parseFontShorthand(
     CSSStyleValuePair* size, CSSStyleValuePair* lineHeight,
     CSSStyleValuePair* family)
 {
-    // [font-style|font-weight] font-size[/line-height] font-family
+    // [font-style || font-variant-css2 || font-weight]? font-size
+    // [/line-height]? font-family
     size_t len = tokens.size();
     if (len < 1) {
         return false;
@@ -1201,8 +1202,8 @@ bool CSSStyleDeclaration::parseFontShorthand(
     weight->setValue(FontWeightValue::NormalFontWeightValue);
     lineHeight->setValueKind(CSSStyleValuePair::ValueKind::Normal);
 
-    bool hasStyle = false, hasWeight = false, hasSize = false,
-         hasLineHeight = false, hasFamily = false;
+    bool hasStyle = false, hasVariant = false, hasWeight = false,
+         hasSize = false, hasLineHeight = false, hasFamily = false;
     CSSStyleValuePair temp;
     bool hasSizePrev = false, shouldLineHeight = false;
     size_t pos = 0;
@@ -1236,6 +1237,14 @@ bool CSSStyleDeclaration::parseFontShorthand(
                    temp.updateValueUnitFontWeight(token)) {
             hasWeight = true;
             *weight = temp;
+            continue;
+        } else if (!hasSize && !hasVariant &&
+                   (token.equals("small-caps") || token.equals("normal"))) {
+            // The shorthand takes <font-variant-css2>. font-variant itself
+            // is not supported, so the value is accepted and dropped rather
+            // than rejecting the whole declaration.
+            // https://drafts.csswg.org/css-fonts-4/#font-prop
+            hasVariant = true;
             continue;
         } else if (!hasSize && temp.updateValueUnitFontSize(token)) {
             hasSizePrev = true;
