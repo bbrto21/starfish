@@ -1105,7 +1105,7 @@ http://web-platform.test:8000/css/CSS2/box-display/insert-inline-in-blocks-n-inl
 http://web-platform.test:8000/css/CSS2/box-display/multiple-block-in-inlines-margins-collapse.html
 http://web-platform.test:8000/css/CSS2/box-display/nested-spans-with-block-in-inline-margin.html
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/box-display/root-box-002.xht
-# [auto-fail:TC_CRASH] http://web-platform.test:8000/css/CSS2/box-display/root-box-003.xht
+http://web-platform.test:8000/css/CSS2/box-display/root-box-003.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/box-display/root-canvas-001.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/box-display/three-block-in-inlines-cascading-margins.html
 http://web-platform.test:8000/css/CSS2/box-display/two-block-in-inlines-with-text-between.html

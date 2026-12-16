@@ -2701,15 +2701,24 @@ void FrameBox::paintBackground(Canvas* canvas, FrameBox* box,
             root = rootOrBodyelement->document()->rootElement();
         }
 
-        rootBox.copyFrom(root->frame()->asFrameBox(), FrameBox::BorderBoxCopy);
         box = &rootBox;
-
-        FrameDocument* document =
-            rootOrBodyelement->document()->frame()->asFrameDocument();
-        LayoutLocation loc =
-            root->frame()->asFrameBox()->absolutePoint(document);
-        box->setX(loc.x());
-        box->setY(loc.y());
+        if (Frame* rootFrame = root->frame()) {
+            rootBox.copyFrom(rootFrame->asFrameBox(), FrameBox::BorderBoxCopy);
+            FrameDocument* document =
+                rootOrBodyelement->document()->frame()->asFrameDocument();
+            LayoutLocation loc =
+                rootFrame->asFrameBox()->absolutePoint(document);
+            box->setX(loc.x());
+            box->setY(loc.y());
+        } else {
+            // A root with 'display: none' generates no box, yet its background
+            // still becomes the canvas background; position it against the
+            // initial containing block.
+            // https://drafts.csswg.org/css-backgrounds-3/#root-background
+            Window* window = rootOrBodyelement->window();
+            box->setWidth(window->innerWidth());
+            box->setHeight(window->innerHeight());
+        }
 
         if (isRootOrBodyElementNeedsInCompositeState) {
             box->setX(0);
