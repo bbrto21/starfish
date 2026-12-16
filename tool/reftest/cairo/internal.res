@@ -509,6 +509,7 @@ tests/assertion/css/table/table-cell-content-height.html
 tests/assertion/css/table/th-text-align-initial-parent.html
 tests/assertion/css/table/table-spacing-and-mode-edges.html
 tests/assertion/css/table/table-in-shrink-to-fit-box.html
+tests/assertion/css/table/table-cell-width-in-intrinsic-width.html
 tests/crash/table-intrinsic-min-max-width.html
 tests/pixel/css/border/next-line-dont-show-end-mbp.html
 tests/assertion/event/click.html

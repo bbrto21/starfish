@@ -5610,7 +5610,9 @@ void FrameTableBox::computePreferredWidth(PreferredWidthContext& ctx)
         tablePreferredWidth += borderSpacing;
         tablePreferredMinWidth += borderSpacing;
         for (size_t i = 0; i < columnWidths.size(); i++) {
-            tablePreferredWidth += columnWidths[i]->maxCellWidth;
+            tablePreferredWidth += fixedMode
+                                       ? columnWidths[i]->maxCellWidth
+                                       : columnWidths[i]->maxContentWidth();
             tablePreferredMinWidth += fixedMode ? fixedModeColumnWidth(i)
                                                 : columnWidths[i]->minCellWidth;
             tablePreferredWidth += borderSpacing;

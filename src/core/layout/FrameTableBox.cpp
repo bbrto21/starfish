@@ -535,7 +535,9 @@ Optional<LayoutUnit> FrameTableBox::calCellWidth(LayoutContext& ctx)
         minTableWidth +=
             (fixedMode ? fixedModeColumnWidth(col->id) : col->minCellWidth) +
             borderSpacing;
-        maxTableWidth += col->maxCellWidth + borderSpacing;
+        maxTableWidth +=
+            (fixedMode ? col->maxCellWidth : col->maxContentWidth()) +
+            borderSpacing;
     }
 
     // https://www.w3.org/TR/CSS2/tables.html#width-layout

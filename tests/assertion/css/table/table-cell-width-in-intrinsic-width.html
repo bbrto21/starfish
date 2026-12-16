@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A cell's specified width counts in the table's max-content width</title>
+<style>
+  body { margin: 0; }
+  table { border-spacing: 0; }
+  td { padding: 0; font-size: 0; height: 10px; }
+  i { display: inline-block; height: 10px; background: green; vertical-align: top; }
+</style>
+<script>
+if (typeof testEnd !== "function") {
+  var passed = 0, failed = 0;
+  var nativeAssert = console.assert.bind(console);
+  console.assert = function (condition, message) {
+    if (condition) passed++;
+    else { failed++; nativeAssert(false, message); }
+  };
+  window.testEnd = function () {
+    document.title = (failed ? "FAIL" : "PASS") + " (" + passed + " passed, " + failed + " failed)";
+    console.log("[table-cell-width-in-intrinsic-width] " + document.title);
+  };
+}
+</script>
+<div id="empty" style="float: left"><table><tr><td style="width: 200px"></td></tr></table></div>
+<div style="clear: both"></div>
+<div id="twoCells" style="float: left"><table><tr><td style="width: 200px"></td><td style="width: 30px"></td></tr></table></div>
+<div style="clear: both"></div>
+<div id="laterRow" style="float: left"><table><tr><td></td></tr><tr><td style="width: 120px"></td></tr></table></div>
+<div style="clear: both"></div>
+<div id="belowMinContent" style="float: left"><table><tr><td style="width: 50px"><i style="width: 80px"></i></td></tr></table></div>
+<div style="clear: both"></div>
+<div id="belowMaxContent" style="float: left"><table><tr><td style="width: 100px"><i style="width: 60px"></i> <i style="width: 90px"></i></td></tr></table></div>
+<div style="clear: both"></div>
+<div><span id="inlineBlock" style="display: inline-block"><table><tr><td style="width: 200px"></td><td><i style="width: 50px"></i></td></tr></table></span></div>
+<div style="width: 300px"><table id="maxContent" style="width: max-content"><tr><td style="width: 200px"></td></tr></table></div>
+<script>
+// css-tables-3 §3.8.2: a column constrained by a specified width has that
+// width, or its min-content width if larger, as its max-content width.
+function width(id) { return document.getElementById(id).getBoundingClientRect().width; }
+function check(what, actual, expected) { console.assert(Math.abs(actual - expected) < 0.01, what + ": " + actual + " != " + expected); }
+
+check("empty", width("empty"), 200);
+check("twoCells", width("twoCells"), 230);
+check("laterRow", width("laterRow"), 120);
+check("belowMinContent", width("belowMinContent"), 80);
+check("belowMaxContent", width("belowMaxContent"), 100);
+check("inlineBlock", width("inlineBlock"), 250);
+check("maxContent", width("maxContent"), 200);
+testEnd();
+</script>

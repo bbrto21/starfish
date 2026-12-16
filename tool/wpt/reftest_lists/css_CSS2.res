@@ -1510,11 +1510,11 @@ http://web-platform.test:8000/css/CSS2/floats-clear/clearance-006.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/float-003.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/float-005.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/float-006.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-001.xht
+http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-001.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-001a.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-004.xht
+http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-002.xht
+http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-003.xht
+http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-004.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-004a.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-005.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/float-applies-to-006.xht
@@ -1637,13 +1637,13 @@ http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-031.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-033.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-034.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-035.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-121.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-122.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-123.xht
+http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-121.xht
+http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-122.xht
+http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-123.xht
 # [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-125.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-134.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-135.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-142.xht
+http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-142.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-157.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-158.xht
 http://web-platform.test:8000/css/CSS2/floats-clear/margin-collapse-165.xht
@@ -2413,17 +2413,17 @@ http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-006.xht
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-007.xht
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-008.xht
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-009.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-001.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-004.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-005.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-006.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-007.xht
+http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-001.xht
+http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-002.xht
+http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-003.xht
+http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-004.xht
+http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-005.xht
+http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-006.xht
+http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-007.xht
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-009.xht
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-012.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-013.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-014.xht
+http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-013.xht
+http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-014.xht
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-applies-to-015.xht
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-auto-on-block-box.html
 http://web-platform.test:8000/css/CSS2/margin-padding-clear/margin-backgrounds-002.xht
@@ -4133,9 +4133,9 @@ http://web-platform.test:8000/css/CSS2/positioning/bottom-111.xht
 http://web-platform.test:8000/css/CSS2/positioning/bottom-112.xht
 http://web-platform.test:8000/css/CSS2/positioning/bottom-113.xht
 http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-001.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-004.xht
+http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-002.xht
+http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-003.xht
+http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-004.xht
 http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-005.xht
 http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-006.xht
 http://web-platform.test:8000/css/CSS2/positioning/bottom-applies-to-007.xht
@@ -4203,9 +4203,9 @@ http://web-platform.test:8000/css/CSS2/positioning/left-111.xht
 http://web-platform.test:8000/css/CSS2/positioning/left-112.xht
 http://web-platform.test:8000/css/CSS2/positioning/left-113.xht
 http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-001.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-004.xht
+http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-002.xht
+http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-003.xht
+http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-004.xht
 http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-005.xht
 http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-006.xht
 http://web-platform.test:8000/css/CSS2/positioning/left-applies-to-007.xht
@@ -4228,9 +4228,9 @@ http://web-platform.test:8000/css/CSS2/positioning/position-absolute-006.xht
 http://web-platform.test:8000/css/CSS2/positioning/position-absolute-007.xht
 http://web-platform.test:8000/css/CSS2/positioning/position-absolute-008.xht
 http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-001.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-004.xht
+http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-002.xht
+http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-003.xht
+http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-004.xht
 http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-005.xht
 http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-006.xht
 http://web-platform.test:8000/css/CSS2/positioning/position-applies-to-007.xht
@@ -4327,10 +4327,10 @@ http://web-platform.test:8000/css/CSS2/positioning/right-110.xht
 http://web-platform.test:8000/css/CSS2/positioning/right-111.xht
 http://web-platform.test:8000/css/CSS2/positioning/right-112.xht
 http://web-platform.test:8000/css/CSS2/positioning/right-113.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-001.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-004.xht
+http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-001.xht
+http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-002.xht
+http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-003.xht
+http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-004.xht
 http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-005.xht
 http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-006.xht
 http://web-platform.test:8000/css/CSS2/positioning/right-applies-to-007.xht
@@ -4396,9 +4396,9 @@ http://web-platform.test:8000/css/CSS2/positioning/top-111.xht
 http://web-platform.test:8000/css/CSS2/positioning/top-112.xht
 http://web-platform.test:8000/css/CSS2/positioning/top-113.xht
 http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-001.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-002.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-003.xht
-# [auto-fail:IMG_MISMATCH] http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-004.xht
+http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-002.xht
+http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-003.xht
+http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-004.xht
 http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-005.xht
 http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-006.xht
 http://web-platform.test:8000/css/CSS2/positioning/top-applies-to-007.xht

@@ -229,6 +229,17 @@ public:
         return maxPercentageWidth != 0;
     }
 
+    // css-tables-3 §3.8.2: in a column constrained by a specified width, the
+    // width replaces the cells' max-content width but never goes below their
+    // min-content width, as setting the column widths does.
+    LayoutUnit maxContentWidth()
+    {
+        if (hasSpecifiedWidth()) {
+            return std::max(maxSpecifiedWidth, minCellWidth);
+        }
+        return maxCellWidth;
+    }
+
     bool isEmptyCell()
     {
         return (minCellWidth == 0) && (maxCellWidth == 0);
