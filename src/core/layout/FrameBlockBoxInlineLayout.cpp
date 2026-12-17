@@ -2015,7 +2015,7 @@ void InlineBoxLayoutParentBox::paintInlineContent(Canvas* canvas,
                 if (overflowApplied) {
                     canvas->save();
                     canvas->clip(canvas->snapRectToDevicePixels(
-                        childBox->makeRect(BoxValue::PaddingBoxBoxValue)));
+                        childBox->overflowClipRect()));
                     const LayoutRect rect(0, 0, childBox->width(),
                                           childBox->height());
                     childBox->applyBorderRadiusClippingIfNeeds(canvas, rect);
@@ -5784,8 +5784,8 @@ void FrameBlockBox::paintContent(PaintingContext& ctx)
 
     if (overflowApplied) {
         ctx.m_canvas->save();
-        ctx.m_canvas->clip(ctx.m_canvas->snapRectToDevicePixels(
-            makeRect(BoxValue::PaddingBoxBoxValue)));
+        ctx.m_canvas->clip(
+            ctx.m_canvas->snapRectToDevicePixels(overflowClipRect()));
         const LayoutRect rect(0, 0, width(), height());
         applyBorderRadiusClippingIfNeeds(ctx.m_canvas, rect);
         ctx.m_canvas->translate(-scrollLeft(), -scrollTop());

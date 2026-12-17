@@ -2213,8 +2213,8 @@ void StackingContext::fillGraphicsBufferContents(
     }
     if (needsComputeOverflow && canApplyScroll) {
         canvas->save();
-        canvas->clip(canvas->snapRectToDevicePixels(
-            m_owner->makeRect(BoxValue::PaddingBoxBoxValue)));
+        canvas->clip(
+            canvas->snapRectToDevicePixels(m_owner->overflowClipRect()));
         const LayoutRect rect(0, 0, m_owner->width(), m_owner->height());
         m_owner->applyBorderRadiusClippingIfNeeds(canvas, rect);
         if (canApplyScroll) {
@@ -3581,8 +3581,8 @@ void StackingContext::paintStackingContext(Canvas* canvas,
 
     bool wasTranslateAppliedDueToScroll = false;
     if (owner()->shouldApplyOverflow()) {
-        canvas->clip(canvas->snapRectToDevicePixels(
-            owner()->makeRect(BoxValue::PaddingBoxBoxValue)));
+        canvas->clip(
+            canvas->snapRectToDevicePixels(owner()->overflowClipRect()));
         const LayoutRect rect(0, 0, m_owner->width(), m_owner->height());
         m_owner->applyBorderRadiusClippingIfNeeds(canvas, rect);
         if (m_owner->isFrameBlockBox()) {

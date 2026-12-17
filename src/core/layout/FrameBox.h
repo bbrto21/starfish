@@ -990,6 +990,12 @@ public:
     virtual void paintInsetBoxShadows(Canvas* canvas);
 
     virtual Unit::Rect makeRect(BoxValue box);
+    // The rect that overflow other than visible clips the box's contents
+    // to: the padding box.
+    virtual Unit::Rect overflowClipRect()
+    {
+        return makeRect(BoxValue::PaddingBoxBoxValue);
+    }
     // Clips |canvas|, in this box's coordinates, to |box| with its corners
     // rounded by the border radius.
     template <typename T>
