@@ -1898,6 +1898,18 @@ Unit::Rect FrameTableBox::makeRect(BoxValue box)
     return Unit::Rect(x, y, w, h);
 }
 
+Unit::Rect FrameTableBox::overflowClipRect()
+{
+    CollapsedBorders* borders = collapsedBorders();
+    if (!borders) {
+        return FrameTableObjectBox::overflowClipRect();
+    }
+    LayoutRect rect = tableRect();
+    rect.unite(borders->inkRect());
+    return Unit::Rect(rect.x().toFloat(), rect.y().toFloat(),
+                      rect.width().toFloat(), rect.height().toFloat());
+}
+
 // The layout result of the table may be different from the document order.
 // So we have to consider the visual order.
 // And if there is no row in the section, the section is an empty section.

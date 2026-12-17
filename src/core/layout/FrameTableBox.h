@@ -300,6 +300,9 @@ public:
     virtual void paintBackgroundAndBorders(Canvas* canvas) override;
     virtual void paintChildrenWith(PaintingContext& ctx) override;
     virtual Unit::Rect makeRect(BoxValue box) override;
+    // A collapsed table clips to its border box and the outer halves of
+    // its collapsed borders, so overflow never cuts its borders.
+    virtual Unit::Rect overflowClipRect() override;
 
     // Resolves the borders of the collapsing border model and shares them
     // out to the cells. Returns the table's own border widths, or nothing
