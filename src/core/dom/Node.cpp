@@ -47,6 +47,7 @@
 #include "core/layout/Frame.h"
 #include "core/layout/FrameBox.h"
 #include "core/layout/FrameBlockBox.h"
+#include "core/layout/FrameTableBox.h"
 #include "core/layout/FrameTreeBuilder.h"
 #include "core/layout/StackingContext.h"
 #include "core/layout/svg/FrameSVGBox.h"
@@ -2784,6 +2785,12 @@ void Node::setNeedsPainting()
     Frame* frame = this->frame();
     if (frame) {
         frame->markNeedsPainting();
+        // The table paints the collapsed borders of its parts, maybe in
+        // another layer than the part (e.g. a composited row).
+        if (FrameTableBox* table =
+                FrameTableBox::collapsedBordersOwner(frame)) {
+            table->markNeedsPainting();
+        }
     }
 }
 
