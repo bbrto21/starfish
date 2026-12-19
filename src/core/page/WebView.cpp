@@ -976,6 +976,11 @@ void WebView::destroy()
 
     m_renderer->destroy();
 
+    // Script of a window this one opened, or that opened it, can still
+    // reach this object. The memory its members pointed to is freed and
+    // reused, so the collector would keep whatever lives there now.
+    memset(static_cast<void*>(this), 0, sizeof(WebView));
+
     clearStack<ELABORATE_CLEAR_STACK_SIZE>();
 }
 
