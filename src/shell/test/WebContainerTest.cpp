@@ -1325,6 +1325,49 @@ TEST_F(WindowOpenTest, ClosedWindowsTheOpenerDroppedAreCollected)
     EXPECT_EQ("true", m_opener->EvaluateJavaScript("String(first.closed)"));
 }
 
+TEST_F(WindowOpenTest, OpenerLeftAloneGetsAnEnginePerDocument)
+{
+    // Each document registers symbols no other one uses. An engine that
+    // outlives its documents keeps all of them.
+    auto residentKB = [] {
+        std::ifstream status("/proc/self/status");
+        std::string line;
+        while (std::getline(status, line)) {
+            if (line.rfind("VmRSS:", 0) == 0) {
+                return std::stol(line.substr(6));
+            }
+        }
+        return 0L;
+    };
+    createOnRequest(m_opener);
+    write("child.html", "<p>child</p>");
+    write("keys.html",
+          "<script>const p = location.search + 'x'.repeat(4000);"
+          "for (let i = 0; i < 500; i++) Symbol.for(i + p);"
+          "window.done = true;</script>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.w = window.open('child.html')");
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    closeOnRequest(m_created[0]);
+    spin();
+    m_opener->EvaluateJavaScript("w.close()");
+    spin();
+    ASSERT_EQ(1u, m_containers.size());
+
+    long before = 0;
+    for (int i = 0; i < 16; i++) {
+        SCOPED_TRACE(i);
+        std::string query = "?" + std::to_string(i);
+        m_opener->LoadURL(http("keys.html" + query));
+        ASSERT_TRUE(spinUntil(m_opener, "location.search == '" + query + "' && window.done"));
+        if (!i) {
+            before = residentKB();
+        }
+    }
+    EXPECT_LT(residentKB() - before, 20 * 1024);
+}
+
 TEST_F(WindowOpenTest, ScriptCannotCloseAWindowWithHistory)
 {
     int closed = 0;

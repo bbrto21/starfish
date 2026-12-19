@@ -987,8 +987,9 @@ void WebView::destroy()
 // Top-level views that reach each other through an opener: a script holds
 // the other view's objects directly, and objects of one engine cannot be
 // used in another. The members share one engine, which outlives their
-// navigations and is released with the last member. A view outside any
-// group keeps getting a fresh engine for each document.
+// navigations and is released with the last member; one left alone goes
+// back to a fresh engine at its next document, as a view outside any
+// group always gets.
 // https://html.spec.whatwg.org/multipage/document-sequences.html#browsing-context-group
 struct WebView::ScriptEngineGroup : public gc {
     ScriptEngineInstance* engine;
@@ -1004,6 +1005,18 @@ void WebView::ensureScriptEngineInstance()
 
 ScriptEngineInstance* WebView::scriptEngineForNewDocument()
 {
+    if (m_scriptEngineGroup && m_scriptEngineGroup.value()->memberCount == 1) {
+        // The other members are gone, so the group ends and this view is
+        // back to an engine per document. The current document keeps the
+        // engine until it goes; one already gone left it to the group.
+        auto* group = m_scriptEngineGroup.value();
+        m_scriptEngineGroup = nullptr;
+        group->memberCount = 0;
+        if (m_scriptEngineInstance != group->engine) {
+            releaseScriptEngineInstance(group->engine);
+        }
+        group->engine = nullptr;
+    }
     if (m_scriptEngineGroup) {
         return m_scriptEngineGroup.value()->engine;
     }
