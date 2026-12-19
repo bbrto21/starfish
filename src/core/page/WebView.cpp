@@ -1052,6 +1052,30 @@ void WebView::removeScriptEngineInstance()
     }
 }
 
+bool WebView::canCreateWindow()
+{
+    return containsPublicWebViewHandler(CreateWindow);
+}
+
+Optional<WebView*> WebView::createWindow(WindowOpenRequest* request)
+{
+    if (!canCreateWindow()) {
+        return {};
+    }
+    callPublicWebViewHandler(CreateWindow, request, true);
+    if (!request->result || request->result.value() == this) {
+        return {};
+    }
+    WebView* created = request->result.value();
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#creating-a-new-top-level-traversable
+    // "_blank" names no window, so the new one gets the empty name.
+    if (!request->targetName->equalsIgnoreASCIICase(
+            String::createASCIIString("_blank"))) {
+        created->setTargetName(request->targetName);
+    }
+    return created;
+}
+
 void WebView::initStorage()
 {
     m_localStorageNamespace = m_starfish->localStorageNamespace();

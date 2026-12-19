@@ -24,6 +24,7 @@
 #include "core/page/WebBase.h"
 #include "core/page/RenderResult.h"
 #include "platform/public/ScreenInfo.h"
+#include "core/page/WindowFeatures.h"
 
 namespace LWE {
 enum class IdleModeJob;
@@ -153,6 +154,16 @@ public:
     virtual void didCancel() = 0;
 };
 
+// A new top-level window a document asks for, as the embedder is asked to
+// create it. The engine navigates the created view itself.
+struct WindowOpenRequest : public gc {
+    ResourceURL* url;
+    String* targetName;
+    WindowFeatures features;
+    // What the embedder created, if anything.
+    Optional<WebView*> result;
+};
+
 class WebView : public WebBase {
     friend class BrowsingContext;
     friend class StackingContext;
@@ -246,6 +257,11 @@ public:
     {
         m_targetName = name;
     }
+
+    // Asks the embedder for a new top-level view. Without a handler, or when
+    // the handler declines, there is none.
+    bool canCreateWindow();
+    Optional<WebView*> createWindow(WindowOpenRequest* request);
 
     void addJavaScriptNativeInterface(
         String* exposedObjectName, String* jsFunctionName, void* scriptObject,

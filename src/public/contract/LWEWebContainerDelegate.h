@@ -30,6 +30,7 @@ namespace LWEDelegate {
 
 class Settings;
 class ResourceError;
+class WindowOpenRequest;
 
 class EXPORT_UNMANAGED_API WebContainer {
 public:
@@ -300,6 +301,10 @@ public:
         const std::function<TransformationMatrix(WebContainer*)>& cb) = 0;
 
     virtual void SetNeedsFullRepainting() = 0;
+
+    virtual void RegisterOnCreateWindowHandler(
+        const std::function<WebContainer*(WebContainer*,
+                                          const WindowOpenRequest&)>& cb) = 0;
 
 protected:
     WebContainer() = default;

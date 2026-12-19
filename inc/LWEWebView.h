@@ -313,6 +313,38 @@ private:
     LWEDelegateRef m_delegate;
 };
 
+// What a page asks of a new window: window.open(), or a link or a form
+// whose target names no existing window. It is valid only during the
+// handler of WebContainer::RegisterOnCreateWindowHandler.
+class LWE_EXPORT WindowOpenRequest {
+public:
+    // The URL the engine loads into the new window: about:blank when the
+    // page gave none.
+    std::string GetURL() const;
+    // The name the window will have; "_blank" when the page gave none.
+    std::string GetTargetName() const;
+    // Whether the page asked for a minimal popup window instead of a tab.
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#popup-window-is-requested
+    bool IsPopup() const;
+    // Whether the page asked to have no reference to the new window
+    // ("noopener", "noreferrer", or a link with target "_blank").
+    bool IsNoOpener() const;
+    // The position and size the page asked for, in CSS pixels. Each returns
+    // false, and leaves its argument alone, when the page did not give it.
+    bool GetLeft(int& left) const;
+    bool GetTop(int& top) const;
+    bool GetWidth(int& width) const;
+    bool GetHeight(int& height) const;
+
+private:
+    friend class WebContainer;
+    explicit WindowOpenRequest(const void* delegate);
+    WindowOpenRequest(const WindowOpenRequest&) = delete;
+    WindowOpenRequest& operator=(const WindowOpenRequest&) = delete;
+
+    const void* m_delegate;
+};
+
 class LWE_EXPORT WebContainer {
 public:
     // Function set for render to buffer
@@ -645,6 +677,21 @@ public:
 
     void RegisterGetScreenMatrixHandler(
         const std::function<TransformationMatrix(WebContainer*)>& cb);
+
+    // Creates the window a page asks for. Return a new container, or
+    // nullptr to refuse. The engine loads the request's URL into the
+    // returned container, so the handler loads nothing into it.
+    //
+    // Without a handler window.open() returns null and opens nothing, and
+    // a link or a form whose target names no window navigates this
+    // container itself.
+    //
+    // Runs on the LWE thread while the page's script is on the stack. In
+    // separate-thread mode, create the container from within the handler:
+    // waiting there for another thread that calls into LWE deadlocks.
+    void RegisterOnCreateWindowHandler(
+        const std::function<WebContainer*(
+            WebContainer* opener, const WindowOpenRequest& request)>& cb);
 
 private:
     WebContainer();

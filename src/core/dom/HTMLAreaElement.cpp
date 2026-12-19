@@ -143,12 +143,17 @@ bool HTMLAreaElement::handleDefaultEvent(Event* event)
             String* hrefStr = hrefAttr.getValue()->trim();
             String* target = hyperlinkTarget(this);
             if (!hrefStr->startsWith("javascript:", false)) {
+                bool noreferrer = hyperlinkNoreferrer(this);
                 ResourceURL* url =
                     hrefStr->length()
                         ? new ResourceURL(hrefStr,
                                           document()->baseURL()->urlString())
                         : document()->documentURI();
-                if (navigateOtherNavigable(this, target, url, rUrl)) {
+                if (navigateOtherNavigable(
+                        this, target, url,
+                        noreferrer ? new ReferrerURL(String::emptyString)
+                                   : rUrl,
+                        hyperlinkNoopener(this, target), noreferrer)) {
                     return true;
                 }
             }

@@ -27,6 +27,7 @@
 #include "SettingsBoolean.h"
 #include "public/contract/SettingsDelegate.h"
 #include "public/contract/ResourceErrorDelegate.h"
+#include "public/contract/WindowOpenRequestDelegate.h"
 
 #include "core/modules/renderer/Renderer.h"
 #include "PlatformImageGLAdapter.h"
@@ -361,7 +362,16 @@ public:
 
     virtual void SetNeedsFullRepainting() override;
 
+    void RegisterOnCreateWindowHandler(
+        const std::function<WebContainer*(
+            WebContainer*, const WindowOpenRequest&)>& cb) override;
+
     WebContainerImpl(Starfish::WebView* webView);
+
+    Starfish::WebView* webView() const
+    {
+        return m_webView;
+    }
 
     void SetGLFrameCommandCallbacks(const Starfish::GLFrameCommandCallbacks& cb)
     {
@@ -2009,6 +2019,97 @@ void WebContainerImpl::SetNeedsFullRepainting()
 {
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync(
         [&]() -> void { m_webView->setNeedsFullRepainting(); });
+}
+
+namespace {
+
+    // Reads the engine's request in place: it lives for as long as the
+    // handler runs.
+    class WindowOpenRequestImpl : public WindowOpenRequest {
+    public:
+        explicit WindowOpenRequestImpl(
+            const Starfish::WindowOpenRequest& request)
+            : m_request(request)
+        {
+        }
+
+        std::string GetURL() const override
+        {
+            return m_request.url->urlString()->toUTF8NonGCString();
+        }
+
+        std::string GetTargetName() const override
+        {
+            return m_request.targetName->toUTF8NonGCString();
+        }
+
+        bool IsPopup() const override
+        {
+            return m_request.features.popup;
+        }
+
+        bool IsNoOpener() const override
+        {
+            return m_request.features.noopener;
+        }
+
+        bool GetLeft(int& left) const override
+        {
+            return get(m_request.features.left, left);
+        }
+
+        bool GetTop(int& top) const override
+        {
+            return get(m_request.features.top, top);
+        }
+
+        bool GetWidth(int& width) const override
+        {
+            return get(m_request.features.width, width);
+        }
+
+        bool GetHeight(int& height) const override
+        {
+            return get(m_request.features.height, height);
+        }
+
+    private:
+        static bool get(const Optional<int>& feature, int& out)
+        {
+            if (!feature) {
+                return false;
+            }
+            out = feature.value();
+            return true;
+        }
+
+        const Starfish::WindowOpenRequest& m_request;
+    };
+
+} // namespace
+
+void WebContainerImpl::RegisterOnCreateWindowHandler(
+    const std::function<WebContainer*(WebContainer*, const WindowOpenRequest&)>&
+        cb)
+{
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
+        m_webView->messageLoop(), [=]() -> void {
+            m_webView->registerPublicWebViewHandler(
+                Starfish::CreateWindow, [this, cb](void* param) -> void {
+                    auto* request =
+                        static_cast<Starfish::WindowOpenRequest*>(param);
+                    WindowOpenRequestImpl delegate(*request);
+                    WebContainer* created = nullptr;
+                    // Like a JavaScript interface callback, the handler may
+                    // assume the process main thread does not run meanwhile.
+                    Starfish::MessageLoop::runWithProcessMainThreadPausedSync(
+                        [&]() { created = cb(this, delegate); });
+                    if (created) {
+                        request->result =
+                            static_cast<WebContainerImpl*>(created)->webView();
+                    }
+                });
+        });
 }
 
 } // namespace LWEDelegate

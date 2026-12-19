@@ -157,6 +157,7 @@ and not lowercased, `document.open()`/`write()`/`close()` throw
 |  | width | pixels |  |
 |  | height | pixels |  |
 |  [a](https://www.w3.org/TR/html5/text-level-semantics.html#the-a-element) | href | &lt;URL&gt; |  |
+|  | target | navigable name or keyword | Navigates the window or iframe the name finds, or a `<base target>` names. A name that finds none, and `_blank`, ask the embedder for a new window (`WebContainer::RegisterOnCreateWindowHandler`); without a handler the link navigates its own window. `rel` `noopener`, `noreferrer` and `opener` are honoured for the request. |
 |  [pre](https://www.w3.org/TR/html5/grouping-content.html#the-pre-element) |  |  |  |
 |  [ul](https://www.w3.org/TR/html5/grouping-content.html#the-ul-element)  |  |  |  |
 |  [li](https://www.w3.org/TR/html5/grouping-content.html#the-li-element)  |  |  |  |
@@ -199,6 +200,7 @@ The HTML parser and DOM expose the following tags as well; they were missing fro
 |  [col](https://www.w3.org/TR/html5/tabular-data.html#the-col-element) | span | number |  |
 |  [param](https://www.w3.org/TR/html5/embedded-content-0.html#the-param-element) | name, value | &lt;string&gt; | Companion to `<object>`. |
 |  [form](https://www.w3.org/TR/html5/forms.html#the-form-element) | action | &lt;URL&gt; |  |
+|  | target | navigable name or keyword | As for `<a target>`, also through `formtarget` and `<base target>`. |
 |  | method | get &#124; post |  |
 |  [input](https://www.w3.org/TR/html5/forms.html#the-input-element) | type | text &#124; password &#124; checkbox &#124; radio &#124; submit &#124; reset &#124; button &#124; hidden &#124; file &#124; number &#124; range &#124; email &#124; url &#124; date &#124; time | The exact set of types depends on platform input widget support; layout falls back to text for unsupported types. `range` renders a slider with spec value sanitization and is operable: a pointer click or drag moves the thumb (`input` while dragging, `change` on release), and with focus Arrow keys step by `step`, PageUp/PageDown by a tenth of the range, Home/End to the ends (`input` and `change` per key). Tick marks (`list`) are not rendered. |
 |  | name, value, placeholder | &lt;string&gt; |  |
@@ -222,6 +224,7 @@ The HTML parser and DOM expose the following tags as well; they were missing fro
 |  [del](https://html.spec.whatwg.org/multipage/edits.html#the-del-element) | cite, datetime | &lt;URL&gt;, &lt;string&gt; | Maps to HTMLModElement. |
 |  [map](https://html.spec.whatwg.org/multipage/image-maps.html#the-map-element) | name | &lt;string&gt; | Maps to HTMLMapElement; image-map hit-testing is layout-only. |
 |  [area](https://html.spec.whatwg.org/multipage/image-maps.html#the-area-element) | href, alt, coords, shape | | Maps to HTMLAreaElement; companion to `<map>`. |
+|  | target | navigable name or keyword | As for `<a target>`. |
 |  [template](https://html.spec.whatwg.org/multipage/scripting.html#the-template-element) | shadowRootMode | "open" \| "closed" | Maps to HTMLTemplateElement. The `content` DocumentFragment is exposed; element does not render its children. `shadowRootMode` enables Declarative Shadow DOM (attach a shadow root from HTML). **`shadowRootDelegatesFocus`, `shadowRootClonable`, `shadowRootSerializable` are `[Unimplemented]`**. |
 |  [slot](https://html.spec.whatwg.org/multipage/scripting.html#the-slot-element) | name | &lt;string&gt; | Maps to HTMLSlotElement. Slotting works inside a shadow tree: `assignedNodes()`/`assignedElements()` (with `{flatten}`), `assign()` (manual slot assignment), fallback content, slot reassignment, and the `slotchange` event are implemented. |
 |  [track](https://html.spec.whatwg.org/multipage/media.html#the-track-element) | kind, src, srclang, label, default |  | Maps to HTMLTrackElement. **Build flag:** `STARFISH_ENABLE_MULTIMEDIA`. |
@@ -1378,7 +1381,8 @@ section are supported.
 |  | attribute | parent | Returns parent window. |
 |  | attribute | frameElement | Returns the Element for the browsing context container. Returns null if there isn’t one, and in cross-origin situations. |
 |  | attribute | document | Returns the document associated with window. |
-|  | attribute | name | Gets/sets the name of the window. |
+|  | attribute | name | Gets/sets the name of the window. A top-level window keeps its name across navigations. |
+|  | method | WindowProxy? open(optional DOMString url = "about:blank", optional DOMString target = "_blank", optional DOMString features = "") | Navigates the window or iframe that `target` names, or asks the embedder for a new window (`WebContainer::RegisterOnCreateWindowHandler`), which the engine then navigates to `url`. A new window is always opened as with `noopener`: each top-level view runs its own script engine, so `open()` returns `null` for it, as it does without a handler or when the handler refuses. An existing window in this view is returned unless `noopener` is given. `features` is tokenized per HTML (`popup`, `noopener`, `noreferrer`, `left`/`top`/`width`/`height` and their aliases) and passed to the embedder. A `url` that does not parse throws `SyntaxError` before a window is asked for. There is no popup blocking: the embedder decides. |
 |  | attribute | location | Return this Window object's Location object. |
 |  | attribute | history | Return the object implementing the History interface for this Window object's associated Document. |
 |  | attribute | localStorage | Returns the `Storage` object for the origin's persistent storage area. |
@@ -1393,7 +1397,7 @@ section are supported.
 |  | method | postMessage(message, targetOrigin, transfer) / postMessage(message, options) | Delivers a message to a window. `WindowPostMessageOptions` accepts `transfer` and defaults `targetOrigin` to `/` (same origin). |
 |  | attribute | locationbar / menubar / personalbar / scrollbars / statusbar / toolbar | Return six distinct [BarProp](https://html.spec.whatwg.org/multipage/nav-history-apis.html#barprop) objects. `visible` is always `true` because the engine never opens popup windows. |
 |  | attribute | isSecureContext | Returns whether the top-level document's URL is potentially trustworthy (always `true` when the embedder disables web security). Exposed on `Window` only; workers do not have it. |
-|  | misc | **Unsupported in LWE** (`[Unimplemented]` in `Window.idl`) | `close`, `closed`, `stop`, `open(url, target, features)`, `opener`, `confirm`, `prompt`, `print`, `status`, `applicationCache`, `external`, `captureEvents`/`releaseEvents`, `moveTo`/`moveBy`/`resizeTo`/`resizeBy`, `screenX`/`screenY`. `requestIdleCallback`/`cancelIdleCallback`, `screenLeft`/`screenTop` are not in IDL at all. |
+|  | misc | **Unsupported in LWE** (`[Unimplemented]` in `Window.idl`) | `close`, `closed`, `stop`, `opener`, `confirm`, `prompt`, `print`, `status`, `applicationCache`, `external`, `captureEvents`/`releaseEvents`, `moveTo`/`moveBy`/`resizeTo`/`resizeBy`, `screenX`/`screenY`. `requestIdleCallback`/`cancelIdleCallback`, `screenLeft`/`screenTop` are not in IDL at all. |
 | [Window](https://www.w3.org/TR/cssom-view-1/#extensions-to-the-window-interface) | enum | ScrollBehavior | "auto", "instant", "smooth" |
 |  | attribute | innerWidth | Return the viewport width including the size of a rendered scroll bar (if any), or zero if there is no viewport.  |
 |  | attribute | innerHeight | Return the viewport height including the size of a rendered scroll bar (if any), or zero if there is no viewport. |

@@ -30,8 +30,9 @@ class DocumentURL;
 
 class Location : public ScriptWrappable, public DocumentHoldable {
     friend class HTMLFormElement;
+    friend class Window;
     friend bool navigateOtherNavigable(Element*, String*, ResourceURL*,
-                                       ReferrerURL*);
+                                       ReferrerURL*, bool, bool);
 
 public:
     Location(Document* document);

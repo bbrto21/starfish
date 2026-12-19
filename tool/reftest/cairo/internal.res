@@ -460,6 +460,7 @@ tests/crash/png-malformed.html
 tests/assertion/html/image-insertion-keeps-request.html
 tests/assertion/html/link-and-form-target-names-iframe.html
 tests/assertion/html/window-name-survives-navigation.html
+tests/assertion/html/window-open-existing-navigables.html
 tests/assertion/css/cssom/offset-parent-containing-block.html
 tests/crash/canvas-source-non-2d-context.html
 tests/crash/parser-deep-nesting.html

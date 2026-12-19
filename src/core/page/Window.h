@@ -118,6 +118,9 @@ public:
     WindowProxy* parent();
     WindowProxy* top();
 
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-open
+    Optional<WindowProxy*> open(String* url, String* target, String* features);
+
     Element* frameElement();
 
     History* history()

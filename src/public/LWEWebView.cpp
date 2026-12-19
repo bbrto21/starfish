@@ -18,6 +18,7 @@
  */
 
 #include "LWEWebView.h"
+#include "public/contract/WindowOpenRequestDelegate.h"
 #ifdef STARFISH_API_ENABLE_LOADER
 #include "LWEDelegateLoader.h"
 #else
@@ -1881,6 +1882,76 @@ void WebContainer::RegisterGetScreenMatrixHandler(
     };
     toImpl<LWEDelegate::WebContainer>(m_delegate.get())
         ->RegisterGetScreenMatrixHandler(wrapper);
+}
+
+WindowOpenRequest::WindowOpenRequest(const void* delegate)
+    : m_delegate(delegate)
+{
+}
+
+static const LWEDelegate::WindowOpenRequest* toRequest(const void* delegate)
+{
+    return static_cast<const LWEDelegate::WindowOpenRequest*>(delegate);
+}
+
+std::string WindowOpenRequest::GetURL() const
+{
+    return toRequest(m_delegate)->GetURL();
+}
+
+std::string WindowOpenRequest::GetTargetName() const
+{
+    return toRequest(m_delegate)->GetTargetName();
+}
+
+bool WindowOpenRequest::IsPopup() const
+{
+    return toRequest(m_delegate)->IsPopup();
+}
+
+bool WindowOpenRequest::IsNoOpener() const
+{
+    return toRequest(m_delegate)->IsNoOpener();
+}
+
+bool WindowOpenRequest::GetLeft(int& left) const
+{
+    return toRequest(m_delegate)->GetLeft(left);
+}
+
+bool WindowOpenRequest::GetTop(int& top) const
+{
+    return toRequest(m_delegate)->GetTop(top);
+}
+
+bool WindowOpenRequest::GetWidth(int& width) const
+{
+    return toRequest(m_delegate)->GetWidth(width);
+}
+
+bool WindowOpenRequest::GetHeight(int& height) const
+{
+    return toRequest(m_delegate)->GetHeight(height);
+}
+
+void WebContainer::RegisterOnCreateWindowHandler(
+    const std::function<WebContainer*(WebContainer*, const WindowOpenRequest&)>&
+        cb)
+{
+    const auto wrapper = [this,
+                          cb](LWEDelegate::WebContainer* container,
+                              const LWEDelegate::WindowOpenRequest& request)
+        -> LWEDelegate::WebContainer* {
+        LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(m_delegate.get()) ==
+                   container);
+        WebContainer* created = cb(this, WindowOpenRequest(&request));
+        if (!created) {
+            return nullptr;
+        }
+        return toImpl<LWEDelegate::WebContainer>(created->m_delegate.get());
+    };
+    toImpl<LWEDelegate::WebContainer>(m_delegate.get())
+        ->RegisterOnCreateWindowHandler(wrapper);
 }
 
 WebView* WebView::Create(void* win, unsigned x, unsigned y, unsigned width,

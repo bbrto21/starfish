@@ -30,12 +30,20 @@ class String;
 // https://html.spec.whatwg.org/multipage/semantics.html#get-an-element's-target
 String* hyperlinkTarget(Element* subject, Optional<String*> target = {});
 
-// Navigates the existing navigable that target names, when that is not the
-// subject's own. Returns false when the subject's own navigable is to be
-// navigated, which is also the case for a name that finds no navigable.
+// https://html.spec.whatwg.org/multipage/links.html#get-an-element's-noopener
+bool hyperlinkNoopener(Element* subject, String* target);
+// https://html.spec.whatwg.org/multipage/links.html#link-type-noreferrer
+bool hyperlinkNoreferrer(Element* subject);
+
+// Navigates the navigable that target names, when that is not the
+// subject's own: an existing one, or a new top-level one the embedder
+// creates. Returns false when the subject's own navigable is to be
+// navigated: also when a new one is asked for and the embedder has no
+// handler to create it, so that such links keep working in one window.
 // https://html.spec.whatwg.org/multipage/links.html#following-hyperlinks-2
 bool navigateOtherNavigable(Element* subject, String* target, ResourceURL* url,
-                            ReferrerURL* referrer);
+                            ReferrerURL* referrer, bool noopener,
+                            bool noreferrer);
 
 } // namespace Starfish
 

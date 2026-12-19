@@ -21,6 +21,7 @@
 #include "Starfish.h"
 
 #include "core/dom/HTMLFormElement.h"
+#include "core/dom/HyperlinkNavigation.h"
 #include "core/dom/RadioNodeList.h"
 
 #include "core/dom/Document.h"
@@ -798,18 +799,34 @@ void HTMLFormElement::submitData(ResourceURL* url,
     }
 }
 
-// Chooses the navigable the submission navigates.
+// Chooses where the submission goes. A new window is created here, and the
+// submission navigates it; otherwise the returned navigable is navigated.
 // https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm
 Optional<BrowsingContext*> HTMLFormElement::chooseSubmissionNavigable(
     DocumentURL* url, String* target)
 {
     BrowsingContext* own = document()->browsingContext();
     auto chosen = own->chooseNavigable(target);
-    if (chosen.createNew) {
-        // No new window is created: the form submits in place.
+    if (!chosen.createNew) {
+        return chosen.existing;
+    }
+    if (!webView()->canCreateWindow()) {
+        // Without an embedder handler the form keeps submitting in place.
         return own;
     }
-    return chosen.existing;
+    bool noreferrer = hyperlinkNoreferrer(this);
+    auto* request = new WindowOpenRequest;
+    request->url = url;
+    request->targetName = target;
+    request->features.noopener = hyperlinkNoopener(this, target);
+    request->features.noreferrer = noreferrer;
+    if (auto created = webView()->createWindow(request)) {
+        created.value()->navigateAsync(
+            url, HistoryManagerAction::Add,
+            noreferrer ? new ReferrerURL(String::emptyString)
+                       : new ReferrerURL(document()->documentURI()));
+    }
+    return {};
 }
 
 void HTMLFormElement::navigateSubmission(DocumentURL* url,

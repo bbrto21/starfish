@@ -50,6 +50,7 @@
 #include "core/modules/message_loop/Timer.h"
 #include "core/page/BrowsingContext.h"
 #include "core/page/History.h"
+#include "browser/history/HistoryManager.h"
 #include "core/page/Navigator.h"
 #include "core/page/PageTransitionEvent.h"
 #include "core/page/Location.h"
@@ -369,6 +370,67 @@ WindowProxy* Window::parent()
     }
 
     return nullptr;
+}
+
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+Optional<WindowProxy*> Window::open(String* url, String* target,
+                                    String* features)
+{
+    if (!browsingContext() || browsingContext()->isDisposed()) {
+        return {};
+    }
+    if (target->isEmpty()) {
+        target = String::createASCIIString("_blank");
+    }
+    WindowFeatures parsed = WindowFeatures::parse(features);
+
+    // The spec parses the URL after it has chosen or created the window. A
+    // URL that does not parse is reported before a window is asked for here,
+    // so that the embedder is never left with a window nothing navigates.
+    ResourceURL* urlRecord = nullptr;
+    if (!url->isEmpty()) {
+        urlRecord = new ResourceURL(url, document()->baseURL()->urlString());
+        if (!urlRecord->isValid()) {
+            throw new DOMException(executionContext(), DOMException::SYNTAX_ERR,
+                                   "Invalid URL");
+        }
+    }
+    ReferrerURL* referrer = parsed.noreferrer
+                                ? new ReferrerURL(String::emptyString)
+                                : new ReferrerURL(document()->documentURI(),
+                                                  document()->referrerPolicy());
+
+    auto chosen = browsingContext()->chooseNavigable(target);
+    if (chosen.createNew) {
+        auto* request = new WindowOpenRequest;
+        request->url =
+            urlRecord
+                ? urlRecord
+                : new ResourceURL(String::createASCIIString("about:blank"));
+        request->targetName = target;
+        request->features = parsed;
+        auto created = webView()->createWindow(request);
+        if (!created) {
+            return {};
+        }
+        created.value()->navigateAsync(request->url, HistoryManagerAction::Add,
+                                       referrer);
+        // Each top-level view runs its own script engine, and a WindowProxy
+        // cannot cross engines: the new window is always opened as if
+        // "noopener" was given.
+        return {};
+    }
+    if (!chosen.existing) {
+        return {};
+    }
+    BrowsingContext* existing = chosen.existing.value();
+    if (urlRecord) {
+        existing->window()->location()->assign(urlRecord, referrer, false);
+    }
+    if (parsed.noopener || existing->webView() != webView()) {
+        return {};
+    }
+    return existing->window()->window();
 }
 
 WindowProxy* Window::top()

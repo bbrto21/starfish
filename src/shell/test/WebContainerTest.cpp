@@ -24,6 +24,7 @@
 #include "LWEWebView.h"
 #include "Window.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -823,6 +824,231 @@ TEST_F(LocalStorageSharingTest, ContainersShareOneMapAndFile)
     ASSERT_TRUE(later);
     EXPECT_EQ("1", later->EvaluateJavaScript("localStorage.getItem('x')"));
     EXPECT_EQ("2", later->EvaluateJavaScript("localStorage.getItem('y')"));
+}
+
+// A page asks the embedder for new windows and closes the ones it opened.
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+class WindowOpenTest : public ::testing::Test {
+protected:
+    struct Request {
+        std::string url;
+        std::string name;
+        bool popup = false;
+        bool noopener = false;
+        int left = -1;
+        int top = -1;
+        int width = -1;
+        int height = -1;
+    };
+
+    void SetUp() override
+    {
+        mkdir(kDirectory, 0700);
+        LWE::LWE::Initialize(kDirectory);
+        m_window = Window::create();
+        m_window->setInitHint(HINT_VISIBLE, 0);
+        m_window->init("Starfish", 800, 600);
+        m_opener = create();
+    }
+
+    void TearDown() override
+    {
+        for (LWE::WebContainer* container : m_containers) {
+            container->Destroy();
+        }
+        m_containers.clear();
+        delete m_window;
+        m_window = nullptr;
+        LWE::LWE::Finalize();
+    }
+
+    LWE::WebContainer* create()
+    {
+        LWE::WebContainer* container = LWE::WebContainer::CreateGL(
+            getWebContainerArgs(), getRendererConfig(m_window));
+        m_containers.push_back(container);
+        return container;
+    }
+
+    void destroy(LWE::WebContainer* container)
+    {
+        m_containers.erase(
+            std::find(m_containers.begin(), m_containers.end(), container));
+        container->Destroy();
+    }
+
+    // Containers made by the handler, in order, with what each was asked.
+    void createOnRequest(LWE::WebContainer* opener, bool refuse = false)
+    {
+        opener->RegisterOnCreateWindowHandler(
+            [this, refuse](
+                LWE::WebContainer* from,
+                const LWE::WindowOpenRequest& request) -> LWE::WebContainer* {
+                Request r;
+                r.url = request.GetURL();
+                r.name = request.GetTargetName();
+                r.popup = request.IsPopup();
+                r.noopener = request.IsNoOpener();
+                request.GetLeft(r.left);
+                request.GetTop(r.top);
+                request.GetWidth(r.width);
+                request.GetHeight(r.height);
+                m_requests.push_back(r);
+                if (refuse) {
+                    return nullptr;
+                }
+                LWE::WebContainer* created = create();
+                m_created.push_back(created);
+                return created;
+            });
+    }
+
+    void load(LWE::WebContainer* container, const std::string& path,
+              const std::string& html)
+    {
+        std::ofstream(std::string(kDirectory) + path) << html;
+        container->LoadURL(std::string("file://") + kDirectory + path);
+        spin();
+    }
+
+    void spin(int seconds = 1)
+    {
+        m_window->appLoop()->start(seconds);
+    }
+
+    static constexpr const char* kDirectory = "/tmp/starfish_window_open/";
+    Window* m_window = nullptr;
+    LWE::WebContainer* m_opener = nullptr;
+    std::vector<LWE::WebContainer*> m_containers;
+    std::vector<LWE::WebContainer*> m_created;
+    std::vector<Request> m_requests;
+};
+
+TEST_F(WindowOpenTest, OpenWithoutHandlerReturnsNullAndOpensNothing)
+{
+    load(m_opener, "opener.html", "<p>opener</p>");
+    EXPECT_EQ("null", m_opener->EvaluateJavaScript(
+                          "String(window.open('child.html', 'c'))"));
+    spin();
+    EXPECT_EQ(1u, m_containers.size());
+    EXPECT_EQ("file:///tmp/starfish_window_open/opener.html",
+              m_opener->GetURL());
+}
+
+TEST_F(WindowOpenTest, HandlerGetsTheRequestAndEngineLoadsTheURL)
+{
+    createOnRequest(m_opener);
+    std::ofstream(std::string(kDirectory) + "child.html")
+        << "<script>window.loaded = 'child:' + window.name;</script>";
+    load(m_opener, "opener.html", "<p>opener</p>");
+    EXPECT_EQ("null", m_opener->EvaluateJavaScript(
+                          "String(window.open('child.html', 'c1', "
+                          "'popup,left=10,top=20,width=300,height=200'))"));
+    ASSERT_EQ(1u, m_requests.size());
+    EXPECT_EQ("file:///tmp/starfish_window_open/child.html", m_requests[0].url);
+    EXPECT_EQ("c1", m_requests[0].name);
+    EXPECT_TRUE(m_requests[0].popup);
+    EXPECT_FALSE(m_requests[0].noopener);
+    EXPECT_EQ(10, m_requests[0].left);
+    EXPECT_EQ(20, m_requests[0].top);
+    EXPECT_EQ(300, m_requests[0].width);
+    EXPECT_EQ(200, m_requests[0].height);
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    EXPECT_EQ("child:c1", m_created[0]->EvaluateJavaScript("window.loaded"));
+}
+
+TEST_F(WindowOpenTest, FeaturesAndDefaults)
+{
+    createOnRequest(m_opener);
+    load(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.open()");
+    m_opener->EvaluateJavaScript("window.open('', '', 'noopener')");
+    m_opener->EvaluateJavaScript(
+        "window.open('', '', 'location=yes,toolbar=yes,menubar=yes,"
+        "scrollbars=yes,status=yes')");
+    m_opener->EvaluateJavaScript("window.open('', '', 'width=abc')");
+    ASSERT_EQ(4u, m_requests.size());
+    EXPECT_EQ("about:blank", m_requests[0].url);
+    EXPECT_EQ("_blank", m_requests[0].name);
+    EXPECT_FALSE(m_requests[0].popup);
+    EXPECT_TRUE(m_requests[1].noopener);
+    // Any feature other than the tab-like ones asks for a popup.
+    EXPECT_TRUE(m_requests[1].popup);
+    EXPECT_FALSE(m_requests[2].popup);
+    EXPECT_EQ(-1, m_requests[3].width);
+}
+
+TEST_F(WindowOpenTest, RefusedOpenReturnsNull)
+{
+    createOnRequest(m_opener, true);
+    load(m_opener, "opener.html", "<p>opener</p>");
+    EXPECT_EQ("null", m_opener->EvaluateJavaScript(
+                          "String(window.open('child.html'))"));
+    EXPECT_EQ(1u, m_requests.size());
+    spin();
+    EXPECT_EQ(1u, m_containers.size());
+}
+
+TEST_F(WindowOpenTest, InvalidURLThrowsBeforeAskingForAWindow)
+{
+    createOnRequest(m_opener);
+    load(m_opener, "opener.html", "<p>opener</p>");
+    EXPECT_EQ(
+        "SyntaxError",
+        m_opener->EvaluateJavaScript(
+            "try { window.open('http://a:99999') } catch (e) { e.name }"));
+    EXPECT_EQ(0u, m_requests.size());
+}
+
+TEST_F(WindowOpenTest, BlankTargetLinkOpensAWindowWithoutOpener)
+{
+    createOnRequest(m_opener);
+    std::ofstream(std::string(kDirectory) + "child.html") << "<p>child</p>";
+    load(m_opener, "opener.html",
+         "<a target=_blank href=child.html>c</a>"
+         "<a target=_blank rel=opener href=child.html>o</a>");
+    m_opener->EvaluateJavaScript("document.querySelectorAll('a')[0].click()");
+    m_opener->EvaluateJavaScript("document.querySelectorAll('a')[1].click()");
+    ASSERT_EQ(2u, m_requests.size());
+    EXPECT_EQ("file:///tmp/starfish_window_open/child.html", m_requests[0].url);
+    EXPECT_TRUE(m_requests[0].noopener);
+    EXPECT_FALSE(m_requests[1].noopener);
+    spin();
+    EXPECT_EQ("file:///tmp/starfish_window_open/opener.html",
+              m_opener->GetURL());
+    ASSERT_EQ(2u, m_created.size());
+    EXPECT_EQ("file:///tmp/starfish_window_open/child.html",
+              m_created[0]->GetURL());
+}
+
+TEST_F(WindowOpenTest, BlankTargetLinkWithoutHandlerStaysInPlace)
+{
+    std::ofstream(std::string(kDirectory) + "child.html") << "<p>child</p>";
+    load(m_opener, "opener.html", "<a target=_blank href=child.html>c</a>");
+    m_opener->EvaluateJavaScript("document.querySelectorAll('a')[0].click()");
+    spin();
+    EXPECT_EQ("file:///tmp/starfish_window_open/child.html",
+              m_opener->GetURL());
+}
+
+TEST_F(WindowOpenTest, NamedWindowIsReused)
+{
+    createOnRequest(m_opener);
+    std::ofstream(std::string(kDirectory) + "one.html") << "<p>one</p>";
+    std::ofstream(std::string(kDirectory) + "two.html") << "<p>two</p>";
+    load(m_opener, "opener.html", "<a target=named href=two.html>two</a>");
+    m_opener->EvaluateJavaScript("window.open('one.html', 'named')");
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    EXPECT_EQ("file:///tmp/starfish_window_open/one.html",
+              m_created[0]->GetURL());
+    m_opener->EvaluateJavaScript("document.querySelectorAll('a')[0].click()");
+    spin();
+    EXPECT_EQ(1u, m_requests.size());
+    EXPECT_EQ("file:///tmp/starfish_window_open/two.html",
+              m_created[0]->GetURL());
+    EXPECT_EQ("named", m_created[0]->EvaluateJavaScript("window.name"));
 }
 
 } // namespace StarfishShell

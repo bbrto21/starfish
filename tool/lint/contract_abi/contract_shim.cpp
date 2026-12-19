@@ -87,6 +87,7 @@ using std::size_t;
 #include "public/contract/LWEWebContainerDelegate.h"
 #include "public/contract/LWEWebViewDelegate.h"
 #include "public/contract/LWEWorkerDelegate.h"
+#include "public/contract/WindowOpenRequestDelegate.h"
 
 // ---------------------------------------------------------------------------
 // I3: the extern "C" wrapper declared in each contract header must have the
@@ -170,9 +171,8 @@ CONTRACT_ABI_CHECK_WRAPPER(
     LWEDelegate_WebContainer_SetCompositorCommandCallbacks);
 // The optional frame registration is resolved by name. Both registrations
 // use the same ABI without adding a slot to the existing procedure table.
-CONTRACT_ABI_CHECK_WRAPPER(
-    WebContainerProcTable, SetCompositorCommandCallbacks,
-    LWEDelegate_WebContainer_SetGLFrameCommandCallbacks);
+CONTRACT_ABI_CHECK_WRAPPER(WebContainerProcTable, SetCompositorCommandCallbacks,
+                           LWEDelegate_WebContainer_SetGLFrameCommandCallbacks);
 
 CONTRACT_ABI_CHECK_WRAPPER(WebViewProcTable, Create,
                            LWEDelegate_WebView_Create);
@@ -261,19 +261,25 @@ extern "C" __attribute__((visibility("default"))) void ContractAbiAnchor(
     (void)worker; // LWEWorker has no virtuals; its ABI is its ProcTable only.
 }
 
+// An anchor of its own, so that adding the interface leaves the signature
+// of the anchor above as it is at older base commits.
+extern "C" __attribute__((visibility("default"))) void
+ContractAbiAnchorWindowOpenRequest(
+    const LWEDelegate::WindowOpenRequest* request)
+{
+    request->IsPopup();
+}
+
 // Every ProcTable also needs to be forced into the corpus -- referencing a
 // typedef struct only inside a CONTRACT_ABI_CHECK_WRAPPER static_assert
 // does not emit it, since static_assert is compile-time-only and leaves no
 // DWARF. An exported function taking each by pointer does.
 extern "C" __attribute__((visibility("default"))) void
-ContractAbiAnchorProcTables(LWEProcTable* lwe,
-                            DelegateContractProcTable* delegateContract,
-                            WebContainerProcTable* webContainer,
-                            WebViewProcTable* webView,
-                            SettingsProcTable* settings,
-                            CookieManagerProcTable* cookieManager,
-                            ResourceErrorProcTable* resourceError,
-                            LWEWorkerProcTable* worker)
+ContractAbiAnchorProcTables(
+    LWEProcTable* lwe, DelegateContractProcTable* delegateContract,
+    WebContainerProcTable* webContainer, WebViewProcTable* webView,
+    SettingsProcTable* settings, CookieManagerProcTable* cookieManager,
+    ResourceErrorProcTable* resourceError, LWEWorkerProcTable* worker)
 {
     (void)lwe;
     (void)delegateContract;

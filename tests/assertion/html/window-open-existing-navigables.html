@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>window.open and links reach the navigables that already exist</title>
+<script>
+if (typeof testEnd !== "function") {
+  var passed = 0, failed = 0;
+  var nativeAssert = console.assert.bind(console);
+  console.assert = function (condition, message) {
+    if (condition) passed++;
+    else { failed++; nativeAssert(false, message); }
+  };
+  window.testEnd = function () {
+    document.title = (failed ? "FAIL" : "PASS") + " (" + passed + " passed, " + failed + " failed)";
+    console.log("[window-open-existing-navigables] " + document.title);
+  };
+}
+</script>
+<body>
+<iframe name="frame" srcdoc="<p>start</p>"></iframe>
+<a id="link" target="frame" href="resources/navigable-target.html">frame</a>
+<script>
+// HTML: the rules for choosing a navigable find the window itself, its
+// ancestors and a child by its target name without creating a window. A
+// window found this way is returned unless "noopener" is given.
+// https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
+window.onload = function () {
+  console.assert(window.open("", "_self") === window, "_self is this window");
+  console.assert(window.open("", "_top") === window, "_top is this window");
+  console.assert(window.open("", "_parent") === window,
+                 "_parent of a top-level window is itself");
+  console.assert(window.open("", "frame") === frames[0],
+                 "a child is found by its name");
+  console.assert(window.open("", "frame", "noopener") === null,
+                 "noopener returns null");
+  var threw = "";
+  try {
+    window.open("http://a:99999", "frame");
+  } catch (e) {
+    threw = e.name;
+  }
+  console.assert(threw === "SyntaxError", "a URL that does not parse throws");
+
+  window.onmessage = function (event) {
+    console.assert(event.data === "navigable-target.html",
+                   "the link navigated the child it names");
+    console.assert(/window-open-existing-navigables\.html$/.test(location.href),
+                   "the link left this window alone");
+    testEnd();
+  };
+  document.getElementById("link").click();
+};
+</script>
