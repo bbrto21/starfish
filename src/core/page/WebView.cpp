@@ -1205,13 +1205,23 @@ bool WebView::isScriptClosable()
 
 void WebView::requestClose()
 {
-    if (m_isClosing || !containsPublicWebViewHandler(CloseWindow)) {
+    if (m_isClosing) {
         return;
     }
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-close
+    // The window is closing from now on, whether or not the embedder can
+    // close it. The embedder is asked from a task: it destroys the view
+    // from the handler, which must not run under a script of this view,
+    // and a handler registered while the view was being created is in
+    // place by then.
     m_isClosing = true;
-    // The embedder destroys the view from the handler, so it must not run
-    // while a script of this view is on the stack.
-    callPublicWebViewHandler(CloseWindow, nullptr, false);
+    messageLoop()->addIdler(
+        nullptr,
+        [](size_t, void* data) {
+            static_cast<WebView*>(data)->callPublicWebViewHandler(
+                CloseWindow, nullptr, true);
+        },
+        this);
 }
 
 void WebView::initStorage()

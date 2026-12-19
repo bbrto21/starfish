@@ -1196,6 +1196,30 @@ TEST_F(WindowOpenTest, ScriptClosesTheWindowItOpened)
     EXPECT_EQ(1u, m_containers.size());
 }
 
+TEST_F(WindowOpenTest, WindowIsClosedAsSoonAsCloseIsCalled)
+{
+    // The embedder registers the close handler as it creates the window,
+    // which takes effect only once the loop runs.
+    m_opener->RegisterOnCreateWindowHandler(
+        [this](LWE::WebContainer*,
+               const LWE::WindowOpenRequest&) -> LWE::WebContainer* {
+            LWE::WebContainer* created = create();
+            m_created.push_back(created);
+            closeOnRequest(created);
+            return created;
+        });
+    write("child.html", "<p>child</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    EXPECT_EQ("true true",
+              m_opener->EvaluateJavaScript(
+                  "var w = window.open('child.html', 'c'); w.close();"
+                  "w.closed + ' ' + (window.open('', 'c') !== w)"));
+    spin();
+    // The second open() found no window named "c" and made one.
+    EXPECT_EQ(2u, m_created.size());
+    EXPECT_EQ(2u, m_containers.size());
+}
+
 TEST_F(WindowOpenTest, ScriptCannotCloseAWindowWithHistory)
 {
     int closed = 0;
