@@ -100,8 +100,10 @@ void ScriptBindingSecurity::checkWindowMemberAccess(
         return;
     }
 
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#crossoriginproperties-(-o-)
     static const char* const crossOriginMembers[] = {
         "blurFunction",           "focusFunction",
+        "closeFunction",          "closedGetterFunction",
         "framesGetterFunction",   "lengthGetterFunction",
         "locationGetterFunction", "locationSetterFunction",
         "parentGetterFunction",   "topGetterFunction",

@@ -47,6 +47,17 @@ window.onload = function () {
                    "the link navigated the child it names");
     console.assert(/window-open-existing-navigables\.html$/.test(location.href),
                    "the link left this window alone");
+    // A file: page has an opaque origin of its own, so the child is now
+    // cross-origin, where closed and close() stay reachable.
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#crossoriginproperties-(-o-)
+    var reached;
+    try {
+      reached = frames[0].closed + " " + typeof frames[0].close;
+    } catch (e) {
+      reached = e.name;
+    }
+    console.assert(reached === "false function",
+                   "closed and close() of a cross-origin window: " + reached);
     testEnd();
   };
   document.getElementById("link").click();
