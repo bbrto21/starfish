@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A top-level window keeps its name across navigations</title>
+<script>
+if (typeof testEnd !== "function") {
+  var passed = 0, failed = 0;
+  var nativeAssert = console.assert.bind(console);
+  console.assert = function (condition, message) {
+    if (condition) passed++;
+    else { failed++; nativeAssert(false, message); }
+  };
+  window.testEnd = function () {
+    document.title = (failed ? "FAIL" : "PASS") + " (" + passed + " passed, " + failed + " failed)";
+    console.log("[window-name-survives-navigation] " + document.title);
+  };
+}
+</script>
+<script>
+// HTML: window.name is the target name of the navigable, which a new
+// document of the same navigable keeps.
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-name
+window.onload = function () {
+  if (location.search !== "?next") {
+    window.name = "kept";
+    location.href = location.pathname + "?next";
+    return;
+  }
+  console.assert(window.name === "kept", "the next document has the name");
+  window.name = "";
+  testEnd();
+};
+</script>

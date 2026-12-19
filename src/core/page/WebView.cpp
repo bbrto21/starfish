@@ -479,6 +479,7 @@ WebView::WebView(Starfish* starfish, const char* locale, const char* timezoneID,
     }
 #endif
 
+    m_targetName = String::emptyString;
     m_starfish->m_webViewInstanceCount++;
 
 #ifndef STARFISH_IMAGE_DECODE_THREAD_THREAD_POOL_SIZE
@@ -600,6 +601,7 @@ void* WebView::operator new(size_t size)
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_builtinPolyfillPathString));
 
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_jsInterfaceList));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_targetName));
 
         descr = GC_make_descriptor(desc, GC_WORD_LEN(WebView));
         typeInited = true;

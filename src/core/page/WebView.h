@@ -237,6 +237,16 @@ public:
     void ensureScriptEngineInstance();
     void removeScriptEngineInstance();
 
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#nav-target
+    String* targetName() const
+    {
+        return m_targetName;
+    }
+    void setTargetName(String* name)
+    {
+        m_targetName = name;
+    }
+
     void addJavaScriptNativeInterface(
         String* exposedObjectName, String* jsFunctionName, void* scriptObject,
         Escargot::ScriptNativeFunctionPointer scriptNativeFunctionPointer);
@@ -894,6 +904,8 @@ private:
     GCVector<std::tuple<String*, String*, void*,
                         Escargot::ScriptNativeFunctionPointer>>
         m_jsInterfaceList;
+
+    String* m_targetName;
 
     Unit::Color m_baseBackgroundColor;
     Unit::Color m_baseForegroundColor;

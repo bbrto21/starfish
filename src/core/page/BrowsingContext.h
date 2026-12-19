@@ -366,14 +366,9 @@ public:
 #endif
     void onIdle();
 
-    String* name()
-    {
-        return m_name;
-    }
-    void setName(String* name)
-    {
-        m_name = name;
-    }
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#nav-target
+    String* name();
+    void setName(String* name);
 
     uint64_t styleResolveStartTick()
     {

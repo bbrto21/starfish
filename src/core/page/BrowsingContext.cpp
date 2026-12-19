@@ -684,6 +684,24 @@ void BrowsingContext::unmarkHasPendingStyleSheet()
     }
 }
 
+String* BrowsingContext::name()
+{
+    // A top-level traversable keeps its name across its documents.
+    if (isTopLevelBrowsingContext() && !m_isSVGImage) {
+        return m_webView->targetName();
+    }
+    return m_name;
+}
+
+void BrowsingContext::setName(String* name)
+{
+    if (isTopLevelBrowsingContext() && !m_isSVGImage) {
+        m_webView->setTargetName(name);
+        return;
+    }
+    m_name = name;
+}
+
 void BrowsingContext::iterateChildContext(
     const std::function<void(BrowsingContext*)>& fn)
 {
