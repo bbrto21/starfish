@@ -370,6 +370,14 @@ public:
     String* name();
     void setName(String* name);
 
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
+    // Either an existing navigable, or a request for a new top-level one.
+    struct ChosenNavigable {
+        Optional<BrowsingContext*> existing;
+        bool createNew = false;
+    };
+    ChosenNavigable chooseNavigable(String* name);
+
     uint64_t styleResolveStartTick()
     {
         return m_styleResolveStartTick;

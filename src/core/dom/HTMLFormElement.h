@@ -30,6 +30,8 @@ class HTMLFieldSetElement;
 class HTMLSelectElement;
 class HTMLFormControlsCollection;
 class ResourceURL;
+class DocumentURL;
+class BrowsingContext;
 class FormDataSetItem;
 enum class EncodeType;
 enum class MethodType;
@@ -202,6 +204,9 @@ private:
                             EncodeType enctype, String* method, String* target);
 
     void clearPlannedNavigationTask();
+    Optional<BrowsingContext*> chooseSubmissionNavigable(DocumentURL* url,
+                                                         String* target);
+    void navigateSubmission(DocumentURL* url, BrowsingContext* context);
     bool isFormAssociatedElement(Node* node);
     bool isSubmittableElement(Node* node);
 

@@ -33,6 +33,7 @@ class WorkerManager;
 class Profiler;
 class StorageNamespace;
 class CounterStyle;
+class WebView;
 
 #if defined(STARFISH_ENABLE_HTTPCACHE)
 class HTTPCache;
@@ -108,6 +109,11 @@ public:
 #ifdef STARFISH_ENABLE_HTTPCACHE
     Optional<HTTPCache*> httpCache();
 #endif
+
+    const GCVector<WebView*>& webViews() const
+    {
+        return m_webViews;
+    }
 
     size_t webViewInstanceCount()
     {
@@ -185,6 +191,8 @@ protected:
 #endif // STARFISH_ENABLE_SERVICE_WORKER
 
     size_t m_webViewInstanceCount = 0;
+    // The live views, to find a window by its name.
+    GCVector<WebView*> m_webViews;
     unsigned char m_gcFrequency = BDWGC_FREE_SPACE_DIVISOR;
     std::string m_backend;
     StarfishRendererType m_rendererType = StarfishRendererType::kOpenGL;

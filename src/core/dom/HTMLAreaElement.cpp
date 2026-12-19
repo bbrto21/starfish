@@ -50,6 +50,7 @@
 #include "Starfish.h"
 
 #include "core/dom/HTMLAreaElement.h"
+#include "core/dom/HyperlinkNavigation.h"
 
 #include "core/dom/Document.h"
 #include "core/dom/DOMTokenList.h"
@@ -140,6 +141,17 @@ bool HTMLAreaElement::handleDefaultEvent(Event* event)
             ReferrerURL* rUrl =
                 new ReferrerURL(document()->documentURI(), policy);
             String* hrefStr = hrefAttr.getValue()->trim();
+            String* target = hyperlinkTarget(this);
+            if (!hrefStr->startsWith("javascript:", false)) {
+                ResourceURL* url =
+                    hrefStr->length()
+                        ? new ResourceURL(hrefStr,
+                                          document()->baseURL()->urlString())
+                        : document()->documentURI();
+                if (navigateOtherNavigable(this, target, url, rUrl)) {
+                    return true;
+                }
+            }
             if (hrefStr->length()) {
                 if (hrefStr->startsWith("#")) {
                     window()->location()->setHash(hrefStr);

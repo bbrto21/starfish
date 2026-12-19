@@ -18,6 +18,7 @@
  *  USA
  */
 
+#include <algorithm>
 #include <SkMatrix.h>
 #include <chrono>
 #include <inttypes.h>
@@ -481,6 +482,7 @@ WebView::WebView(Starfish* starfish, const char* locale, const char* timezoneID,
 
     m_targetName = String::emptyString;
     m_starfish->m_webViewInstanceCount++;
+    m_starfish->m_webViews.push_back(this);
 
 #ifndef STARFISH_IMAGE_DECODE_THREAD_THREAD_POOL_SIZE
 #define STARFISH_IMAGE_DECODE_THREAD_THREAD_POOL_SIZE 4
@@ -956,6 +958,8 @@ void WebView::destroy()
     delete m_platformFontSelector;
 
     m_starfish->m_webViewInstanceCount--;
+    auto& views = m_starfish->m_webViews;
+    views.erase(std::remove(views.begin(), views.end(), this), views.end());
     this->WebView::~WebView();
 
     m_renderer->destroy();

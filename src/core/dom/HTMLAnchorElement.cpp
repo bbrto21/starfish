@@ -20,6 +20,7 @@
 #include "StarfishConfig.h"
 
 #include "core/dom/HTMLAnchorElement.h"
+#include "core/dom/HyperlinkNavigation.h"
 
 #include "Starfish.h"
 #include "core/page/BrowsingContext.h"
@@ -109,6 +110,17 @@ bool HTMLAnchorElement::handleDefaultEvent(Event* event)
                 new ReferrerURL(document()->documentURI(), policy);
             String* hrefStr = hrefAttr.getValue()->trim();
             const auto source = Location::NavigationSource::AnchorClick;
+            String* target = hyperlinkTarget(this);
+            if (!hrefStr->startsWith("javascript:", false)) {
+                ResourceURL* url =
+                    hrefStr->length()
+                        ? new ResourceURL(hrefStr,
+                                          document()->baseURL()->urlString())
+                        : document()->documentURI();
+                if (navigateOtherNavigable(this, target, url, rUrl)) {
+                    return true;
+                }
+            }
             if (hrefStr->length()) {
                 if (hrefStr->startsWith("#")) {
                     window()->location()->setHash(hrefStr);

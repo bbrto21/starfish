@@ -798,23 +798,33 @@ void HTMLFormElement::submitData(ResourceURL* url,
     }
 }
 
-static HTMLElement* findHTMLIFrameElement(Node* root, String* targetName)
+// Chooses the navigable the submission navigates.
+// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm
+Optional<BrowsingContext*> HTMLFormElement::chooseSubmissionNavigable(
+    DocumentURL* url, String* target)
 {
-    HTMLElement* targetElement = nullptr;
-
-    if (!targetName->equals(String::emptyString)) {
-        targetElement =
-            (HTMLElement*)Traverse::findDescendant(root, [&](Node* child) {
-                if (child->isHTMLIFrameElement() &&
-                    child->asHTMLIFrameElement()->browsingContext() &&
-                    child->asHTMLIFrameElement()->nameAttr()->equals(
-                        targetName)) {
-                    return true;
-                }
-                return false;
-            });
+    BrowsingContext* own = document()->browsingContext();
+    auto chosen = own->chooseNavigable(target);
+    if (chosen.createNew) {
+        // No new window is created: the form submits in place.
+        return own;
     }
-    return targetElement;
+    return chosen.existing;
+}
+
+void HTMLFormElement::navigateSubmission(DocumentURL* url,
+                                         BrowsingContext* context)
+{
+    HTMLFormElement* form = this;
+    // A submission navigates even to the URL the document already has.
+    auto* referrer = new ReferrerURL(form->document()->documentURI());
+    if (context == form->document()->browsingContext() ||
+        context->isTopLevelBrowsingContext()) {
+        context->window()->location()->assign(url, referrer, true);
+    } else {
+        context->sourceElement()->navigate(url, HistoryManagerAction::Add,
+                                           referrer);
+    }
 }
 
 void HTMLFormElement::mutateActionUrl(ResourceURL* url,
@@ -831,25 +841,17 @@ void HTMLFormElement::mutateActionUrl(ResourceURL* url,
         url->setSearch(query->isEmpty() ? String::fromUTF8("?") : query));
     auto fn = [](size_t handle, void* data1, void* data2, void* data3) {
         HTMLFormElement* formElement = (HTMLFormElement*)data1;
-        DocumentURL* urlToOpen = (DocumentURL*)data2;
-        HTMLIFrameElement* iframeElement = (HTMLIFrameElement*)data3;
-
-        if (iframeElement) {
-            iframeElement->navigate(
-                urlToOpen, HistoryManagerAction::Add,
-                new ReferrerURL(formElement->document()->documentURI()));
-        } else {
-            formElement->document()->window()->location()->assign(
-                urlToOpen, formElement->document()->documentURI());
-        }
-
+        formElement->navigateSubmission((DocumentURL*)data2,
+                                        (BrowsingContext*)data3);
         formElement->clearPlannedNavigationTask();
     };
 
-    auto targetElement = findHTMLIFrameElement(document(), target);
-
+    auto context = chooseSubmissionNavigable(urlToOpen, target);
+    if (!context) {
+        return;
+    }
     m_plannedNavigationTaskId = webView()->messageLoop()->addIdler(
-        window(), fn, this, urlToOpen, targetElement);
+        window(), fn, this, urlToOpen, context.value());
 }
 
 void HTMLFormElement::submitAsEntityBody(
@@ -869,28 +871,17 @@ void HTMLFormElement::submitAsEntityBody(
             new DocumentURL(url->urlString(), dataToSubmit);
         auto fn = [](size_t handle, void* data1, void* data2, void* data3) {
             HTMLFormElement* formElement = (HTMLFormElement*)data1;
-            DocumentURL* urlToOpen = (DocumentURL*)data2;
-            HTMLIFrameElement* iframeElement = (HTMLIFrameElement*)data3;
-
-            if (iframeElement) {
-                iframeElement->navigate(
-                    urlToOpen, HistoryManagerAction::Add,
-                    new ReferrerURL(formElement->document()->documentURI()));
-            } else {
-                // force open as the url does not change in method="post"
-                formElement->document()->window()->location()->assign(
-                    urlToOpen,
-                    new ReferrerURL(formElement->document()->documentURI()),
-                    true);
-            }
-
+            formElement->navigateSubmission((DocumentURL*)data2,
+                                            (BrowsingContext*)data3);
             formElement->clearPlannedNavigationTask();
         };
 
-        auto targetElement = findHTMLIFrameElement(document(), target);
-
+        auto context = chooseSubmissionNavigable(urlToOpen, target);
+        if (!context) {
+            return;
+        }
         m_plannedNavigationTaskId = webView()->messageLoop()->addIdler(
-            window(), fn, this, urlToOpen, targetElement);
+            window(), fn, this, urlToOpen, context.value());
     } else if (enctype == EncodeType::TextPlain) {
         STARFISH_UNSUPPORTED("TextPlain is not supported (%s)",
                              __PRETTY_FUNCTION__);

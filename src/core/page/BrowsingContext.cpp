@@ -26,6 +26,7 @@
 #include "WebView.h"
 
 #include "core/dom/Document.h"
+#include "core/dom/WebOrigin.h"
 #include "core/dom/ExecutionContext.h"
 #include "core/dom/FocusEvent.h"
 #include "browser/history/HistoryManager.h"
@@ -700,6 +701,80 @@ void BrowsingContext::setName(String* name)
         return;
     }
     m_name = name;
+}
+
+static bool isNavigableKeyword(String* name, const char* keyword)
+{
+    size_t length = strlen(keyword);
+    if (name->length() != length) {
+        return false;
+    }
+    for (size_t i = 0; i < length; i++) {
+        if (toASCIILower(name->charAt(i)) != (char32_t)keyword[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static Optional<BrowsingContext*> findInTree(BrowsingContext* context,
+                                             String* name)
+{
+    if (context->name()->equals(name)) {
+        return context;
+    }
+    Optional<BrowsingContext*> found;
+    context->iterateChildContext([&](BrowsingContext* child) {
+        if (!found) {
+            found = findInTree(child, name);
+        }
+    });
+    return found;
+}
+
+BrowsingContext::ChosenNavigable BrowsingContext::chooseNavigable(String* name)
+{
+    ChosenNavigable chosen;
+    if (name->isEmpty() || isNavigableKeyword(name, "_self")) {
+        chosen.existing = this;
+        return chosen;
+    }
+    if (isNavigableKeyword(name, "_parent")) {
+        chosen.existing =
+            m_parentBrowsingContext ? m_parentBrowsingContext : this;
+        return chosen;
+    }
+    BrowsingContext* top = this;
+    while (top->m_parentBrowsingContext) {
+        top = top->m_parentBrowsingContext;
+    }
+    if (isNavigableKeyword(name, "_top")) {
+        chosen.existing = top;
+        return chosen;
+    }
+    if (!isNavigableKeyword(name, "_blank")) {
+        if (auto found = findInTree(top, name)) {
+            chosen.existing = found;
+            return chosen;
+        }
+        // Another window is found only when this document is familiar with
+        // it, here when their documents are same origin.
+        // https://html.spec.whatwg.org/multipage/document-sequences.html#familiar-with
+        for (WebView* view : starfish()->webViews()) {
+            BrowsingContext* other = view->mainBrowsingContext();
+            if (view == m_webView || !other || !other->document() ||
+                !other->name()->equals(name)) {
+                continue;
+            }
+            if (document()->webOrigin()->isSameOrigin(
+                    other->document()->webOrigin())) {
+                chosen.existing = other;
+                return chosen;
+            }
+        }
+    }
+    chosen.createNew = true;
+    return chosen;
 }
 
 void BrowsingContext::iterateChildContext(

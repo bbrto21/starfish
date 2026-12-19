@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Links and forms navigate the iframe their target names</title>
+<script>
+if (typeof testEnd !== "function") {
+  var passed = 0, failed = 0;
+  var nativeAssert = console.assert.bind(console);
+  console.assert = function (condition, message) {
+    if (condition) passed++;
+    else { failed++; nativeAssert(false, message); }
+  };
+  window.testEnd = function () {
+    document.title = (failed ? "FAIL" : "PASS") + " (" + passed + " passed, " + failed + " failed)";
+    console.log("[link-and-form-target-names-iframe] " + document.title);
+  };
+}
+</script>
+<base target="frame">
+<body>
+<iframe name="frame" srcdoc="<p>start</p>"></iframe>
+<a id="explicit" target="frame" href="resources/navigable-target.html?link">link</a>
+<a id="base" href="resources/navigable-target.html?base">base</a>
+<form id="form" action="resources/navigable-target.html" target="frame">
+  <input name="form" value="1">
+</form>
+<script>
+// HTML: following a hyperlink and submitting a form navigate the
+// navigable that the rules for choosing a navigable find for the
+// element's target, or for the target of the first base element.
+// https://html.spec.whatwg.org/multipage/links.html#following-hyperlinks-2
+// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm
+var expected = [
+  ["navigable-target.html?link", "a link's target"],
+  ["navigable-target.html?base", "the base element's target"],
+  ["navigable-target.html?form=1", "a form's target"],
+];
+var steps = [
+  function () { document.getElementById("explicit").click(); },
+  function () { document.getElementById("base").click(); },
+  function () { document.getElementById("form").submit(); },
+];
+window.onmessage = function (event) {
+  var step = expected.shift();
+  console.assert(event.data === step[0], step[1] + " navigates the iframe");
+  console.assert(/link-and-form-target-names-iframe\.html$/.test(location.href),
+                 step[1] + " leaves this window alone");
+  if (steps.length) {
+    steps.shift()();
+  } else {
+    testEnd();
+  }
+};
+window.onload = function () { steps.shift()(); };
+</script>
