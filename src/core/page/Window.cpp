@@ -440,15 +440,16 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
         if (urlRecord) {
             navigateTo = urlRecord;
         }
-        auto opened = webView()->openWindow(request, navigateTo, referrer);
+        auto opened =
+            webView()->openWindow(request, navigateTo, referrer, document());
         if (!opened) {
             return {};
         }
-        opened.value()->setCreatedByScript();
-        // Each top-level view runs its own script engine, and a WindowProxy
-        // cannot cross engines: the new window is always opened as if
-        // "noopener" was given.
-        return {};
+        auto opener = opened.value()->opener();
+        if (!opener || opener.value() != webView()) {
+            return {};
+        }
+        return opened.value()->mainBrowsingContext()->window()->window();
     }
     if (!chosen.existing) {
         return {};
@@ -457,10 +458,45 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
     if (urlRecord) {
         existing->window()->location()->assign(urlRecord, referrer, false);
     }
-    if (parsed.noopener || existing->webView() != webView()) {
+    if (parsed.noopener ||
+        (existing->webView() != webView() &&
+         !webView()->sharesScriptEngineWith(existing->webView()))) {
         return {};
     }
     return existing->window()->window();
+}
+
+ScriptValue Window::opener()
+{
+    BrowsingContext* context = browsingContext();
+    if (!context || context->isDisposed() ||
+        !context->isTopLevelBrowsingContext()) {
+        return scriptNull();
+    }
+    auto opener = webView()->opener();
+    if (!opener || !webView()->sharesScriptEngineWith(opener.value())) {
+        return scriptNull();
+    }
+    BrowsingContext* openerContext = opener.value()->mainBrowsingContext();
+    if (!openerContext || openerContext->isDisposed()) {
+        return scriptNull();
+    }
+    return openerContext->window()->window()->scriptValue();
+}
+
+void Window::setOpener(ScriptValue value)
+{
+    BrowsingContext* context = browsingContext();
+    if (!context || context->isDisposed() ||
+        !context->isTopLevelBrowsingContext()) {
+        return;
+    }
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-opener
+    // Null disowns the opener. Any other value is to shadow the attribute
+    // with an own property of the window, which is not supported.
+    if (value->isNull()) {
+        webView()->setOpener({});
+    }
 }
 
 void Window::close()

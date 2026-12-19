@@ -538,6 +538,7 @@ void* WebView::operator new(size_t size)
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_pendingNavigation));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_scriptEngineGroup));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_topLevelWindowProxy));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_opener));
 
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_localStorageNamespace));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_sessionStorageNamespace));
@@ -952,6 +953,13 @@ void WebView::destroy()
     leaveScriptEngineGroup();
     removeScriptEngineInstance();
     m_topLevelWindowProxy = nullptr;
+    // Windows this one opened outlive it without an opener.
+    for (WebView* view : m_starfish->webViews()) {
+        auto opener = view->opener();
+        if (opener && opener.value() == this) {
+            view->setOpener({});
+        }
+    }
 
     std::unordered_set<std::string>().swap(m_activeImageURLsInRendering);
     m_activeImageURLsInRenderingMutex = nullptr;
@@ -1158,17 +1166,35 @@ Optional<WebView*> WebView::createWindow(WindowOpenRequest* request)
 
 Optional<WebView*> WebView::openWindow(WindowOpenRequest* request,
                                        Optional<ResourceURL*> url,
-                                       ReferrerURL* referrer)
+                                       ReferrerURL* referrer, Document* creator)
 {
     auto created = createWindow(request);
     if (!created) {
         return {};
     }
     WebView* popup = created.value();
-    popup->navigateAsync(
-        url ? url.value()
-            : new ResourceURL(String::createASCIIString("about:blank")),
-        HistoryManagerAction::Add, referrer);
+    popup->setCreatedByScript();
+    // A view the embedder already loaded runs an engine of its own, which
+    // the opener's objects cannot enter: it gets no opener.
+    if (request->features.noopener || popup->mainBrowsingContext()) {
+        popup->navigateAsync(
+            url ? url.value()
+                : new ResourceURL(String::createASCIIString("about:blank")),
+            HistoryManagerAction::Add, referrer);
+        return popup;
+    }
+    popup->joinScriptEngineGroupOf(this);
+    popup->setOpener(this);
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#creating-a-new-browsing-context
+    // The initial about:blank document has the creator's origin, so the
+    // opener can reach it before the URL loads.
+    popup->loadHTMLDocument(String::createASCIIString("about:blank"), false);
+    popup->mainBrowsingContext()->document()->setWebOrigin(
+        creator->webOrigin());
+    if (url) {
+        popup->navigateAsync(url.value(), HistoryManagerAction::Replace,
+                             referrer);
+    }
     return popup;
 }
 

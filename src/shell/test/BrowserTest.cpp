@@ -782,8 +782,7 @@ TEST_F(ShellBrowserTest, ScriptOpensAndClosesTabs)
     open(colorPage("ff0000"));
     TabModel::TabId first = m_browser.tabs().activeTab();
 
-    // Without an opener for now, so the page gets null back.
-    EXPECT_EQ("null",
+    EXPECT_EQ("[object Window]",
               evaluate("String(window.open(\"" + colorPage("00ff00") + "\"))"));
     ASSERT_TRUE(
         runUntil([this] { return m_browser.tabs().tabs().size() == 2; }));

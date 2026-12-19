@@ -123,6 +123,9 @@ public:
 
     // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-open
     Optional<WindowProxy*> open(String* url, String* target, String* features);
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-opener
+    ScriptValue opener();
+    void setOpener(ScriptValue value);
     // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-close
     void close();
     // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-closed

@@ -126,7 +126,7 @@ bool navigateOtherNavigable(Element* subject, String* target, ResourceURL* url,
         request->targetName = target;
         request->features.noopener = noopener;
         request->features.noreferrer = noreferrer;
-        webView->openWindow(request, url, referrer);
+        webView->openWindow(request, url, referrer, subject->document());
         return true;
     }
     if (!chosen.existing || chosen.existing.value() == own) {

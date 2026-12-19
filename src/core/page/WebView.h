@@ -25,6 +25,7 @@
 #include "core/page/RenderResult.h"
 #include "platform/public/ScreenInfo.h"
 #include "core/page/WindowFeatures.h"
+#include "core/util/WeakPointer.h"
 
 namespace LWE {
 enum class IdleModeJob;
@@ -263,6 +264,16 @@ public:
     {
         m_topLevelWindowProxy = proxy;
     }
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#opener-browsing-context
+    Optional<WebView*> opener() const
+    {
+        return m_opener.get();
+    }
+    void setOpener(Optional<WebView*> opener)
+    {
+        m_opener = opener ? WeakPointer<WebView>(opener.value())
+                          : WeakPointer<WebView>();
+    }
 
     // https://html.spec.whatwg.org/multipage/document-sequences.html#nav-target
     String* targetName() const
@@ -278,12 +289,14 @@ public:
     // the handler declines, there is none.
     bool canCreateWindow();
     Optional<WebView*> createWindow(WindowOpenRequest* request);
-    // Creates a new top-level view and navigates it to `url`, or to
-    // about:blank without one.
+    // Creates a new top-level view and navigates it to `url`, or leaves it
+    // on about:blank without one. Unless the request says noopener, the new
+    // view gets this view as its opener and an initial about:blank document
+    // of `creator`'s origin at once.
     // https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
     Optional<WebView*> openWindow(WindowOpenRequest* request,
                                   Optional<ResourceURL*> url,
-                                  ReferrerURL* referrer);
+                                  ReferrerURL* referrer, Document* creator);
     void setCreatedByScript()
     {
         m_isCreatedByScript = true;
@@ -846,6 +859,7 @@ private:
     // Set once an opener relation ties this view to others.
     Optional<ScriptEngineGroup*> m_scriptEngineGroup;
     Optional<WindowProxy*> m_topLevelWindowProxy;
+    WeakPointer<WebView> m_opener;
 
     StorageNamespace* m_localStorageNamespace;
     StorageNamespace* m_sessionStorageNamespace;

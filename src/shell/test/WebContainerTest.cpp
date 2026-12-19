@@ -25,12 +25,19 @@
 #include "Window.h"
 
 #include <algorithm>
+#include <arpa/inet.h>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <iterator>
+#include <memory>
+#include <netinet/in.h>
 #include <string>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <thread>
+#include <unistd.h>
 #include <vector>
 
 namespace StarfishShell {
@@ -828,6 +835,82 @@ TEST_F(LocalStorageSharingTest, ContainersShareOneMapAndFile)
 
 // A page asks the embedder for new windows and closes the ones it opened.
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+// Serves the files of a directory over HTTP on the loopback interface. Pages
+// loaded from it share an origin, which file: pages never do: each has an
+// opaque origin of its own.
+class FileServer {
+public:
+    explicit FileServer(const std::string& root)
+        : m_root(root)
+    {
+        m_socket = socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in address = {};
+        address.sin_family = AF_INET;
+        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        socklen_t length = sizeof(address);
+        if (bind(m_socket, reinterpret_cast<sockaddr*>(&address), length) ||
+            listen(m_socket, 16) ||
+            getsockname(m_socket, reinterpret_cast<sockaddr*>(&address),
+                        &length)) {
+            return;
+        }
+        m_port = ntohs(address.sin_port);
+        m_thread = std::thread([this] { serve(); });
+    }
+
+    ~FileServer()
+    {
+        // Wakes the accept() of serve() with an error.
+        shutdown(m_socket, SHUT_RDWR);
+        if (m_thread.joinable()) {
+            m_thread.join();
+        }
+        close(m_socket);
+    }
+
+    int port() const
+    {
+        return m_port;
+    }
+
+private:
+    void serve()
+    {
+        for (;;) {
+            int client = accept(m_socket, nullptr, nullptr);
+            if (client < 0) {
+                return;
+            }
+            char buffer[4096];
+            ssize_t length = recv(client, buffer, sizeof(buffer), 0);
+            // "GET /<path>[?<query>] HTTP/1.1"
+            std::string request(buffer, length > 0 ? length : 0);
+            size_t start = request.find(' ');
+            size_t end = request.find_first_of(" ?", start + 1);
+            std::string path =
+                start != std::string::npos && end != std::string::npos
+                    ? request.substr(start + 1, end - start - 1)
+                    : "/";
+            std::ifstream file(m_root + path);
+            std::string body((std::istreambuf_iterator<char>(file)),
+                             std::istreambuf_iterator<char>());
+            std::string response =
+                std::string("HTTP/1.1 ") + (file ? "200 OK" : "404 Not Found") +
+                "\r\nContent-Type: text/html\r\nCache-Control: no-store"
+                "\r\nContent-Length: " +
+                std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" +
+                body;
+            send(client, response.data(), response.size(), MSG_NOSIGNAL);
+            close(client);
+        }
+    }
+
+    std::string m_root;
+    int m_socket = -1;
+    int m_port = 0;
+    std::thread m_thread;
+};
+
 class WindowOpenTest : public ::testing::Test {
 protected:
     struct Request {
@@ -849,6 +932,8 @@ protected:
         m_window->setInitHint(HINT_VISIBLE, 0);
         m_window->init("Starfish", 800, 600);
         m_opener = create();
+        m_server.reset(new FileServer(kDirectory));
+        ASSERT_NE(0, m_server->port());
     }
 
     void TearDown() override
@@ -860,6 +945,7 @@ protected:
         delete m_window;
         m_window = nullptr;
         LWE::LWE::Finalize();
+        m_server.reset();
     }
 
     LWE::WebContainer* create()
@@ -903,11 +989,39 @@ protected:
             });
     }
 
+    void closeOnRequest(LWE::WebContainer* container)
+    {
+        container->RegisterOnCloseWindowHandler(
+            [this](LWE::WebContainer* container) { destroy(container); });
+    }
+
+    void write(const std::string& path, const std::string& html)
+    {
+        std::ofstream(std::string(kDirectory) + path) << html;
+    }
+
     void load(LWE::WebContainer* container, const std::string& path,
               const std::string& html)
     {
         std::ofstream(std::string(kDirectory) + path) << html;
         container->LoadURL(std::string("file://") + kDirectory + path);
+        spin();
+    }
+
+    // `path` of the file server, under one origin or, with `host` set to
+    // "localhost", another.
+    std::string http(const std::string& path,
+                     const std::string& host = "127.0.0.1")
+    {
+        return "http://" + host + ":" + std::to_string(m_server->port()) + "/" +
+               path;
+    }
+
+    void serve(LWE::WebContainer* container, const std::string& path,
+               const std::string& html)
+    {
+        write(path, html);
+        container->LoadURL(http(path));
         spin();
     }
 
@@ -922,6 +1036,7 @@ protected:
     std::vector<LWE::WebContainer*> m_containers;
     std::vector<LWE::WebContainer*> m_created;
     std::vector<Request> m_requests;
+    std::unique_ptr<FileServer> m_server;
 };
 
 TEST_F(WindowOpenTest, OpenWithoutHandlerReturnsNullAndOpensNothing)
@@ -941,9 +1056,10 @@ TEST_F(WindowOpenTest, HandlerGetsTheRequestAndEngineLoadsTheURL)
     std::ofstream(std::string(kDirectory) + "child.html")
         << "<script>window.loaded = 'child:' + window.name;</script>";
     load(m_opener, "opener.html", "<p>opener</p>");
-    EXPECT_EQ("null", m_opener->EvaluateJavaScript(
-                          "String(window.open('child.html', 'c1', "
-                          "'popup,left=10,top=20,width=300,height=200'))"));
+    EXPECT_EQ("[object Window]",
+              m_opener->EvaluateJavaScript(
+                  "String(window.open('child.html', 'c1', "
+                  "'popup,left=10,top=20,width=300,height=200'))"));
     ASSERT_EQ(1u, m_requests.size());
     EXPECT_EQ("file:///tmp/starfish_window_open/child.html", m_requests[0].url);
     EXPECT_EQ("c1", m_requests[0].name);
@@ -1020,6 +1136,10 @@ TEST_F(WindowOpenTest, BlankTargetLinkOpensAWindowWithoutOpener)
     ASSERT_EQ(2u, m_created.size());
     EXPECT_EQ("file:///tmp/starfish_window_open/child.html",
               m_created[0]->GetURL());
+    EXPECT_EQ("null",
+              m_created[0]->EvaluateJavaScript("String(window.opener)"));
+    EXPECT_EQ("true", m_created[1]->EvaluateJavaScript(
+                          "String(window.opener !== null)"));
 }
 
 TEST_F(WindowOpenTest, BlankTargetLinkWithoutHandlerStaysInPlace)
@@ -1087,6 +1207,112 @@ TEST_F(WindowOpenTest, ScriptCannotCloseAWindowWithHistory)
                            "window.close(); String(window.closed)"));
     spin();
     EXPECT_EQ(0, closed);
+}
+
+TEST_F(WindowOpenTest, OpenReturnsTheWindowAndItsOpener)
+{
+    createOnRequest(m_opener);
+    write("child.html",
+          "<script>window.loaded = 'child:' + window.name;"
+          "</script>");
+    serve(m_opener, "opener.html", "<title>opener</title>");
+    // At once the window shows its initial about:blank document, which has
+    // the opener's origin.
+    EXPECT_EQ("about:blank true true",
+              m_opener->EvaluateJavaScript(
+                  "window.w = window.open('child.html', 'c');"
+                  "w.document.URL + ' ' + (w.opener === window) + ' ' +"
+                  "(w.document.body !== undefined)"));
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    LWE::WebContainer* child = m_created[0];
+    EXPECT_EQ(http("child.html"), child->GetURL());
+    // The same WindowProxy now shows the loaded document.
+    EXPECT_EQ("child:c true true",
+              m_opener->EvaluateJavaScript(
+                  "w.loaded + ' ' + (w.opener === window) + ' ' +"
+                  "(window.open('', 'c') === w)"));
+    EXPECT_EQ("opener",
+              child->EvaluateJavaScript("window.opener.document.title"));
+    // Objects pass between the windows as they are.
+    EXPECT_EQ("true",
+              child->EvaluateJavaScript("var o = {}; window.opener.shared = o; "
+                                        "String(window.opener.shared === o)"));
+    // And keep working after the window that made them navigates.
+    write("next.html", "<script>window.loaded = 'next';</script>");
+    m_opener->EvaluateJavaScript(
+        "window.kept = w.Object; "
+        "w.location.href = 'next.html'");
+    spin();
+    EXPECT_EQ(http("next.html"), child->GetURL());
+    EXPECT_EQ("next true object",
+              m_opener->EvaluateJavaScript(
+                  "w.loaded + ' ' + (w.opener === window) + ' ' +"
+                  "typeof new kept()"));
+    EXPECT_EQ("null", child->EvaluateJavaScript(
+                          "window.opener = null; String(window.opener)"));
+}
+
+TEST_F(WindowOpenTest, NoopenerOpensAnUnrelatedWindow)
+{
+    createOnRequest(m_opener);
+    write("child.html", "<p>child</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    EXPECT_EQ("null",
+              m_opener->EvaluateJavaScript(
+                  "String(window.open('child.html', 'c', 'noopener'))"));
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    EXPECT_EQ("null",
+              m_created[0]->EvaluateJavaScript("String(window.opener)"));
+    // It runs in an engine of its own: the opener cannot get it by name
+    // either, though it can still navigate it.
+    EXPECT_EQ("null",
+              m_opener->EvaluateJavaScript("String(window.open('', 'c'))"));
+}
+
+TEST_F(WindowOpenTest, WindowsPostMessagesToEachOther)
+{
+    createOnRequest(m_opener);
+    write("child.html",
+          "<script>window.opener.postMessage('ready', '*');"
+          "onmessage = (e) => { window.got = e.data; };</script>");
+    serve(m_opener, "opener.html",
+          "<script>window.got = [];"
+          "onmessage = (e) => { got.push(e.data + ':' + (e.source === w)); "
+          "e.source.postMessage('back', '*'); };</script>");
+    m_opener->EvaluateJavaScript("window.w = window.open('child.html')");
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    EXPECT_EQ("ready:true", m_opener->EvaluateJavaScript("got.join()"));
+    EXPECT_EQ("back", m_created[0]->EvaluateJavaScript("window.got"));
+}
+
+TEST_F(WindowOpenTest, CrossOriginWindowIsOnlyPartlyReachable)
+{
+    createOnRequest(m_opener);
+    write("other.html", "<p>other</p>");
+    write("back.html", "<p>back</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.w = window.open('" +
+                                 http("other.html", "localhost") + "')");
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    EXPECT_EQ("SecurityError false",
+              m_opener->EvaluateJavaScript(
+                  "var r; try { w.document; r = 'none' } catch (e) "
+                  "{ r = e.name } r + ' ' + w.closed"));
+    EXPECT_EQ("SecurityError", m_created[0]->EvaluateJavaScript(
+                                   "var r; try { opener.document; r = 'none' } "
+                                   "catch (e) { r = e.name } r"));
+    // A cross-origin window can still be navigated, here back to the
+    // opener's origin.
+    m_opener->EvaluateJavaScript("w.location.href = '" + http("back.html") +
+                                 "'");
+    spin();
+    EXPECT_EQ(http("back.html"), m_created[0]->GetURL());
+    EXPECT_EQ("back", m_opener->EvaluateJavaScript(
+                          "w.document.querySelector('p').textContent"));
 }
 
 } // namespace StarfishShell

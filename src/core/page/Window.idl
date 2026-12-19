@@ -43,7 +43,7 @@ interface Window : EventTarget {
   [Replaceable, CrossOrigin=Setter] readonly attribute unsigned long length;
 
   [Unforgeable, CrossOrigin=Setter] readonly attribute WindowProxy? top;
-  [Unimplemented] attribute any opener;
+  attribute any opener;
   [Replaceable, CrossOrigin=Setter] readonly attribute WindowProxy? parent;
   readonly attribute Element? frameElement;
   [RaisesException] WindowProxy? open(optional DOMString url = "about:blank", optional DOMString target = "_blank", [TreatNullAs=EmptyString] optional DOMString features = "");

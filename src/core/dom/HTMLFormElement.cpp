@@ -823,7 +823,8 @@ Optional<BrowsingContext*> HTMLFormElement::chooseSubmissionNavigable(
     webView()->openWindow(request, url,
                           noreferrer
                               ? new ReferrerURL(String::emptyString)
-                              : new ReferrerURL(document()->documentURI()));
+                              : new ReferrerURL(document()->documentURI()),
+                          document());
     return {};
 }
 
