@@ -148,7 +148,10 @@ Window::Window(BrowsingContext* browsingContext, ResourceURL* url,
         } else {
             m_proxy = new WindowProxy(this);
         }
+    } else if (!pendingEngine) {
+        adoptTopLevelWindowProxy();
     } else {
+        // Becomes the top-level one when the navigation commits.
         m_proxy = new WindowProxy(this);
     }
 
@@ -163,7 +166,31 @@ Window::Window(BrowsingContext* browsingContext, ResourceURL* url,
 
 void Window::activatePendingNavigation(ResourceURL* url)
 {
+    if (auto proxy = webView()->reusableWindowProxy(
+            m_scriptBindingInstance->engineInstance())) {
+        m_proxy = proxy.value();
+        m_proxy->updateSource(this);
+    }
+    webView()->setTopLevelWindowProxy(m_proxy);
     initializeForActiveDocument(url);
+}
+
+void Window::adoptTopLevelWindowProxy()
+{
+    WebView* view = webView();
+    // An SVG image's document has a top-level context of its own.
+    if (browsingContext() != view->mainBrowsingContext()) {
+        m_proxy = new WindowProxy(this);
+        return;
+    }
+    if (auto proxy = view->reusableWindowProxy(
+            m_scriptBindingInstance->engineInstance())) {
+        m_proxy = proxy.value();
+        m_proxy->updateSource(this);
+    } else {
+        m_proxy = new WindowProxy(this);
+    }
+    view->setTopLevelWindowProxy(m_proxy);
 }
 
 void Window::discardPendingNavigation()

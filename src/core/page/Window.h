@@ -79,6 +79,9 @@ public:
                           uint32_t initialWidth, uint32_t initialHeight,
                           Optional<ScriptEngineInstance*> pendingEngine = {});
     void activatePendingNavigation(ResourceURL* url);
+    // Keeps the WindowProxy of the view's previous top-level window when
+    // this window can use it.
+    void adoptTopLevelWindowProxy();
     void discardPendingNavigation();
     virtual ~Window()
     {

@@ -536,6 +536,8 @@ void* WebView::operator new(size_t size)
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_topLevelBrowsingContext));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_scriptEngineInstance));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_pendingNavigation));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_scriptEngineGroup));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_topLevelWindowProxy));
 
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_localStorageNamespace));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_sessionStorageNamespace));
@@ -947,7 +949,9 @@ void WebView::destroy()
     m_timer->clear(nullptr);
     m_timer->destroy();
 
+    leaveScriptEngineGroup();
     removeScriptEngineInstance();
+    m_topLevelWindowProxy = nullptr;
 
     std::unordered_set<std::string>().swap(m_activeImageURLsInRendering);
     m_activeImageURLsInRenderingMutex = nullptr;
@@ -967,11 +971,79 @@ void WebView::destroy()
     clearStack<ELABORATE_CLEAR_STACK_SIZE>();
 }
 
+// Top-level views that reach each other through an opener: a script holds
+// the other view's objects directly, and objects of one engine cannot be
+// used in another. The members share one engine, which outlives their
+// navigations and is released with the last member. A view outside any
+// group keeps getting a fresh engine for each document.
+// https://html.spec.whatwg.org/multipage/document-sequences.html#browsing-context-group
+struct WebView::ScriptEngineGroup : public gc {
+    ScriptEngineInstance* engine;
+    size_t memberCount;
+};
+
 void WebView::ensureScriptEngineInstance()
 {
     if (!m_scriptEngineInstance) {
-        m_scriptEngineInstance = createScriptEngineInstance();
+        m_scriptEngineInstance = scriptEngineForNewDocument();
     }
+}
+
+ScriptEngineInstance* WebView::scriptEngineForNewDocument()
+{
+    if (m_scriptEngineGroup) {
+        return m_scriptEngineGroup.value()->engine;
+    }
+    return createScriptEngineInstance();
+}
+
+void WebView::joinScriptEngineGroupOf(WebView* opener)
+{
+    STARFISH_ASSERT(!m_scriptEngineGroup && !m_topLevelBrowsingContext);
+    if (!opener->m_scriptEngineGroup) {
+        auto* group = new ScriptEngineGroup;
+        group->engine = opener->m_scriptEngineInstance;
+        group->memberCount = 1;
+        opener->m_scriptEngineGroup = group;
+    }
+    m_scriptEngineGroup = opener->m_scriptEngineGroup;
+    m_scriptEngineGroup.value()->memberCount++;
+}
+
+void WebView::leaveScriptEngineGroup()
+{
+    if (!m_scriptEngineGroup) {
+        return;
+    }
+    auto* group = m_scriptEngineGroup.value();
+    m_scriptEngineGroup = nullptr;
+    if (m_scriptEngineInstance == group->engine) {
+        m_scriptEngineInstance = nullptr;
+    }
+    if (!--group->memberCount) {
+        releaseScriptEngineInstance(group->engine);
+        group->engine = nullptr;
+    }
+}
+
+bool WebView::sharesScriptEngineWith(WebView* other)
+{
+    return m_scriptEngineGroup &&
+           m_scriptEngineGroup == other->m_scriptEngineGroup &&
+           m_scriptEngineInstance == m_scriptEngineGroup.value()->engine &&
+           other->m_scriptEngineInstance == m_scriptEngineInstance;
+}
+
+Optional<WindowProxy*> WebView::reusableWindowProxy(
+    ScriptEngineInstance* engine)
+{
+    // Only the group's engine outlives a document; any other engine of the
+    // previous window is gone with it.
+    if (!m_topLevelWindowProxy || !m_scriptEngineGroup ||
+        m_scriptEngineGroup.value()->engine != engine) {
+        return {};
+    }
+    return m_topLevelWindowProxy;
 }
 
 ScriptEngineInstance* WebView::createScriptEngineInstance()
@@ -1041,15 +1113,23 @@ ScriptEngineInstance* WebView::createScriptEngineInstance()
 
 void WebView::removeScriptEngineInstance()
 {
-    if (m_scriptEngineInstance) {
-        m_scriptEngineInstance->engineInstance()
-            ->unregisterPromiseRejectCallback();
-        m_scriptEngineInstance->engineInstance()->unregisterPromiseHook();
-        m_scriptEngineInstance->dispose();
-
-        delete m_scriptEngineInstance;
-        m_scriptEngineInstance = nullptr;
+    if (!m_scriptEngineInstance) {
+        return;
     }
+    // The group's engine stays for the other members and the next document.
+    if (!m_scriptEngineGroup ||
+        m_scriptEngineGroup.value()->engine != m_scriptEngineInstance) {
+        releaseScriptEngineInstance(m_scriptEngineInstance);
+    }
+    m_scriptEngineInstance = nullptr;
+}
+
+void WebView::releaseScriptEngineInstance(ScriptEngineInstance* engine)
+{
+    engine->engineInstance()->unregisterPromiseRejectCallback();
+    engine->engineInstance()->unregisterPromiseHook();
+    engine->dispose();
+    delete engine;
 }
 
 bool WebView::canCreateWindow()
@@ -1259,10 +1339,10 @@ void WebView::cancelPendingNavigation()
         resource->cancel();
     }
     window->discardPendingNavigation();
-    pending->engine->engineInstance()->unregisterPromiseRejectCallback();
-    pending->engine->engineInstance()->unregisterPromiseHook();
-    pending->engine->dispose();
-    delete pending->engine;
+    if (!m_scriptEngineGroup ||
+        m_scriptEngineGroup.value()->engine != pending->engine) {
+        releaseScriptEngineInstance(pending->engine);
+    }
     if (pending->observer) {
         pending->observer.value()->didCancel();
     }
@@ -1309,7 +1389,7 @@ void WebView::navigateCrossDocument(ResourceURL* url, HistoryManagerAction type,
     if (canStageNavigation(url)) {
         auto* pending = new PendingNavigation;
         pending->context = BrowsingContext::create(this);
-        pending->engine = createScriptEngineInstance();
+        pending->engine = scriptEngineForNewDocument();
         pending->url = url;
         pending->referrer = referrerURL;
         pending->historyAction = type;

@@ -53,6 +53,7 @@ class Window;
 class StorageNamespace;
 class HistoryManager;
 class ScriptEngineInstance;
+class WindowProxy;
 class Resource;
 class Blob;
 class MediaSource;
@@ -247,6 +248,21 @@ public:
 
     void ensureScriptEngineInstance();
     void removeScriptEngineInstance();
+
+    // Puts this view, which has no document yet, in the script engine group
+    // of `opener`. See ScriptEngineGroup.
+    void joinScriptEngineGroupOf(WebView* opener);
+    // True when the active windows of both views run in the same script
+    // engine, so either can hold the other's objects.
+    bool sharesScriptEngineWith(WebView* other);
+    // The WindowProxy of the previous top-level window, for the next one to
+    // keep, if the next one's engine can use it.
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#nav-wp
+    Optional<WindowProxy*> reusableWindowProxy(ScriptEngineInstance* engine);
+    void setTopLevelWindowProxy(WindowProxy* proxy)
+    {
+        m_topLevelWindowProxy = proxy;
+    }
 
     // https://html.spec.whatwg.org/multipage/document-sequences.html#nav-target
     String* targetName() const
@@ -805,6 +821,7 @@ private:
     void initStorage();
 
     struct PendingNavigation;
+    struct ScriptEngineGroup;
     void navigateCrossDocument(ResourceURL* url, HistoryManagerAction type,
                                ReferrerURL* referrerURL,
                                Optional<NavigationObserver*> observer);
@@ -813,6 +830,10 @@ private:
                          Optional<PendingNavigation*> pending = {},
                          Optional<Resource*> resource = {});
     ScriptEngineInstance* createScriptEngineInstance();
+    // The engine for this view's next document.
+    ScriptEngineInstance* scriptEngineForNewDocument();
+    void releaseScriptEngineInstance(ScriptEngineInstance* engine);
+    void leaveScriptEngineGroup();
 
     void navigateSameDocument(ResourceURL* url, HistoryManagerAction type,
                               ReferrerURL* referrerURL);
@@ -822,6 +843,9 @@ private:
 
     ScriptEngineInstance* m_scriptEngineInstance;
     Optional<PendingNavigation*> m_pendingNavigation;
+    // Set once an opener relation ties this view to others.
+    Optional<ScriptEngineGroup*> m_scriptEngineGroup;
+    Optional<WindowProxy*> m_topLevelWindowProxy;
 
     StorageNamespace* m_localStorageNamespace;
     StorageNamespace* m_sessionStorageNamespace;
