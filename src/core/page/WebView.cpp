@@ -1076,6 +1076,22 @@ Optional<WebView*> WebView::createWindow(WindowOpenRequest* request)
     return created;
 }
 
+Optional<WebView*> WebView::openWindow(WindowOpenRequest* request,
+                                       Optional<ResourceURL*> url,
+                                       ReferrerURL* referrer)
+{
+    auto created = createWindow(request);
+    if (!created) {
+        return {};
+    }
+    WebView* popup = created.value();
+    popup->navigateAsync(
+        url ? url.value()
+            : new ResourceURL(String::createASCIIString("about:blank")),
+        HistoryManagerAction::Add, referrer);
+    return popup;
+}
+
 bool WebView::isScriptClosable()
 {
     return m_isCreatedByScript || historyManager()->length() == 1;

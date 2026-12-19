@@ -126,10 +126,7 @@ bool navigateOtherNavigable(Element* subject, String* target, ResourceURL* url,
         request->targetName = target;
         request->features.noopener = noopener;
         request->features.noreferrer = noreferrer;
-        if (auto created = webView->createWindow(request)) {
-            created.value()->navigateAsync(url, HistoryManagerAction::Add,
-                                           referrer);
-        }
+        webView->openWindow(request, url, referrer);
         return true;
     }
     if (!chosen.existing || chosen.existing.value() == own) {

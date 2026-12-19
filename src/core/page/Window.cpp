@@ -409,13 +409,15 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
                 : new ResourceURL(String::createASCIIString("about:blank"));
         request->targetName = target;
         request->features = parsed;
-        auto created = webView()->createWindow(request);
-        if (!created) {
+        Optional<ResourceURL*> navigateTo;
+        if (urlRecord) {
+            navigateTo = urlRecord;
+        }
+        auto opened = webView()->openWindow(request, navigateTo, referrer);
+        if (!opened) {
             return {};
         }
-        created.value()->setCreatedByScript();
-        created.value()->navigateAsync(request->url, HistoryManagerAction::Add,
-                                       referrer);
+        opened.value()->setCreatedByScript();
         // Each top-level view runs its own script engine, and a WindowProxy
         // cannot cross engines: the new window is always opened as if
         // "noopener" was given.

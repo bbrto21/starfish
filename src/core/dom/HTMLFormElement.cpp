@@ -820,12 +820,10 @@ Optional<BrowsingContext*> HTMLFormElement::chooseSubmissionNavigable(
     request->targetName = target;
     request->features.noopener = hyperlinkNoopener(this, target);
     request->features.noreferrer = noreferrer;
-    if (auto created = webView()->createWindow(request)) {
-        created.value()->navigateAsync(
-            url, HistoryManagerAction::Add,
-            noreferrer ? new ReferrerURL(String::emptyString)
-                       : new ReferrerURL(document()->documentURI()));
-    }
+    webView()->openWindow(request, url,
+                          noreferrer
+                              ? new ReferrerURL(String::emptyString)
+                              : new ReferrerURL(document()->documentURI()));
     return {};
 }
 

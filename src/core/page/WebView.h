@@ -262,6 +262,12 @@ public:
     // the handler declines, there is none.
     bool canCreateWindow();
     Optional<WebView*> createWindow(WindowOpenRequest* request);
+    // Creates a new top-level view and navigates it to `url`, or to
+    // about:blank without one.
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
+    Optional<WebView*> openWindow(WindowOpenRequest* request,
+                                  Optional<ResourceURL*> url,
+                                  ReferrerURL* referrer);
     void setCreatedByScript()
     {
         m_isCreatedByScript = true;
