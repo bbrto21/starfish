@@ -54,7 +54,10 @@ enabled. Use `--ui-dir=<path>` to override the UI location.
 ./Starfish browser [URL...] [options]
 ```
 
-Each URL opens in its own tab; without one a blank tab opens. The options
+Each URL opens in its own tab; without one a blank tab opens. A page
+opens a new tab with `window.open()` or a link or form targeting a new
+window, and the new tab becomes the active one; a tab whose page calls
+`window.close()` is closed. The options
 of the plain shell apply (`--width`, `--height`, `--timeout`,
 `--storage-dir`, `--device-pixel-ratio`, `--screen-shot`,
 `--regression-test`, ...). Its settings options (`--useragent=`,

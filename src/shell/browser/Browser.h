@@ -133,6 +133,8 @@ private:
     // it or showing the tab. TabModel::kNoTab when the page view cannot be
     // created.
     TabModel::TabId addTab(const std::string& url);
+    // Closes the tab once the current task of the loop is done.
+    void closeTabLater(TabModel::TabId tab);
     bool createUIView(const std::string& uiDir);
     // The strip along the top of the window the UI is shown in, and its
     // height in window pixels (0 without UI).
@@ -199,6 +201,8 @@ private:
     float m_devicePixelRatio = 1;
     std::function<void(LWE::Settings&)> m_configurePageSettings;
     bool m_isEngineInitialized = false;
+    // Cleared when the browser goes, for work it left on the loop.
+    std::shared_ptr<bool> m_isAlive = std::make_shared<bool>(true);
 };
 
 } // namespace StarfishShell

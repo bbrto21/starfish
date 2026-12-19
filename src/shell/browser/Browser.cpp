@@ -31,6 +31,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <glib.h>
 #include <unistd.h>
 
 namespace StarfishShell {
@@ -80,6 +81,7 @@ Browser::Browser()
 
 Browser::~Browser()
 {
+    *m_isAlive = false;
     // Destroying a view runs what is still queued for its page, on the
     // loop that also delivers the window's events and the commands of the
     // tab strip. Neither may reach a browser that is being taken apart.
@@ -266,6 +268,19 @@ TabModel::TabId Browser::addTab(const std::string& url)
             m_tabs.setLoading(tab, false);
             updateHistoryState(tab);
         });
+    container->RegisterOnCreateWindowHandler(
+        [this](LWE::WebContainer*,
+               const LWE::WindowOpenRequest& request) -> LWE::WebContainer* {
+            // The engine loads the page into the container returned.
+            TabModel::TabId tab = addTab(request.GetURL());
+            if (tab == TabModel::kNoTab) {
+                return nullptr;
+            }
+            showActiveTab();
+            return viewOf(tab)->container();
+        });
+    container->RegisterOnCloseWindowHandler(
+        [this, tab](LWE::WebContainer*) { closeTabLater(tab); });
     watchTextInput(view.get());
 
     m_views.push_back(TabView{ tab, std::move(view) });
@@ -296,6 +311,28 @@ bool Browser::closeTab(TabModel::TabId tab)
         quit();
     }
     return true;
+}
+
+void Browser::closeTabLater(TabModel::TabId tab)
+{
+    // The page asks from inside its own tasks, which destroying its view
+    // would run again; close it once those are done.
+    struct PendingClose {
+        std::shared_ptr<bool> isAlive;
+        Browser* browser;
+        TabModel::TabId tab;
+    };
+    g_idle_add_full(
+        G_PRIORITY_DEFAULT,
+        [](gpointer data) -> gboolean {
+            auto* close = static_cast<PendingClose*>(data);
+            if (*close->isAlive) {
+                close->browser->closeTab(close->tab);
+            }
+            return G_SOURCE_REMOVE;
+        },
+        new PendingClose{ m_isAlive, this, tab },
+        [](gpointer data) { delete static_cast<PendingClose*>(data); });
 }
 
 bool Browser::activateTab(TabModel::TabId tab)

@@ -88,7 +88,10 @@ TEST_F(ShellXimPreeditTest, InsertsAndReplacesText)
 
     XIMText more = multiByteText("ab", 2);
     EXPECT_TRUE(draw(1, 0, &more));
-    EXPECT_EQ(L"\uAE00" L"ab", m_preedit);
+    EXPECT_EQ(
+        L"\uAE00"
+        L"ab",
+        m_preedit);
 }
 
 TEST_F(ShellXimPreeditTest, DeletesTextWithoutAText)
@@ -580,8 +583,9 @@ TEST_F(ShellBrowserTest, LastTabClosedWhileAnotherCloses)
         G_PRIORITY_HIGH,
         [](gpointer data) -> gboolean {
             Close* close = static_cast<Close*>(data);
-            close->browser.viewOf(close->tab)->container()->DispatchKeyDownEvent(
-                LWE::KeyValue::AKey);
+            close->browser.viewOf(close->tab)
+                ->container()
+                ->DispatchKeyDownEvent(LWE::KeyValue::AKey);
             close->isDone = close->browser.closeTab(close->tab);
             return G_SOURCE_REMOVE;
         },
@@ -771,6 +775,50 @@ TEST_F(ShellBrowserTest, ShowsTheActiveTab)
     EXPECT_TRUE(showsColor(0x0000ff));
     EXPECT_EQ(nullptr, m_browser.viewOf(green));
     EXPECT_FALSE(m_browser.closeTab(green));
+}
+
+TEST_F(ShellBrowserTest, ScriptOpensAndClosesTabs)
+{
+    open(colorPage("ff0000"));
+    TabModel::TabId first = m_browser.tabs().activeTab();
+
+    // Without an opener for now, so the page gets null back.
+    EXPECT_EQ("null",
+              evaluate("String(window.open(\"" + colorPage("00ff00") + "\"))"));
+    ASSERT_TRUE(
+        runUntil([this] { return m_browser.tabs().tabs().size() == 2; }));
+    TabModel::TabId opened = m_browser.tabs().activeTab();
+    EXPECT_NE(first, opened);
+    waitForActiveTab();
+    EXPECT_TRUE(showsColor(0x00ff00));
+
+    // A window script opened is one script may close.
+    evaluate("window.close()");
+    ASSERT_TRUE(
+        runUntil([this] { return m_browser.tabs().tabs().size() == 1; }));
+    EXPECT_EQ(first, m_browser.tabs().activeTab());
+    EXPECT_EQ(nullptr, m_browser.viewOf(opened));
+    EXPECT_TRUE(showsColor(0xff0000));
+
+    // The first tab was not opened by script and has history of one page,
+    // which also makes it closable; closing it ends the loop.
+    evaluate("window.close()");
+    EXPECT_TRUE(runUntil([this] { return m_browser.tabs().tabs().empty(); }));
+}
+
+TEST_F(ShellBrowserTest, BlankTargetLinkOpensATab)
+{
+    // The link's page is inside this one's URL, where %23 would turn into
+    // a fragment.
+    open(
+        "<body style='margin:0'><a target=_blank href=\"data:text/html,"
+        "<body style='margin:0;background:lime'></body>\">link</a></body>");
+
+    evaluate("document.querySelector('a').click()");
+    ASSERT_TRUE(
+        runUntil([this] { return m_browser.tabs().tabs().size() == 2; }));
+    waitForActiveTab();
+    EXPECT_TRUE(showsColor(0x00ff00));
 }
 
 TEST_F(ShellBrowserTest, KeyboardCommandsDriveTabs)
@@ -1393,8 +1441,9 @@ TEST_F(ShellBrowserUITest, TitleWithScriptSyntaxIsShownAsText)
     openWithUI(titledPage("First", "00ff00"));
     // a"b\c'</script><b> and the line separator U+2028, which ends a line
     // in script source.
-    newTab(page("<title>a%22b%5Cc'%3C/script%3E%3Cb%3E%E2%80%A8z</title>"
-                "<body></body>"));
+    newTab(
+        page("<title>a%22b%5Cc'%3C/script%3E%3Cb%3E%E2%80%A8z</title>"
+             "<body></body>"));
     EXPECT_TRUE(waitForUI("encodeURIComponent(activeTitle())",
                           "a%22b%5Cc'%3C%2Fscript%3E%3Cb%3E%E2%80%A8z"))
         << evaluateUI("encodeURIComponent(activeTitle())");
@@ -1428,9 +1477,7 @@ TEST_F(ShellBrowserUITest, InputMethodFollowsTheFocusedView)
 {
     openWithUI(page("<title>Form</title><body><input id='i'></body>"));
     TabModel::TabId first = m_browser.tabs().activeTab();
-    auto isActive = [this] {
-        return m_browser.window().isInputMethodActive();
-    };
+    auto isActive = [this] { return m_browser.window().isInputMethodActive(); };
     auto isInactive = [this] {
         return !m_browser.window().isInputMethodActive();
     };
@@ -1458,12 +1505,13 @@ TEST_F(ShellBrowserUITest, InputMethodFollowsTheFocusedView)
 
 TEST_F(ShellBrowserUITest, CompositionEndsInTheViewThatLosesTheKeys)
 {
-    openWithUI(page("<title>Form</title><body><input id='i'><script>"
-                    "var ends = '';"
-                    "i.addEventListener('compositionend', function(e) {"
-                    "  ends += '[' + e.data + ']';"
-                    "});"
-                    "</script></body>"));
+    openWithUI(
+        page("<title>Form</title><body><input id='i'><script>"
+             "var ends = '';"
+             "i.addEventListener('compositionend', function(e) {"
+             "  ends += '[' + e.data + ']';"
+             "});"
+             "</script></body>"));
     evaluate("i.focus()");
     InputRouter& input = m_browser.inputRouter();
     input.textComposing("그");
