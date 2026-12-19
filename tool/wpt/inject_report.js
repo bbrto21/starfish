@@ -21,6 +21,12 @@
         return;
     }
     window.__starfishWPTRLoaded = true;
+    // A window the test opened reports to its opener, if at all (e.g.
+    // fetch_tests_from_window); its own completion must not end the run.
+    // A window opened with noopener cannot be told apart from the test's.
+    if (window.opener) {
+        return;
+    }
 
     function finish() {
         if (typeof wptTestEnd === 'function') {
