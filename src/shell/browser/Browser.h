@@ -129,6 +129,10 @@ private:
         std::unique_ptr<View> view;
     };
 
+    // Opens a tab for a page that is about to show `url`, without loading
+    // it or showing the tab. TabModel::kNoTab when the page view cannot be
+    // created.
+    TabModel::TabId addTab(const std::string& url);
     bool createUIView(const std::string& uiDir);
     // The strip along the top of the window the UI is shown in, and its
     // height in window pixels (0 without UI).

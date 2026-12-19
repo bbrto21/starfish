@@ -223,6 +223,17 @@ bool Browser::createUIView(const std::string& uiDir)
 
 TabModel::TabId Browser::newTab(const std::string& url)
 {
+    TabModel::TabId tab = addTab(url);
+    if (tab == TabModel::kNoTab) {
+        return tab;
+    }
+    viewOf(tab)->container()->LoadURL(url);
+    showActiveTab();
+    return tab;
+}
+
+TabModel::TabId Browser::addTab(const std::string& url)
+{
     std::unique_ptr<View> view(new View(*m_compositor));
     bool isCreated =
         view->init(pageRect(), m_devicePixelRatio, [this](View* view) {
@@ -256,10 +267,8 @@ TabModel::TabId Browser::newTab(const std::string& url)
             updateHistoryState(tab);
         });
     watchTextInput(view.get());
-    container->LoadURL(url);
 
     m_views.push_back(TabView{ tab, std::move(view) });
-    showActiveTab();
     return tab;
 }
 
