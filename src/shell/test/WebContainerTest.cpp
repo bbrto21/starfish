@@ -1220,6 +1220,33 @@ TEST_F(WindowOpenTest, WindowIsClosedAsSoonAsCloseIsCalled)
     EXPECT_EQ(2u, m_containers.size());
 }
 
+TEST_F(WindowOpenTest, CloseHandlerOutlivesTheViewItDestroys)
+{
+    // The embedder destroys the view from its close handler and goes on
+    // using what the handler holds.
+    int closed = 0;
+    m_opener->RegisterOnCreateWindowHandler(
+        [this, &closed](LWE::WebContainer*,
+                        const LWE::WindowOpenRequest&) -> LWE::WebContainer* {
+            LWE::WebContainer* created = create();
+            m_created.push_back(created);
+            created->RegisterOnCloseWindowHandler(
+                [&closed, this](LWE::WebContainer* container) {
+                    destroy(container);
+                    closed++;
+                });
+            return created;
+        });
+    write("child.html", "<p>child</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.w = window.open('child.html')");
+    spin();
+    m_opener->EvaluateJavaScript("w.close()");
+    spin();
+    EXPECT_EQ(1, closed);
+    EXPECT_EQ(1u, m_containers.size());
+}
+
 TEST_F(WindowOpenTest, ScriptCannotCloseAWindowWithHistory)
 {
     int closed = 0;

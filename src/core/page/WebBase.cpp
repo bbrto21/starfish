@@ -281,7 +281,10 @@ void WebBase::callPublicWebViewHandler(
     }
 
     if (sync) {
-        (it->second)(param);
+        // A handler may destroy this view, and its own registration with
+        // it, or register another; it runs from a copy.
+        auto handler = it->second;
+        handler(param);
     } else {
         struct Env : public gc {
             WebBase* webBase;
@@ -300,7 +303,8 @@ void WebBase::callPublicWebViewHandler(
                 auto it =
                     e->webBase->m_publicWebViewHandlers.find(e->handlerKind);
                 if (it != e->webBase->m_publicWebViewHandlers.end()) {
-                    (it->second)(e->param);
+                    auto handler = it->second;
+                    handler(e->param);
                 }
             },
             env);
