@@ -305,6 +305,8 @@ public:
     virtual void RegisterOnCreateWindowHandler(
         const std::function<WebContainer*(WebContainer*,
                                           const WindowOpenRequest&)>& cb) = 0;
+    virtual void RegisterOnCloseWindowHandler(
+        const std::function<void(WebContainer*)>& cb) = 0;
 
 protected:
     WebContainer() = default;

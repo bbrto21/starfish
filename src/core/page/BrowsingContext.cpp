@@ -762,8 +762,8 @@ BrowsingContext::ChosenNavigable BrowsingContext::chooseNavigable(String* name)
         // https://html.spec.whatwg.org/multipage/document-sequences.html#familiar-with
         for (WebView* view : starfish()->webViews()) {
             BrowsingContext* other = view->mainBrowsingContext();
-            if (view == m_webView || !other || !other->document() ||
-                !other->name()->equals(name)) {
+            if (view == m_webView || view->isClosing() || !other ||
+                !other->document() || !other->name()->equals(name)) {
                 continue;
             }
             if (document()->webOrigin()->isSameOrigin(

@@ -1051,4 +1051,42 @@ TEST_F(WindowOpenTest, NamedWindowIsReused)
     EXPECT_EQ("named", m_created[0]->EvaluateJavaScript("window.name"));
 }
 
+TEST_F(WindowOpenTest, ScriptClosesTheWindowItOpened)
+{
+    createOnRequest(m_opener);
+    load(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.open('about:blank')");
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    LWE::WebContainer* child = m_created[0];
+    int closed = 0;
+    child->RegisterOnCloseWindowHandler(
+        [this, &closed](LWE::WebContainer* container) {
+            closed++;
+            destroy(container);
+        });
+    spin();
+    EXPECT_EQ("false", child->EvaluateJavaScript("String(window.closed)"));
+    EXPECT_EQ("true",
+              child->EvaluateJavaScript("window.close(); window.close(); "
+                                        "String(window.closed)"));
+    EXPECT_EQ(0, closed);
+    spin();
+    EXPECT_EQ(1, closed);
+    EXPECT_EQ(1u, m_containers.size());
+}
+
+TEST_F(WindowOpenTest, ScriptCannotCloseAWindowWithHistory)
+{
+    int closed = 0;
+    m_opener->RegisterOnCloseWindowHandler(
+        [&closed](LWE::WebContainer*) { closed++; });
+    load(m_opener, "one.html", "<p>one</p>");
+    load(m_opener, "two.html", "<p>two</p>");
+    EXPECT_EQ("false", m_opener->EvaluateJavaScript(
+                           "window.close(); String(window.closed)"));
+    spin();
+    EXPECT_EQ(0, closed);
+}
+
 } // namespace StarfishShell

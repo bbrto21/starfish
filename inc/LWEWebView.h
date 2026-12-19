@@ -693,6 +693,14 @@ public:
         const std::function<WebContainer*(
             WebContainer* opener, const WindowOpenRequest& request)>& cb);
 
+    // Asks to close this container, which a script did with
+    // window.close(). Only a container a script opened, or one whose
+    // history has a single entry, can be closed this way. The handler
+    // usually destroys it, and may call Destroy() from within. Without a
+    // handler window.close() does nothing.
+    void RegisterOnCloseWindowHandler(
+        const std::function<void(WebContainer*)>& cb);
+
 private:
     WebContainer();
 

@@ -365,6 +365,8 @@ public:
     void RegisterOnCreateWindowHandler(
         const std::function<WebContainer*(
             WebContainer*, const WindowOpenRequest&)>& cb) override;
+    void RegisterOnCloseWindowHandler(
+        const std::function<void(WebContainer*)>& cb) override;
 
     WebContainerImpl(Starfish::WebView* webView);
 
@@ -2108,6 +2110,19 @@ void WebContainerImpl::RegisterOnCreateWindowHandler(
                         request->result =
                             static_cast<WebContainerImpl*>(created)->webView();
                     }
+                });
+        });
+}
+
+void WebContainerImpl::RegisterOnCloseWindowHandler(
+    const std::function<void(WebContainer*)>& cb)
+{
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
+        m_webView->messageLoop(), [=]() -> void {
+            m_webView->registerPublicWebViewHandler(
+                Starfish::CloseWindow, [this, cb](void*) -> void {
+                    Starfish::MessageLoop::runWithProcessMainThreadPausedSync(
+                        [&]() { cb(this); });
                 });
         });
 }

@@ -413,6 +413,7 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
         if (!created) {
             return {};
         }
+        created.value()->setCreatedByScript();
         created.value()->navigateAsync(request->url, HistoryManagerAction::Add,
                                        referrer);
         // Each top-level view runs its own script engine, and a WindowProxy
@@ -431,6 +432,27 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
         return {};
     }
     return existing->window()->window();
+}
+
+void Window::close()
+{
+    BrowsingContext* context = browsingContext();
+    if (!context || context->isDisposed() ||
+        !context->isTopLevelBrowsingContext()) {
+        return;
+    }
+    WebView* view = webView();
+    if (view->isClosing() || !view->isScriptClosable()) {
+        return;
+    }
+    view->requestClose();
+}
+
+bool Window::closed()
+{
+    BrowsingContext* context = browsingContext();
+    return !context || context->isDisposed() ||
+           (context->isTopLevelBrowsingContext() && webView()->isClosing());
 }
 
 WindowProxy* Window::top()

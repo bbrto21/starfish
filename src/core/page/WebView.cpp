@@ -1076,6 +1076,22 @@ Optional<WebView*> WebView::createWindow(WindowOpenRequest* request)
     return created;
 }
 
+bool WebView::isScriptClosable()
+{
+    return m_isCreatedByScript || historyManager()->length() == 1;
+}
+
+void WebView::requestClose()
+{
+    if (m_isClosing || !containsPublicWebViewHandler(CloseWindow)) {
+        return;
+    }
+    m_isClosing = true;
+    // The embedder destroys the view from the handler, so it must not run
+    // while a script of this view is on the stack.
+    callPublicWebViewHandler(CloseWindow, nullptr, false);
+}
+
 void WebView::initStorage()
 {
     m_localStorageNamespace = m_starfish->localStorageNamespace();

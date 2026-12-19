@@ -30,8 +30,8 @@ interface Window : EventTarget {
   [Replaceable] readonly attribute BarProp statusbar;
   [Replaceable] readonly attribute BarProp toolbar;
   [Unimplemented] attribute DOMString status;
-  [Unimplemented] void close();
-  [Unimplemented] readonly attribute boolean closed;
+  void close();
+  readonly attribute boolean closed;
   [Unimplemented] void stop();
   void focus();
   void blur();

@@ -39,6 +39,8 @@ window.onload = function () {
     threw = e.name;
   }
   console.assert(threw === "SyntaxError", "a URL that does not parse throws");
+  console.assert(window.closed === false, "this window is not closed");
+  console.assert(typeof window.close === "function", "close() exists");
 
   window.onmessage = function (event) {
     console.assert(event.data === "navigable-target.html",

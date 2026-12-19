@@ -262,6 +262,20 @@ public:
     // the handler declines, there is none.
     bool canCreateWindow();
     Optional<WebView*> createWindow(WindowOpenRequest* request);
+    void setCreatedByScript()
+    {
+        m_isCreatedByScript = true;
+    }
+
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#is-closing
+    bool isClosing() const
+    {
+        return m_isClosing;
+    }
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#script-closable
+    bool isScriptClosable();
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-close
+    void requestClose();
 
     void addJavaScriptNativeInterface(
         String* exposedObjectName, String* jsFunctionName, void* scriptObject,
@@ -922,6 +936,9 @@ private:
         m_jsInterfaceList;
 
     String* m_targetName;
+    // A window.open() made this view: a script may close it.
+    bool m_isCreatedByScript = false;
+    bool m_isClosing = false;
 
     Unit::Color m_baseBackgroundColor;
     Unit::Color m_baseForegroundColor;
