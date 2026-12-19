@@ -22,6 +22,7 @@
 #include "binding/ScriptBindingInstance.h"
 #include "binding/ScriptBindingWindowInstance.h"
 #include "binding/ScriptWrappable.h"
+#include "binding/ScriptEngineInstance.h"
 #include "core/page/WebView.h"
 #include "core/page/Window.h"
 #include "core/dom/Event.h"
@@ -240,6 +241,9 @@ ScriptBindingWindowInstance::ScriptBindingWindowInstance(
     , m_ownerWindow(ownerWindow)
 {
     STARFISH_ASSERT(engineInstance != nullptr && ownerWindow != nullptr);
+    if (ownerWindow->browsingContext()->isTopLevelBrowsingContext()) {
+        engineInstance->addTopLevelWindow();
+    }
 }
 
 void ScriptBindingWindowInstance::initJavaScriptBinding(
@@ -297,7 +301,10 @@ void ScriptBindingWindowInstance::initJavaScriptBinding(
 
 void ScriptBindingWindowInstance::destroy()
 {
-    if (m_ownerWindow->browsingContext()->isTopLevelBrowsingContext()) {
+    // The symbol registry is shared by every realm of the engine.
+    // https://tc39.es/ecma262/#sec-globalsymbolregistry-record-specification-type
+    if (m_ownerWindow->browsingContext()->isTopLevelBrowsingContext() &&
+        engineInstance()->removeTopLevelWindow()) {
         m_scriptContext->vmInstance()->clearCachesRelatedWithContext();
     }
 

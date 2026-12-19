@@ -65,10 +65,24 @@ public:
         return m_hasPendingFinalizationRegistryCleanupJob;
     }
 
+    // Top-level windows whose realm lives in this engine. Several share it
+    // when windows reach each other through an opener.
+    void addTopLevelWindow()
+    {
+        m_topLevelWindowCount++;
+    }
+
+    // Returns whether that was the last one.
+    bool removeTopLevelWindow()
+    {
+        return !--m_topLevelWindowCount;
+    }
+
 protected:
     bool m_inDrainMicroTaskQueue;
     bool m_hasPendingFinalizationRegistryCleanupJob;
     size_t m_macroTaskCounter;
+    size_t m_topLevelWindowCount;
     ScriptEngine m_engineInstance;
 };
 

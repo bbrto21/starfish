@@ -1247,6 +1247,24 @@ TEST_F(WindowOpenTest, CloseHandlerOutlivesTheViewItDestroys)
     EXPECT_EQ(1u, m_containers.size());
 }
 
+TEST_F(WindowOpenTest, ClosingAWindowKeepsTheOpenersSymbols)
+{
+    createOnRequest(m_opener);
+    write("child.html", "<p>child</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript(
+        "window.s = Symbol.for('key'); window.w = window.open('child.html')");
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    closeOnRequest(m_created[0]);
+    spin();
+    m_opener->EvaluateJavaScript("w.close()");
+    spin();
+    EXPECT_EQ(1u, m_containers.size());
+    EXPECT_EQ("true",
+              m_opener->EvaluateJavaScript("String(Symbol.for('key') === s)"));
+}
+
 TEST_F(WindowOpenTest, ScriptCannotCloseAWindowWithHistory)
 {
     int closed = 0;

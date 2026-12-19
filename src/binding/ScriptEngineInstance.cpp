@@ -39,6 +39,7 @@ ScriptEngineInstance::ScriptEngineInstance(const char* locale,
     : m_inDrainMicroTaskQueue(false)
     , m_hasPendingFinalizationRegistryCleanupJob(false)
     , m_macroTaskCounter(0)
+    , m_topLevelWindowCount(0)
 {
 #ifdef STARFISH_ENABLE_TEST
     reseedScriptEngineForTest();
