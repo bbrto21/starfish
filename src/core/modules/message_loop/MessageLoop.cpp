@@ -117,6 +117,18 @@ void MessageLoop::runWithProcessMainThreadPausedSync(
 #endif
 }
 
+void MessageLoop::runOnProcessMainThreadSync(
+    const std::function<void()>& functor)
+{
+#if defined(PORT_EVENTLOOP_BACKEND_LIBUV)
+    MessageLoopLibUV::runWithProcessMainThreadPausedSync(functor);
+#elif defined(PORT_EVENTLOOP_BACKEND_GLIB)
+    MessageLoopGLib::runOnProcessMainThreadSync(functor);
+#else
+#error "Unknown EventLoop back-end"
+#endif
+}
+
 bool MessageLoop::isCallerInsideBackendEventLoop()
 {
 #if defined(PORT_EVENTLOOP_BACKEND_LIBUV)

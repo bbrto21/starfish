@@ -36,6 +36,8 @@ public:
     static void stop();
     static void shutdown();
     static void runOnMainThreadSync(const std::function<void()>& functor);
+    static void runOnProcessMainThreadSync(
+        const std::function<void()>& functor);
     static void runWithProcessMainThreadPausedSync(
         const std::function<void()>& functor);
     static bool isCallerInsideBackendEventLoop();

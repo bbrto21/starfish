@@ -36,6 +36,7 @@
 #include <sys/syscall.h>
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <memory>
 #include <mutex>
 
@@ -124,6 +125,44 @@ struct PauseRequest {
 // A source dispatched after runOnMainThreadSync resolves the request must
 // return without parking the process main thread.
 static PauseRequest* g_currentPauseRequest = nullptr;
+
+// runOnProcessMainThreadSync(): the LWE thread hands a functor to the
+// process main thread and waits; the synchronous calls that functor makes
+// into the engine come back to the waiting LWE thread through g_toLWE
+// instead of its GMainContext, which it is not iterating. When the process
+// main thread is itself blocked in runOnMainThreadSync(), the functor goes
+// to it through g_toMain. Guarded by g_rendezvousMutex.
+struct HandOff {
+    std::function<void()> functor;
+    bool done{ false };
+};
+static int g_lweWaitingOnMain = 0;
+static int g_mainWaitingOnLWE = 0;
+static std::deque<HandOff*> g_toLWE;
+static std::deque<HandOff*> g_toMain;
+
+// Runs, on the calling thread, the hand-offs queued for it until `done`.
+// The queue drains before `done` ends the wait: the other thread may queue
+// one after `done` turns true but before this thread, still counted as
+// waiting, takes the lock back.
+static void serveHandOffs(std::unique_lock<std::mutex>& lock,
+                          std::deque<HandOff*>& queue,
+                          const std::function<bool()>& done)
+{
+    while (true) {
+        g_rendezvousCv.wait(lock, [&] { return done() || !queue.empty(); });
+        if (queue.empty()) {
+            return;
+        }
+        HandOff* handOff = queue.front();
+        queue.pop_front();
+        lock.unlock();
+        handOff->functor();
+        lock.lock();
+        handOff->done = true;
+        g_rendezvousCv.notify_all();
+    }
+}
 
 MessageLoopGLib::MessageLoopGLib()
     : MessageLoop()
@@ -571,7 +610,19 @@ void MessageLoopGLib::runOnMainThreadSync(const std::function<void()>& functor)
     // whether the process main thread is free to run its own code.
     bool callerIsSystemMainThread = isSystemMainThread();
     if (callerIsSystemMainThread) {
-        std::lock_guard<std::mutex> lock(g_rendezvousMutex);
+        std::unique_lock<std::mutex> lock(g_rendezvousMutex);
+        if (g_lweWaitingOnMain) {
+            // The LWE thread waits for a functor this thread runs, and runs
+            // what it calls in the engine meanwhile.
+            HandOff handOff;
+            handOff.functor = functor;
+            g_toLWE.push_back(&handOff);
+            g_rendezvousCv.notify_all();
+            g_mainWaitingOnLWE++;
+            serveHandOffs(lock, g_toMain, [&] { return handOff.done; });
+            g_mainWaitingOnLWE--;
+            return;
+        }
         if (g_currentPauseRequest) {
             // The LWE thread has an outstanding pause request against us.
             // We're about to block waiting on the LWE thread instead of
@@ -586,12 +637,14 @@ void MessageLoopGLib::runOnMainThreadSync(const std::function<void()>& functor)
             g_rendezvousCv.notify_all();
         }
         g_rendezvousOwner = RendezvousOwner::MainBlockedOnLWE;
+        // Counted before the lock drops: an LWE thread that hands work to
+        // this thread from now on must queue it on g_toMain, as this thread
+        // will not iterate its own GMainContext until the task completes.
+        g_mainWaitingOnLWE++;
     }
 
     struct Param {
         std::function<void()> functor;
-        std::mutex mutex;
-        std::condition_variable cv;
         bool completed;
     };
 
@@ -610,11 +663,11 @@ void MessageLoopGLib::runOnMainThreadSync(const std::function<void()>& functor)
             Param* p = (Param*)data;
             p->functor();
             {
-                std::lock_guard<std::mutex> lock(p->mutex);
+                std::lock_guard<std::mutex> lock(g_rendezvousMutex);
                 p->completed = true;
                 // The caller may destroy p as soon as it wakes and acquires
                 // this mutex. Finish notifying while p is still protected.
-                p->cv.notify_one();
+                g_rendezvousCv.notify_all();
             }
             return G_SOURCE_REMOVE;
         },
@@ -623,10 +676,16 @@ void MessageLoopGLib::runOnMainThreadSync(const std::function<void()>& functor)
     g_source_set_ready_time(source, 0);
     g_source_unref(source);
 
-    // Wait for completion
+    // Wait for completion. The process main thread also runs what the LWE
+    // thread hands it meanwhile.
     {
-        std::unique_lock<std::mutex> lock(p->mutex);
-        p->cv.wait(lock, [p] { return p->completed; });
+        std::unique_lock<std::mutex> lock(g_rendezvousMutex);
+        if (callerIsSystemMainThread) {
+            serveHandOffs(lock, g_toMain, [p] { return p->completed; });
+            g_mainWaitingOnLWE--;
+        } else {
+            g_rendezvousCv.wait(lock, [p] { return p->completed; });
+        }
     }
     delete p;
 
@@ -653,7 +712,7 @@ void MessageLoopGLib::runWithProcessMainThreadPausedSync(
     }
 
     std::unique_lock<std::mutex> lock(g_rendezvousMutex);
-    if (g_rendezvousOwner != RendezvousOwner::None) {
+    if (g_rendezvousOwner != RendezvousOwner::None || g_lweWaitingOnMain) {
         // Either a nested call from within our own already-paused functor
         // (LWEPausingMain, set by an outer, still-running call on this same
         // thread), or the process main thread is already blocked waiting on
@@ -757,6 +816,43 @@ void MessageLoopGLib::runWithProcessMainThreadPausedSync(
     } resumeGuard{ req };
 
     functor();
+}
+
+void MessageLoopGLib::runOnProcessMainThreadSync(
+    const std::function<void()>& functor)
+{
+    if (!g_threadedMainRunLoop || isSystemMainThread()) {
+        functor();
+        return;
+    }
+    std::unique_lock<std::mutex> lock(g_rendezvousMutex);
+    HandOff handOff;
+    handOff.functor = functor;
+    g_lweWaitingOnMain++;
+    if (g_mainWaitingOnLWE) {
+        // The process main thread is blocked on this thread; it runs the
+        // functor from its wait.
+        g_toMain.push_back(&handOff);
+        g_rendezvousCv.notify_all();
+    } else {
+        GSource* source = g_idle_source_new();
+        g_source_set_priority(source, kProcessMainThreadPauseSourcePriority);
+        g_source_set_callback(
+            source,
+            (GSourceFunc)[](gpointer data)->gboolean {
+                HandOff* handOff = static_cast<HandOff*>(data);
+                handOff->functor();
+                std::lock_guard<std::mutex> lock(g_rendezvousMutex);
+                handOff->done = true;
+                g_rendezvousCv.notify_all();
+                return G_SOURCE_REMOVE;
+            },
+            &handOff, nullptr);
+        g_source_attach(source, g_main_context_default());
+        g_source_unref(source);
+    }
+    serveHandOffs(lock, g_toLWE, [&] { return handOff.done; });
+    g_lweWaitingOnMain--;
 }
 
 bool MessageLoopGLib::isCallerInsideBackendEventLoop()

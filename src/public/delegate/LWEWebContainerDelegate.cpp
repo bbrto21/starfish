@@ -2104,9 +2104,9 @@ void WebContainerImpl::RegisterOnCreateWindowHandler(
                         static_cast<Starfish::WindowOpenRequest*>(param);
                     WindowOpenRequestImpl delegate(*request);
                     WebContainer* created = nullptr;
-                    // Like a JavaScript interface callback, the handler may
-                    // assume the process main thread does not run meanwhile.
-                    Starfish::MessageLoop::runWithProcessMainThreadPausedSync(
+                    // The handler creates a container, which some embedders
+                    // can only do on the process main thread.
+                    Starfish::MessageLoop::runOnProcessMainThreadSync(
                         [&]() { created = cb(this, delegate); });
                     if (created) {
                         request->result =

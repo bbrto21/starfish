@@ -60,6 +60,14 @@ public:
     static void runWithProcessMainThreadPausedSync(
         const std::function<void()>& functor);
 
+    // Runs `functor` on the process main thread and waits for it, for host
+    // code that may only run there. Meanwhile this thread runs the
+    // synchronous calls that `functor` makes into the engine, and nothing
+    // else. Backends/modes with no separate LWE thread, or without support,
+    // run `functor` like runWithProcessMainThreadPausedSync().
+    static void runOnProcessMainThreadSync(
+        const std::function<void()>& functor);
+
     // Diagnostic only: reports whether the calling thread is, right now,
     // confirmed to be executing from within this backend's own native event
     // loop dispatch (e.g. GLib: getCurrentThreadID() == getpid() and
