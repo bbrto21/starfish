@@ -1982,6 +1982,48 @@ void WebContainer::RegisterOnCloseWindowHandler(
         ->RegisterOnCloseWindowHandler(wrapper);
 }
 
+void WebContainer::RegisterOnNewWindowHandler(
+    const std::function<void(WebContainer*, const WindowOpenRequest&,
+                             NewWindowID)>& cb)
+{
+    const auto wrapper = [this,
+                          cb](LWEDelegate::WebContainer* container,
+                              const LWEDelegate::WindowOpenRequest& request,
+                              uintptr_t window) -> void {
+        LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(m_delegate.get()) ==
+                   container);
+        cb(this, WindowOpenRequest(&request), window);
+    };
+    toImpl<LWEDelegate::WebContainer>(m_delegate.get())
+        ->RegisterOnNewWindowHandler(wrapper);
+}
+
+WebContainer* WebContainer::AdoptNewWindowGL(
+    NewWindowID window, const RendererGLConfiguration& config)
+{
+    // The adopted delegate is the window's own; the callbacks may run as
+    // soon as it is adopted, so the instance knows it beforehand.
+    WebContainer* instance = new WebContainer();
+    instance->m_delegate =
+        LWEDelegateRef(reinterpret_cast<void*>(window), [](void* ptr) {
+            // Do nothing, use Destroy to release delegate.
+        });
+    LWEDelegate::WebContainer::RendererGLConfiguration configration =
+        delegateGLConfiguration(instance, &instance->m_delegate, config);
+    if (!toImpl<LWEDelegate::WebContainer>(m_delegate.get())
+             ->AdoptNewWindowGL(window, configration)) {
+        delete instance;
+        return nullptr;
+    }
+    return instance;
+}
+
+void WebContainer::DiscardNewWindow(NewWindowID window)
+{
+    toImpl<LWEDelegate::WebContainer>(m_delegate.get())
+        ->DiscardNewWindow(window);
+}
+
 WebView* WebView::Create(void* win, unsigned x, unsigned y, unsigned width,
                          unsigned height, float devicePixelRatio,
                          const char* defaultFontName, const char* locale,

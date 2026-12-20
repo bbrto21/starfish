@@ -308,6 +308,16 @@ public:
     virtual void RegisterOnCloseWindowHandler(
         const std::function<void(WebContainer*)>& cb) = 0;
 
+    // A window the engine created for a page of this container, which a
+    // container takes over later through AdoptNewWindowGL().
+    virtual void RegisterOnNewWindowHandler(
+        const std::function<void(WebContainer* opener,
+                                 const WindowOpenRequest& request,
+                                 uintptr_t newWindow)>& cb) = 0;
+    virtual WebContainer* AdoptNewWindowGL(
+        uintptr_t newWindow, const RendererGLConfiguration& config) = 0;
+    virtual void DiscardNewWindow(uintptr_t newWindow) = 0;
+
 protected:
     WebContainer() = default;
     // use Destroy function instead of using delete operator

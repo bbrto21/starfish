@@ -369,8 +369,34 @@ public:
             WebContainer*, const WindowOpenRequest&)>& cb) override;
     void RegisterOnCloseWindowHandler(
         const std::function<void(WebContainer*)>& cb) override;
+    void RegisterOnNewWindowHandler(
+        const std::function<void(WebContainer*, const WindowOpenRequest&,
+                                 uintptr_t)>& cb) override;
+    WebContainer* AdoptNewWindowGL(
+        uintptr_t newWindow, const RendererGLConfiguration& config) override;
+    void DiscardNewWindow(uintptr_t newWindow) override;
 
     WebContainerImpl(Starfish::WebView* webView);
+
+    // What this container was created with, which the windows its pages
+    // open are created with too.
+    struct CreationArguments {
+        unsigned width;
+        unsigned height;
+        float devicePixelRatio;
+        std::string defaultFontName;
+        std::string locale;
+        std::string timezoneID;
+    };
+    void setCreationArguments(unsigned width, unsigned height,
+                              float devicePixelRatio,
+                              const char* defaultFontName, const char* locale,
+                              const char* timezoneID)
+    {
+        m_creationArguments =
+            CreationArguments{ width,           height, devicePixelRatio,
+                               defaultFontName, locale, timezoneID };
+    }
 
     Starfish::WebView* webView() const
     {
@@ -414,6 +440,22 @@ private:
     }
 
     Starfish::WebView* m_webView = nullptr;
+
+    WebContainerImpl* createNewWindow(Starfish::WindowOpenRequest* request);
+    std::vector<WebContainerImpl*>::iterator findNewWindow(uintptr_t id);
+
+    Optional<CreationArguments> m_creationArguments;
+    // False once destroyed, for tasks that outlive the container.
+    std::shared_ptr<std::atomic<bool>> m_alive =
+        std::make_shared<std::atomic<bool>>(true);
+    // Windows the engine created for the pages of this container, which no
+    // container adopted yet. Touched on the LWE thread only.
+    std::vector<WebContainerImpl*> m_newWindows;
+    // Set while this container is such a window: the request its opener
+    // made, kept for the embedder, and its opener.
+    Starfish::WindowOpenRequest* m_newWindowRequest = nullptr;
+    WebContainerImpl* m_newWindowOpener = nullptr;
+    size_t m_newWindowTimer = 0;
 
     // Mouse-move coalescing. A burst of native motion events (e.g. dragging the
     // seek bar) would otherwise post one async task each, and every task forces
@@ -623,6 +665,10 @@ WebContainer* WebContainer::CreateGL(const WebContainerArguments& args,
             args.defaultFontName, args.locale, args.timezoneID);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
+        static_cast<WebContainerImpl*>(newWebContainer)
+            ->setCreationArguments(args.width, args.height,
+                                   args.devicePixelRatio, args.defaultFontName,
+                                   args.locale, args.timezoneID);
 
         registerGLCallbacks(webView, newWebContainer, config);
     });
@@ -771,7 +817,10 @@ WebContainer* WebContainer::CreateHeadless(unsigned width, unsigned height,
         Starfish::WebView* webView =
             createStarfishWebViewInstance(width, height, devicePixelRatio,
                                           defaultFontName, locale, timezoneID);
-        newWebContainer = new (NoGC) WebContainerImpl(webView);
+        auto* container = new (NoGC) WebContainerImpl(webView);
+        container->setCreationArguments(width, height, devicePixelRatio,
+                                        defaultFontName, locale, timezoneID);
+        newWebContainer = container;
     });
     return newWebContainer;
 }
@@ -1155,6 +1204,20 @@ void WebContainerImpl::Destroy()
             if (pending->fired.compare_exchange_strong(expected, true)) {
                 pending->cb(std::string());
             }
+        }
+
+        m_alive->store(false);
+        // A window no container adopted has no one else to destroy it.
+        std::vector<WebContainerImpl*> newWindows;
+        newWindows.swap(m_newWindows);
+        for (auto* window : newWindows) {
+            window->m_newWindowOpener = nullptr;
+            window->Destroy();
+        }
+        if (m_newWindowOpener) {
+            auto& windows = m_newWindowOpener->m_newWindows;
+            windows.erase(std::remove(windows.begin(), windows.end(), this),
+                          windows.end());
         }
 
         m_webView->destroy();
@@ -2130,6 +2193,133 @@ void WebContainerImpl::RegisterOnCloseWindowHandler(
                         [&]() { cb(this); });
                 });
         });
+}
+
+// How long a window the engine created waits for a container to adopt it
+// before it closes.
+static constexpr unsigned kNewWindowAdoptionTimeoutMs = 10000;
+
+WebContainerImpl* WebContainerImpl::createNewWindow(
+    Starfish::WindowOpenRequest* request)
+{
+    if (!m_creationArguments) {
+        return nullptr;
+    }
+    const CreationArguments& args = m_creationArguments.value();
+    Starfish::WebView* webView = createStarfishWebViewInstance(
+        args.width, args.height, args.devicePixelRatio,
+        args.defaultFontName.c_str(), args.locale.c_str(),
+        args.timezoneID.c_str());
+    // Nothing to render into until a container adopts it.
+    webView->renderer()->registerCanRenderingCallback(
+        [](Starfish::Renderer*) { return false; });
+    auto* window = new (NoGC) WebContainerImpl(webView);
+    window->m_creationArguments = m_creationArguments;
+    window->m_newWindowRequest = request;
+    window->m_newWindowOpener = this;
+    // A window closed before it is adopted is gone; one never adopted
+    // closes after a while.
+    webView->registerPublicWebViewHandler(
+        Starfish::CloseWindow, [window](void*) { window->Destroy(); });
+    window->m_newWindowTimer = webView->timer()->addTimer(
+        kNewWindowAdoptionTimeoutMs, nullptr,
+        [](void* data) {
+            static_cast<WebContainerImpl*>(data)->webView()->requestClose();
+        },
+        window, false);
+    m_newWindows.push_back(window);
+    return window;
+}
+
+std::vector<WebContainerImpl*>::iterator WebContainerImpl::findNewWindow(
+    uintptr_t id)
+{
+    return std::find_if(m_newWindows.begin(), m_newWindows.end(),
+                        [id](WebContainerImpl* window) {
+                            return reinterpret_cast<uintptr_t>(window) == id;
+                        });
+}
+
+void WebContainerImpl::RegisterOnNewWindowHandler(
+    const std::function<void(WebContainer*, const WindowOpenRequest&,
+                             uintptr_t)>& cb)
+{
+    auto alive = m_alive;
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
+        m_webView->messageLoop(), [=]() -> void {
+            m_webView->registerPublicWebViewHandler(
+                Starfish::CreateWindow, [this, cb, alive](void* param) {
+                    auto* request =
+                        static_cast<Starfish::WindowOpenRequest*>(param);
+                    WebContainerImpl* window = createNewWindow(request);
+                    if (!window) {
+                        return;
+                    }
+                    request->result = window->webView();
+                    // The embedder hears of it later, on the process main
+                    // thread, where it may create its containers.
+                    uintptr_t id = reinterpret_cast<uintptr_t>(window);
+                    Starfish::MessageLoop::postToProcessMainThread(
+                        [this, cb, alive, id]() {
+                            if (!alive->load()) {
+                                return;
+                            }
+                            Starfish::WindowOpenRequest* request = nullptr;
+                            ThreadedCallHelper::Instance()
+                                ->PostTaskToLWEMainThreadSync([&]() {
+                                    auto it = findNewWindow(id);
+                                    if (it != m_newWindows.end()) {
+                                        request = (*it)->m_newWindowRequest;
+                                    }
+                                });
+                            if (!request) {
+                                // Closed before the embedder heard of it.
+                                return;
+                            }
+                            WindowOpenRequestImpl delegate(*request);
+                            cb(this, delegate, id);
+                        });
+                });
+        });
+}
+
+WebContainer* WebContainerImpl::AdoptNewWindowGL(
+    uintptr_t newWindow, const RendererGLConfiguration& config)
+{
+    WebContainerImpl* adopted = nullptr;
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() {
+        auto it = findNewWindow(newWindow);
+        if (it == m_newWindows.end()) {
+            return;
+        }
+        adopted = *it;
+        m_newWindows.erase(it);
+        adopted->m_newWindowOpener = nullptr;
+        adopted->m_newWindowRequest = nullptr;
+        Starfish::WebView* webView = adopted->webView();
+        webView->timer()->removeTimer(adopted->m_newWindowTimer);
+        // The embedder closes it from now on.
+        webView->registerPublicWebViewHandler(Starfish::CloseWindow,
+                                              [](void*) {});
+        registerGLCallbacks(webView, adopted, config);
+        webView->renderer()->registerCanRenderingCallback(
+            [](Starfish::Renderer*) { return true; });
+        // Rendering was refused so far, so what the window asked for is
+        // still to be rendered, now.
+        webView->setNeedsFullRepainting();
+        webView->renderer()->setNeedsRendering();
+    });
+    return adopted;
+}
+
+void WebContainerImpl::DiscardNewWindow(uintptr_t newWindow)
+{
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() {
+        auto it = findNewWindow(newWindow);
+        if (it != m_newWindows.end()) {
+            (*it)->Destroy();
+        }
+    });
 }
 
 } // namespace LWEDelegate

@@ -701,6 +701,31 @@ public:
     void RegisterOnCloseWindowHandler(
         const std::function<void(WebContainer*)>& cb);
 
+    // A window the engine created, until a container adopts it. Embedders
+    // built against several LWE versions test LWE_HAS_NEW_WINDOW_ADOPTION.
+#define LWE_HAS_NEW_WINDOW_ADOPTION 1
+    typedef uintptr_t NewWindowID;
+
+    // Instead of RegisterOnCreateWindowHandler: the engine creates the
+    // window a page asks for at once, so window.open() returns it and the
+    // page can script it, but it renders nothing yet. The handler hears of
+    // it later, on the process main thread, and adopts it with
+    // AdoptNewWindowGL() or refuses it with DiscardNewWindow(), from the
+    // handler or after it. A window that closes before, or that is not
+    // adopted within 10 seconds, is gone; so are the windows of a container
+    // destroyed before it adopted them. The request is valid only during
+    // the handler.
+    void RegisterOnNewWindowHandler(
+        const std::function<void(WebContainer* opener,
+                                 const WindowOpenRequest& request,
+                                 NewWindowID window)>& cb);
+
+    // The container of a window the engine created, which renders through
+    // config from now on; nullptr if the window is gone.
+    WebContainer* AdoptNewWindowGL(NewWindowID window,
+                                   const RendererGLConfiguration& config);
+    void DiscardNewWindow(NewWindowID window);
+
 private:
     WebContainer();
 
