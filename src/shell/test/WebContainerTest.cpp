@@ -1325,6 +1325,57 @@ TEST_F(WindowOpenTest, ClosedWindowsTheOpenerDroppedAreCollected)
     EXPECT_EQ("true", m_opener->EvaluateJavaScript("String(first.closed)"));
 }
 
+// What the embedder exposes to a page outlives the view that exposed it:
+// script that keeps the closed window keeps the exposed function too.
+TEST_F(WindowOpenTest, ClosedWindowsWithEmbedderObjectsAreCollected)
+{
+    m_opener->RegisterOnCreateWindowHandler(
+        [this](LWE::WebContainer*,
+               const LWE::WindowOpenRequest&) -> LWE::WebContainer* {
+            LWE::WebContainer* created = create();
+            created->AddJavaScriptInterface(
+                "embedder", "echo",
+                [](const std::string& value) { return value; });
+            closeOnRequest(created);
+            return created;
+        });
+    write("child.html",
+          "<body><script>for (let i = 0; i < 50; i++) "
+          "document.body.appendChild(document.createElement('div'));"
+          "</script></body>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    const char* openChild = "window.w = window.open('child.html'); undefined";
+    const char* loaded =
+        "w.document.body && "
+        "w.document.body.childElementCount > 50 && "
+        "w.embedder";
+    m_opener->EvaluateJavaScript(openChild);
+    ASSERT_TRUE(spinUntil(m_opener, loaded));
+    m_opener->EvaluateJavaScript("window.first = w; w.close(); w = null");
+    spin();
+    m_opener->EvaluateJavaScript("window.weak = []");
+    for (int i = 0; i < 10; i++) {
+        SCOPED_TRACE(i);
+        m_opener->EvaluateJavaScript(openChild);
+        ASSERT_TRUE(spinUntil(m_opener, loaded));
+        m_opener->EvaluateJavaScript(
+            "weak.push(new WeakRef(w.document)); w.close(); w = null");
+        for (int t = 0; t < 50 && m_containers.size() > 1; t++) {
+            m_window->appLoop()->start(0.02);
+        }
+    }
+    EXPECT_EQ(1u, m_containers.size());
+    spin();
+
+    m_opener->EvaluateJavaScript(
+        "for (let i = 0; i < 100; i++) new Array(100000).fill(i); undefined");
+    spin();
+    EXPECT_EQ("", m_opener->EvaluateJavaScript(
+                      "weak.flatMap((r, i) => r.deref() ? [i] : []).join()"));
+    EXPECT_EQ("function",
+              m_opener->EvaluateJavaScript("typeof first.embedder.echo"));
+}
+
 TEST_F(WindowOpenTest, OpenerLeftAloneGetsAnEnginePerDocument)
 {
     // Each document registers symbols no other one uses. An engine that
