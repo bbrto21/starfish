@@ -151,6 +151,7 @@ BrowsingContext::BrowsingContext(WebView* webView, HTMLIFrameElement* source,
 void BrowsingContext::initFlags()
 {
     m_disposed = false;
+    m_discarded = false;
     m_needsStyleRecalc = false;
     m_styleRecalcRenderingSkipped = false;
     m_needsStyleRecalcForWholeDocument = false;
@@ -819,6 +820,7 @@ void BrowsingContext::onIdle()
 void BrowsingContext::moveToWebView(WebView* webView)
 {
     STARFISH_ASSERT(m_disposed);
+    m_discarded = true;
     WebViewHoldable::m_webView = webView;
     m_webView = webView;
 }

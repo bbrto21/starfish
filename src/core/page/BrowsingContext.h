@@ -344,6 +344,12 @@ public:
     {
         return m_disposed;
     }
+    // Its window was closed and the view it belonged to destroyed; it now
+    // hangs on another view, which it must not act on.
+    bool isDiscarded()
+    {
+        return m_discarded;
+    }
 
     bool isDescendantOf(BrowsingContext* other);
 
@@ -428,6 +434,7 @@ private:
     HTMLIFrameElement* m_sourceElement;
 
     bool m_disposed : 1;
+    bool m_discarded : 1;
     bool m_needsStyleRecalc : 1;
     bool m_styleRecalcRenderingSkipped : 1;
     bool m_needsStyleRecalcForWholeDocument : 1;

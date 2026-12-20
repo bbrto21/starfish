@@ -1246,6 +1246,11 @@ Optional<WebView*> WebView::openWindow(WindowOpenRequest* request,
                                        Optional<ResourceURL*> url,
                                        ReferrerURL* referrer, Document* creator)
 {
+    // A document of a closed window has no navigable to open from.
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
+    if (creator->browsingContext()->isDiscarded()) {
+        return {};
+    }
     auto created = createWindow(request);
     if (!created) {
         return {};

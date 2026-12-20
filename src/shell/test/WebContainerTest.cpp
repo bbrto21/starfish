@@ -1602,4 +1602,33 @@ TEST_F(WindowOpenTest, EveryWindowGoesWhileTheirObjectsAreHeld)
     EXPECT_EQ("1", other->EvaluateJavaScript("String(window.ok)"));
 }
 
+TEST_F(WindowOpenTest, ClosedWindowCannotNavigateItsOpener)
+{
+    createOnRequest(m_opener);
+    write("child.html",
+          "<p>child</p><form action='next.html'></form>"
+          "<a href='next.html'>a</a>");
+    write("next.html", "<p>next</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.w = window.open('child.html')");
+    ASSERT_TRUE(spinUntil(m_opener, "w.document.forms[0]"));
+    closeOnRequest(m_created[0]);
+    spin();
+    m_opener->EvaluateJavaScript(
+        "window.d = w.document; window.l = w.location; w.close()");
+    spin();
+    ASSERT_EQ(1u, m_containers.size());
+    // A closed window has no navigable left; nothing it still holds may
+    // navigate the window that held it.
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-location-href
+    m_opener->EvaluateJavaScript(
+        "window.mark = 1; l.reload(); l.href = 'next.html';"
+        "l.replace('next.html'); d.forms[0].submit(); d.links[0].click();"
+        "d.links[0].target = '_blank'; d.links[0].click()");
+    spin();
+    EXPECT_EQ(http("opener.html"), m_opener->GetURL());
+    EXPECT_EQ("1", m_opener->EvaluateJavaScript("String(window.mark)"));
+    EXPECT_EQ(1u, m_created.size());
+}
+
 } // namespace StarfishShell

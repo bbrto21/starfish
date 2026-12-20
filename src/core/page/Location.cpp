@@ -225,6 +225,11 @@ void Location::assign(String* url, ReferrerURL* referrerURL,
 static void navigateImpl(BrowsingContext* ctx, ResourceURL* url,
                          ReferrerURL* referrerURL, HistoryManagerAction action)
 {
+    // A closed window has no navigable left to navigate.
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-location-href
+    if (ctx->isDiscarded()) {
+        return;
+    }
     if (url->isFileURL() &&
         !ctx->document()->executionContext()->allowLocalFileAccess(url)) {
         return;
@@ -392,6 +397,10 @@ private:
 void Location::assign(ResourceURL* url, ReferrerURL* referrerURL, bool force,
                       NavigationSource source)
 {
+    // See navigateImpl().
+    if (document()->browsingContext()->isDiscarded()) {
+        return;
+    }
     if (url->isFileURL() &&
         !document()->executionContext()->allowLocalFileAccess(url)) {
         return;
