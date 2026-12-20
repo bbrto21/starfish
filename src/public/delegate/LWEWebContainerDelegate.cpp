@@ -551,6 +551,63 @@ void WebContainerImpl::RegisterOnRenderedHandler(
     });
 }
 
+// Lets the view render into the embedder's GL context.
+static void registerGLCallbacks(
+    Starfish::WebView* webView, WebContainer* container,
+    const WebContainer::RendererGLConfiguration& config)
+{
+    webView->renderer()->registerOnMakeCurrent(
+        [config, container](Starfish::Renderer* renderer) {
+            config.onMakeCurrent(container);
+        });
+
+    webView->renderer()->registerOnSwapBuffers(
+        [config, container](Starfish::Renderer* renderer, bool mayNeedsSync) {
+            config.onSwapBuffers(container, mayNeedsSync);
+        });
+
+    if (config.onCreateSharedContext) {
+        webView->renderer()->registerOnCreateSharedContext(
+            [config, container](Starfish::Renderer* renderer) -> uintptr_t {
+                return config.onCreateSharedContext(container);
+            });
+    }
+    if (config.onDestroyContext) {
+        webView->renderer()->registerOnDestroyContext(
+            [config, container](Starfish::Renderer* renderer,
+                                uintptr_t context) -> bool {
+                return config.onDestroyContext(container, context);
+            });
+    }
+    if (config.onClearCurrentContext) {
+        webView->renderer()->registerOnClearCurrentContext(
+            [config, container](Starfish::Renderer* renderer) -> bool {
+                return config.onClearCurrentContext(container);
+            });
+    }
+    if (config.onMakeCurrentWithContext) {
+        webView->renderer()->registerOnMakeCurrentWithContext(
+            [config, container](Starfish::Renderer* renderer,
+                                uintptr_t context) -> bool {
+                return config.onMakeCurrentWithContext(container, context);
+            });
+    }
+    if (config.onGetProcAddress) {
+        webView->renderer()->registerOnGetProcAddress(
+            [config, container](Starfish::Renderer* renderer,
+                                const char* name) -> void* {
+                return config.onGetProcAddress(container, name);
+            });
+    }
+    if (config.onIsSupportedExtension) {
+        webView->renderer()->registerOnIsSupportedExtension(
+            [config, container](Starfish::Renderer* renderer,
+                                const char* extension) -> bool {
+                return config.onIsSupportedExtension(container, extension);
+            });
+    }
+}
+
 WebContainer* WebContainer::CreateGL(const WebContainerArguments& args,
                                      const RendererGLConfiguration& config)
 {
@@ -567,61 +624,7 @@ WebContainer* WebContainer::CreateGL(const WebContainerArguments& args,
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
 
-        webView->renderer()->registerOnMakeCurrent(
-            [config, newWebContainer](Starfish::Renderer* renderer) {
-                config.onMakeCurrent(newWebContainer);
-            });
-
-        webView->renderer()->registerOnSwapBuffers(
-            [config, newWebContainer](Starfish::Renderer* renderer,
-                                      bool mayNeedsSync) {
-                config.onSwapBuffers(newWebContainer, mayNeedsSync);
-            });
-
-        if (config.onCreateSharedContext) {
-            webView->renderer()->registerOnCreateSharedContext(
-                [config,
-                 newWebContainer](Starfish::Renderer* renderer) -> uintptr_t {
-                    return config.onCreateSharedContext(newWebContainer);
-                });
-        }
-        if (config.onDestroyContext) {
-            webView->renderer()->registerOnDestroyContext(
-                [config, newWebContainer](Starfish::Renderer* renderer,
-                                          uintptr_t context) -> bool {
-                    return config.onDestroyContext(newWebContainer, context);
-                });
-        }
-        if (config.onClearCurrentContext) {
-            webView->renderer()->registerOnClearCurrentContext(
-                [config,
-                 newWebContainer](Starfish::Renderer* renderer) -> bool {
-                    return config.onClearCurrentContext(newWebContainer);
-                });
-        }
-        if (config.onMakeCurrentWithContext) {
-            webView->renderer()->registerOnMakeCurrentWithContext(
-                [config, newWebContainer](Starfish::Renderer* renderer,
-                                          uintptr_t context) -> bool {
-                    return config.onMakeCurrentWithContext(newWebContainer,
-                                                           context);
-                });
-        }
-        if (config.onGetProcAddress) {
-            webView->renderer()->registerOnGetProcAddress(
-                [config, newWebContainer](Starfish::Renderer* renderer,
-                                          const char* name) -> void* {
-                    return config.onGetProcAddress(newWebContainer, name);
-                });
-        }
-        if (config.onIsSupportedExtension) {
-            webView->renderer()->registerOnIsSupportedExtension(
-                [config, newWebContainer](Starfish::Renderer* renderer,
-                                          const char* extension) -> bool {
-                    return config.onIsSupportedExtension(newWebContainer,
-                                                         extension);
-                });
-        }
+        registerGLCallbacks(webView, newWebContainer, config);
     });
     return newWebContainer;
 }

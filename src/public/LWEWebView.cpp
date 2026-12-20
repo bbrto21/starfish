@@ -654,6 +654,103 @@ WebContainer* WebContainer::CreateWithPlatformImage(
     return instance;
 }
 
+// Wraps the embedder's GL callbacks, which take the public container,
+// in callbacks of its delegate.
+static LWEDelegate::WebContainer::RendererGLConfiguration
+delegateGLConfiguration(WebContainer* instance, const LWEDelegateRef* delegate,
+                        const WebContainer::RendererGLConfiguration& config)
+{
+    const LWEDelegate::WebContainer::OnMakeCurrent onMakeCurrentWrapper =
+        [instance, delegate,
+         config](LWEDelegate::WebContainer* container) -> void {
+        LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(delegate->get()) ==
+                   container);
+        config.onMakeCurrent(instance);
+    };
+    const LWEDelegate::WebContainer::OnSwapBuffers onSwapBuffersWrapper =
+        [instance, delegate, config](LWEDelegate::WebContainer* container,
+                                     bool mayNeedsSync) -> void {
+        LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(delegate->get()) ==
+                   container);
+        config.onSwapBuffers(instance, mayNeedsSync);
+    };
+    LWEDelegate::WebContainer::RendererGLConfiguration configration;
+    configration.onMakeCurrent = onMakeCurrentWrapper;
+    configration.onSwapBuffers = onSwapBuffersWrapper;
+
+    // Optional callbacks for webgl.
+    if (config.onCreateSharedContext) {
+        const LWEDelegate::WebContainer::OnCreateSharedContext
+            onCreateSharedContextWrapper =
+                [instance, delegate,
+                 config](LWEDelegate::WebContainer* container) -> uintptr_t {
+            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(delegate->get()) ==
+                       container);
+            return config.onCreateSharedContext(instance);
+        };
+        configration.onCreateSharedContext = onCreateSharedContextWrapper;
+    }
+    if (config.onDestroyContext) {
+        const LWEDelegate::WebContainer::OnDestroyContext
+            onDestroyContextWrapper = [instance, delegate, config](
+                                          LWEDelegate::WebContainer* container,
+                                          uintptr_t context) -> bool {
+            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(delegate->get()) ==
+                       container);
+            return config.onDestroyContext(instance, context);
+        };
+        configration.onDestroyContext = onDestroyContextWrapper;
+    }
+    if (config.onClearCurrentContext) {
+        const LWEDelegate::WebContainer::OnClearCurrentContext
+            onClearCurrentContextWrapper =
+                [instance, delegate,
+                 config](LWEDelegate::WebContainer* container) -> bool {
+            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(delegate->get()) ==
+                       container);
+            return config.onClearCurrentContext(instance);
+        };
+        configration.onClearCurrentContext = onClearCurrentContextWrapper;
+    }
+    if (config.onMakeCurrentWithContext) {
+        const LWEDelegate::WebContainer::OnMakeCurrentWithContext
+            onMakeCurrentWithContextWrapper =
+                [instance, delegate,
+                 config](LWEDelegate::WebContainer* container,
+                         uintptr_t context) -> bool {
+            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(delegate->get()) ==
+                       container);
+            return config.onMakeCurrentWithContext(instance, context);
+        };
+        configration.onMakeCurrentWithContext = onMakeCurrentWithContextWrapper;
+    }
+    if (config.onGetProcAddress) {
+        const LWEDelegate::WebContainer::OnGetProcAddress
+            onGetProcAddressWrapper = [instance, delegate, config](
+                                          LWEDelegate::WebContainer* container,
+                                          const char* name) -> void* {
+            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(delegate->get()) ==
+                       container);
+            return config.onGetProcAddress(instance, name);
+        };
+        configration.onGetProcAddress = onGetProcAddressWrapper;
+    }
+    if (config.onIsSupportedExtension) {
+        const LWEDelegate::WebContainer::OnIsSupportedExtension
+            onIsSupportedExtensionWrapper =
+                [instance, delegate,
+                 config](LWEDelegate::WebContainer* container,
+                         const char* extension) -> bool {
+            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(delegate->get()) ==
+                       container);
+            return config.onIsSupportedExtension(instance, extension);
+        };
+        configration.onIsSupportedExtension = onIsSupportedExtensionWrapper;
+    }
+
+    return configration;
+}
+
 WebContainer* WebContainer::CreateGL(const WebContainerArguments& args,
                                      const RendererGLConfiguration& config)
 {
@@ -666,90 +763,8 @@ WebContainer* WebContainer::CreateGL(const WebContainerArguments& args,
         args.defaultFontName, args.locale, args.timezoneID
     };
 
-    const LWEDelegate::WebContainer::OnMakeCurrent onMakeCurrentWrapper =
-        [instance, config](LWEDelegate::WebContainer* container) -> void {
-        LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(
-                       instance->m_delegate.get()) == container);
-        config.onMakeCurrent(instance);
-    };
-    const LWEDelegate::WebContainer::OnSwapBuffers onSwapBuffersWrapper =
-        [instance, config](LWEDelegate::WebContainer* container,
-                           bool mayNeedsSync) -> void {
-        LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(
-                       instance->m_delegate.get()) == container);
-        config.onSwapBuffers(instance, mayNeedsSync);
-    };
-    LWEDelegate::WebContainer::RendererGLConfiguration configration;
-    configration.onMakeCurrent = onMakeCurrentWrapper;
-    configration.onSwapBuffers = onSwapBuffersWrapper;
-
-    // Optional callbacks for webgl.
-    if (config.onCreateSharedContext) {
-        const LWEDelegate::WebContainer::OnCreateSharedContext
-            onCreateSharedContextWrapper =
-                [instance,
-                 config](LWEDelegate::WebContainer* container) -> uintptr_t {
-            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(
-                           instance->m_delegate.get()) == container);
-            return config.onCreateSharedContext(instance);
-        };
-        configration.onCreateSharedContext = onCreateSharedContextWrapper;
-    }
-    if (config.onDestroyContext) {
-        const LWEDelegate::WebContainer::OnDestroyContext
-            onDestroyContextWrapper =
-                [instance, config](LWEDelegate::WebContainer* container,
-                                   uintptr_t context) -> bool {
-            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(
-                           instance->m_delegate.get()) == container);
-            return config.onDestroyContext(instance, context);
-        };
-        configration.onDestroyContext = onDestroyContextWrapper;
-    }
-    if (config.onClearCurrentContext) {
-        const LWEDelegate::WebContainer::OnClearCurrentContext
-            onClearCurrentContextWrapper =
-                [instance,
-                 config](LWEDelegate::WebContainer* container) -> bool {
-            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(
-                           instance->m_delegate.get()) == container);
-            return config.onClearCurrentContext(instance);
-        };
-        configration.onClearCurrentContext = onClearCurrentContextWrapper;
-    }
-    if (config.onMakeCurrentWithContext) {
-        const LWEDelegate::WebContainer::OnMakeCurrentWithContext
-            onMakeCurrentWithContextWrapper =
-                [instance, config](LWEDelegate::WebContainer* container,
-                                   uintptr_t context) -> bool {
-            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(
-                           instance->m_delegate.get()) == container);
-            return config.onMakeCurrentWithContext(instance, context);
-        };
-        configration.onMakeCurrentWithContext = onMakeCurrentWithContextWrapper;
-    }
-    if (config.onGetProcAddress) {
-        const LWEDelegate::WebContainer::OnGetProcAddress
-            onGetProcAddressWrapper =
-                [instance, config](LWEDelegate::WebContainer* container,
-                                   const char* name) -> void* {
-            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(
-                           instance->m_delegate.get()) == container);
-            return config.onGetProcAddress(instance, name);
-        };
-        configration.onGetProcAddress = onGetProcAddressWrapper;
-    }
-    if (config.onIsSupportedExtension) {
-        const LWEDelegate::WebContainer::OnIsSupportedExtension
-            onIsSupportedExtensionWrapper =
-                [instance, config](LWEDelegate::WebContainer* container,
-                                   const char* extension) -> bool {
-            LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(
-                           instance->m_delegate.get()) == container);
-            return config.onIsSupportedExtension(instance, extension);
-        };
-        configration.onIsSupportedExtension = onIsSupportedExtensionWrapper;
-    }
+    LWEDelegate::WebContainer::RendererGLConfiguration configration =
+        delegateGLConfiguration(instance, &instance->m_delegate, config);
 
 #ifdef STARFISH_API_ENABLE_LOADER
     auto delegate = reinterpret_cast<LWEDelegate::WebContainer*>(
