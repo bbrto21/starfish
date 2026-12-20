@@ -117,6 +117,18 @@ void MessageLoop::runWithProcessMainThreadPausedSync(
 #endif
 }
 
+void MessageLoop::postToProcessMainThread(const std::function<void()>& functor)
+{
+#if defined(PORT_EVENTLOOP_BACKEND_LIBUV)
+    // Prototype: not implemented for this backend yet.
+    STARFISH_RELEASE_ASSERT_SHOULD_NOT_BE_HERE();
+#elif defined(PORT_EVENTLOOP_BACKEND_GLIB)
+    MessageLoopGLib::postToProcessMainThread(functor);
+#else
+#error "Unknown EventLoop back-end"
+#endif
+}
+
 bool MessageLoop::isCallerInsideBackendEventLoop()
 {
 #if defined(PORT_EVENTLOOP_BACKEND_LIBUV)

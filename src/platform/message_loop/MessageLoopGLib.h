@@ -38,6 +38,7 @@ public:
     static void runOnMainThreadSync(const std::function<void()>& functor);
     static void runWithProcessMainThreadPausedSync(
         const std::function<void()>& functor);
+    static void postToProcessMainThread(const std::function<void()>& functor);
     static bool isCallerInsideBackendEventLoop();
 
     size_t addIdler(GlobalScope* globalScope, void (*fn)(size_t handle, void*),

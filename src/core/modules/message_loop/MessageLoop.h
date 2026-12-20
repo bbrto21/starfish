@@ -60,6 +60,10 @@ public:
     static void runWithProcessMainThreadPausedSync(
         const std::function<void()>& functor);
 
+    // Runs `functor` later on the process main thread, from its event
+    // loop; in separate-thread mode that is not the LWE thread.
+    static void postToProcessMainThread(const std::function<void()>& functor);
+
     // Diagnostic only: reports whether the calling thread is, right now,
     // confirmed to be executing from within this backend's own native event
     // loop dispatch (e.g. GLib: getCurrentThreadID() == getpid() and

@@ -759,6 +759,25 @@ void MessageLoopGLib::runWithProcessMainThreadPausedSync(
     functor();
 }
 
+void MessageLoopGLib::postToProcessMainThread(
+    const std::function<void()>& functor)
+{
+    GSource* source = g_idle_source_new();
+    g_source_set_priority(source, G_PRIORITY_DEFAULT);
+    g_source_set_callback(
+        source,
+        (GSourceFunc)[](gpointer data)->gboolean {
+            (*static_cast<std::function<void()>*>(data))();
+            return G_SOURCE_REMOVE;
+        },
+        new std::function<void()>(functor),
+        [](gpointer data) {
+            delete static_cast<std::function<void()>*>(data);
+        });
+    g_source_attach(source, g_main_context_default());
+    g_source_unref(source);
+}
+
 bool MessageLoopGLib::isCallerInsideBackendEventLoop()
 {
     // g_main_depth() only reports the calling thread's own GLib dispatch
