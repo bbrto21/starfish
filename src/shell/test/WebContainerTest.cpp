@@ -1376,6 +1376,43 @@ TEST_F(WindowOpenTest, ClosedWindowsWithEmbedderObjectsAreCollected)
               m_opener->EvaluateJavaScript("typeof first.embedder.echo"));
 }
 
+TEST_F(WindowOpenTest, ClosedWindowCannotCallTheEmbedder)
+{
+    int calls = 0;
+    m_opener->RegisterOnCreateWindowHandler(
+        [this, &calls](LWE::WebContainer*,
+                       const LWE::WindowOpenRequest&) -> LWE::WebContainer* {
+            LWE::WebContainer* created = create();
+            created->AddJavaScriptInterface("embedder", "echo",
+                                            [&calls](const std::string& value) {
+                                                calls++;
+                                                return value;
+                                            });
+            closeOnRequest(created);
+            return created;
+        });
+    write("child.html",
+          "<script>window.callEmbedder = () => "
+          "embedder.echo('own');</script>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.w = window.open('child.html')");
+    ASSERT_TRUE(spinUntil(m_opener, "w.callEmbedder"));
+    EXPECT_EQ("open", m_opener->EvaluateJavaScript("w.embedder.echo('open')"));
+    EXPECT_EQ(1, calls);
+
+    m_opener->EvaluateJavaScript(
+        "window.echo = w.embedder.echo; window.call = w.callEmbedder;"
+        "w.close()");
+    spin();
+    ASSERT_EQ(1u, m_containers.size());
+    EXPECT_EQ("undefined", m_opener->EvaluateJavaScript(
+                               "String(w.embedder.echo('closed'))"));
+    EXPECT_EQ("undefined",
+              m_opener->EvaluateJavaScript("String(echo('closed'))"));
+    EXPECT_EQ("undefined", m_opener->EvaluateJavaScript("String(call())"));
+    EXPECT_EQ(1, calls);
+}
+
 TEST_F(WindowOpenTest, OpenerLeftAloneGetsAnEnginePerDocument)
 {
     // Each document registers symbols no other one uses. An engine that

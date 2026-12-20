@@ -166,6 +166,20 @@ struct WindowOpenRequest : public gc {
     Optional<WebView*> result;
 };
 
+// Whether a view still exists, for what it gave to script: a window that
+// another view keeps can still reach it after the view is destroyed.
+class WebViewLiveness : public gc {
+public:
+    bool isAlive() const
+    {
+        return m_alive;
+    }
+
+private:
+    friend class WebView;
+    bool m_alive = true;
+};
+
 class WebView : public WebBase {
     friend class BrowsingContext;
     friend class StackingContext;
@@ -322,6 +336,7 @@ public:
     void removeJavaScriptNativeInterface(String* exposedObjectName,
                                          String* jsFunctionName);
     void applyJavaScriptNativeInterface(ScriptBindingInstance* instance);
+    WebViewLiveness* liveness();
 
     BlobURLStore addMediaSourceInBlobURLStore(MediaSource* ptr, String* origin);
     void removeMediaSourceFromBlobURLStore(MediaSource* ptr);
@@ -868,6 +883,7 @@ private:
     GCVector<WeakPointer<Document>> m_createdDocuments;
     // Size at which m_createdDocuments next drops the collected ones.
     size_t m_createdDocumentsPruneSize;
+    Optional<WebViewLiveness*> m_liveness;
 
     StorageNamespace* m_localStorageNamespace;
     StorageNamespace* m_sessionStorageNamespace;

@@ -541,6 +541,7 @@ void* WebView::operator new(size_t size)
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_topLevelWindowProxy));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_opener));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_createdDocuments));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_liveness));
 
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_localStorageNamespace));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_sessionStorageNamespace));
@@ -786,6 +787,14 @@ void WebView::removeJavaScriptNativeInterface(String* exposedObjectName,
         m_jsInterfaceList.end());
 }
 
+WebViewLiveness* WebView::liveness()
+{
+    if (!m_liveness) {
+        m_liveness = new WebViewLiveness();
+    }
+    return m_liveness.value();
+}
+
 void WebView::applyJavaScriptNativeInterface(ScriptBindingInstance* instance)
 {
     STARFISH_ASSERT(instance != nullptr);
@@ -952,6 +961,9 @@ void WebView::destroy()
     m_timer->clear(nullptr);
     m_timer->destroy();
 
+    if (m_liveness) {
+        m_liveness.value()->m_alive = false;
+    }
     handOverDocuments();
     leaveScriptEngineGroup();
     removeScriptEngineInstance();

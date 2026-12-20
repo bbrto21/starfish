@@ -23,6 +23,7 @@
 #include "binding/ScriptWrappable.h"
 #include "JavaScriptNativeHandler.h"
 #include "core/modules/message_loop/MessageLoop.h"
+#include "core/page/WebView.h"
 
 namespace Starfish {
 
@@ -30,6 +31,7 @@ JavaScriptNativeHandler::JavaScriptNativeHandler(
     WebView* wv, String* functionName, NativeFunctionPtr nativeCallback)
     : ScriptWrappable(this)
     , WebViewHoldable(wv)
+    , m_liveness(wv->liveness())
     , m_name(functionName)
     , m_callback(nativeCallback)
 {
@@ -41,9 +43,14 @@ JavaScriptNativeHandler::JavaScriptNativeHandler(
         NULL, NULL, NULL);
 }
 
-String* JavaScriptNativeHandler::callNativeHandler(String* param)
+Optional<String*> JavaScriptNativeHandler::callNativeHandler(String* param)
 {
     STARFISH_ASSERT(param != nullptr);
+    // Script of a window that another view kept can still call the function;
+    // the embedder's callback belongs to a container that no longer exists.
+    if (!m_liveness->isAlive()) {
+        return {};
+    }
     STARFISH_ASSERT(m_callback != nullptr);
     std::string nonGCParam = param->toUTF8NonGCString();
     std::string returnValue;

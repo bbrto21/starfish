@@ -26,6 +26,7 @@ namespace Starfish {
 
 class ScriptWrappable;
 class WebViewHoldable;
+class WebViewLiveness;
 
 class JavaScriptNativeHandler : public ScriptWrappable, public WebViewHoldable {
 public:
@@ -45,9 +46,11 @@ public:
         return true;
     }
 
-    String* callNativeHandler(String* param);
+    // Nothing when the view that exposed the function is gone.
+    Optional<String*> callNativeHandler(String* param);
 
 protected:
+    WebViewLiveness* m_liveness;
     String* m_name;
     NativeFunctionPtr m_callback;
 };

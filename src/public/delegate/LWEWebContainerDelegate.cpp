@@ -138,15 +138,17 @@ static Starfish::ScriptValue nativeCallbackFunction(
             if (w->isJavaScriptNativeHandler()) {
                 Starfish::JavaScriptNativeHandler* jsNhandler =
                     (Starfish::JavaScriptNativeHandler*)w;
-                Starfish::String* result = Starfish::String::emptyString;
                 Starfish::String* param = Starfish::String::emptyString;
                 if (argc > 0) {
                     Starfish::ScriptValue arg0 = argv[0];
                     param = Starfish::toBrowserString(state, arg0);
                 }
-                result = jsNhandler->callNativeHandler(param);
+                auto result = jsNhandler->callNativeHandler(param);
+                if (!result) {
+                    return Starfish::scriptUndefined();
+                }
                 return Starfish::createScriptValue(
-                    Starfish::createScriptString(result));
+                    Starfish::createScriptString(result.value()));
             }
         }
     }
