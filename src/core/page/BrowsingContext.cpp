@@ -816,6 +816,13 @@ void BrowsingContext::onIdle()
     iterateChildContext([](BrowsingContext* ctx) { ctx->onIdle(); });
 }
 
+void BrowsingContext::moveToWebView(WebView* webView)
+{
+    STARFISH_ASSERT(m_disposed);
+    WebViewHoldable::m_webView = webView;
+    m_webView = webView;
+}
+
 void BrowsingContext::dispose()
 {
     m_disposed = true;

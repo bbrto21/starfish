@@ -369,6 +369,7 @@ WebView::WebView(Starfish* starfish, const char* locale, const char* timezoneID,
     , m_renderer(renderer)
     , m_topLevelBrowsingContext(nullptr)
     , m_scriptEngineInstance(nullptr)
+    , m_createdDocumentsPruneSize(8)
     , m_localStorageNamespace(nullptr)
     , m_sessionStorageNamespace(nullptr)
     , m_historyManager(nullptr)
@@ -539,6 +540,7 @@ void* WebView::operator new(size_t size)
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_scriptEngineGroup));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_topLevelWindowProxy));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_opener));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_createdDocuments));
 
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_localStorageNamespace));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_sessionStorageNamespace));
@@ -950,6 +952,7 @@ void WebView::destroy()
     m_timer->clear(nullptr);
     m_timer->destroy();
 
+    handOverDocuments();
     leaveScriptEngineGroup();
     removeScriptEngineInstance();
     m_topLevelWindowProxy = nullptr;
@@ -976,9 +979,9 @@ void WebView::destroy()
 
     m_renderer->destroy();
 
-    // Script of a window this one opened, or that opened it, can still
-    // reach this object. The memory its members pointed to is freed and
-    // reused, so the collector would keep whatever lives there now.
+    // Nothing should reach this object any more; whatever still does finds
+    // null pointers, not memory freed and reused since, which the collector
+    // would otherwise keep alive.
     memset(static_cast<void*>(this), 0, sizeof(WebView));
 
     clearStack<ELABORATE_CLEAR_STACK_SIZE>();
@@ -1034,6 +1037,63 @@ void WebView::joinScriptEngineGroupOf(WebView* opener)
     }
     m_scriptEngineGroup = opener->m_scriptEngineGroup;
     m_scriptEngineGroup.value()->memberCount++;
+}
+
+void WebView::didCreateDocument(Document* document)
+{
+    auto& documents = m_createdDocuments;
+    if (documents.size() >= m_createdDocumentsPruneSize) {
+        documents.erase(std::remove_if(documents.begin(), documents.end(),
+                                       [](const WeakPointer<Document>& d) {
+                                           return !d.get();
+                                       }),
+                        documents.end());
+        m_createdDocumentsPruneSize = std::max<size_t>(8, documents.size() * 2);
+    }
+    documents.push_back(WeakPointer<Document>(document));
+}
+
+// Script of another view in this view's engine can still hold documents of
+// this one, which stay objects it may use after the window is gone.
+// https://html.spec.whatwg.org/multipage/document-lifecycle.html#destroy-a-document
+// They move to a view of the engine that remains, discarded, as documents
+// a navigation leaves behind stay with their view.
+void WebView::handOverDocuments()
+{
+    Optional<WebView*> heir;
+    if (m_scriptEngineGroup) {
+        for (WebView* view : m_starfish->webViews()) {
+            if (view != this &&
+                view->m_scriptEngineGroup == m_scriptEngineGroup) {
+                heir = view;
+                break;
+            }
+        }
+    }
+    for (auto& weak : m_createdDocuments) {
+        auto document = weak.get();
+        if (!heir || !document) {
+            continue;
+        }
+        Document* doc = document.value();
+        WebView* view = heir.value();
+        doc->fontSelector()->setPlatformFonts(view->platformFontSelector(),
+                                              view->platformFontCache());
+        // A document script makes (DOMParser, createHTMLDocument) shares
+        // the window of the one that made it.
+        Window* window = doc->window();
+        if (window->document() == doc) {
+            window->setWebBase(view);
+            // A context never disposed belonged to a navigation that never
+            // became active; script holds nothing of it.
+            BrowsingContext* context = window->browsingContext();
+            if (context->webView() == this && context->isDisposed()) {
+                context->moveToWebView(view);
+            }
+        }
+        view->didCreateDocument(doc);
+    }
+    m_createdDocuments.clear();
 }
 
 void WebView::leaveScriptEngineGroup()

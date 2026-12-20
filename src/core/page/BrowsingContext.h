@@ -102,6 +102,9 @@ public:
     void pause();
     void resume();
     void dispose();
+    // Moves this disposed context to another view; see
+    // WebView::handOverDocuments().
+    void moveToWebView(WebView* webView);
 
     void setNeedsStyleRecalc()
     {

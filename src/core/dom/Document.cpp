@@ -184,6 +184,7 @@ Document::Document(Window* window, ScriptBindingInstance* scriptBindingInstance,
     , m_webFontResolveVersionForCanvas(0)
     , m_mutationTypes(MutationObserverOptionType::kNone)
 {
+    webView()->didCreateDocument(this);
     setBaseURL(fallbackBaseURL());
     if (Optional<BrowsingContext*> parent =
             browsingContext()->parentBrowsingContext()) {

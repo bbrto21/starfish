@@ -1487,4 +1487,119 @@ TEST_F(WindowOpenTest, CrossOriginWindowIsOnlyPartlyReachable)
                           "w.document.querySelector('p').textContent"));
 }
 
+TEST_F(WindowOpenTest, ClosedWindowStaysSafeToTouch)
+{
+    createOnRequest(m_opener);
+    write("child.html", "<p>child</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.w = window.open('child.html')");
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    closeOnRequest(m_created[0]);
+    spin();
+    m_opener->EvaluateJavaScript(
+        "window.d = w.document; window.f = w.Object;"
+        "window.g = w.setTimeout; w.close()");
+    EXPECT_EQ("true", m_opener->EvaluateJavaScript("String(w.closed)"));
+    spin();
+    EXPECT_EQ(1u, m_containers.size());
+    // What the opener still holds of the closed window must not crash.
+    EXPECT_EQ("true", m_opener->EvaluateJavaScript("String(w.closed)"));
+    m_opener->EvaluateJavaScript(
+        "try { w.document.body.appendChild(w.document.createElement('p')); }"
+        "catch (e) {}"
+        "try { w.location.href; } catch (e) {}"
+        "try { w.location.href = 'child.html'; } catch (e) {}"
+        "try { w.postMessage('x', '*'); } catch (e) {}"
+        "try { w.close(); } catch (e) {}"
+        "try { w.open('child.html'); } catch (e) {}"
+        "try { d.body.innerHTML = '<p>x</p>'; d.body.offsetWidth; }"
+        "catch (e) {}"
+        "try { new f(); } catch (e) {}"
+        "try { g.call(w, () => {}, 0); } catch (e) {}");
+    spin();
+    EXPECT_EQ("alive", m_opener->EvaluateJavaScript("'alive'"));
+    EXPECT_EQ(1u, m_containers.size());
+}
+
+TEST_F(WindowOpenTest, OpenerGoneLeavesTheWindowWithoutOpener)
+{
+    createOnRequest(m_opener);
+    write("child.html", "<p>child</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.open('child.html')");
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    LWE::WebContainer* child = m_created[0];
+    child->EvaluateJavaScript("window.o = window.opener");
+    destroy(m_opener);
+    m_opener = nullptr;
+    spin();
+    EXPECT_EQ("null", child->EvaluateJavaScript("String(window.opener)"));
+    EXPECT_EQ("true", child->EvaluateJavaScript("String(o.closed)"));
+    child->EvaluateJavaScript(
+        "try { o.document.title = 'x'; } catch (e) {}"
+        "try { o.postMessage('x', '*'); } catch (e) {}");
+    // The window keeps working, through navigations too.
+    write("next.html", "<script>window.v = 6 * 7;</script>");
+    child->EvaluateJavaScript("location.href = 'next.html'");
+    spin();
+    EXPECT_EQ("42", child->EvaluateJavaScript("String(window.v)"));
+}
+
+TEST_F(WindowOpenTest, ClosedWindowsDocumentKeepsWorking)
+{
+    createOnRequest(m_opener);
+    write("child.html", "<p id=p>child</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.w = window.open('child.html')");
+    ASSERT_TRUE(spinUntil(m_opener, "w.document.getElementById('p')"));
+    closeOnRequest(m_created[0]);
+    spin();
+    m_opener->EvaluateJavaScript("window.d = w.document; w.close()");
+    spin();
+    ASSERT_EQ(1u, m_containers.size());
+    // A discarded document stays a document: it builds, styles and lays
+    // out, as one a navigation left behind does.
+    // https://html.spec.whatwg.org/multipage/document-lifecycle.html#destroy-a-document
+    EXPECT_EQ("ok 30px",
+              m_opener->EvaluateJavaScript(
+                  "const p = d.getElementById('p');"
+                  "p.appendChild(d.createElement('b')).textContent = 'x';"
+                  "p.style.fontSize = '30px';"
+                  "'ok ' + d.defaultView.getComputedStyle(p).fontSize"));
+    EXPECT_EQ("true", m_opener->EvaluateJavaScript(
+                          "const c = d.createElement('canvas');"
+                          "d.body.appendChild(c);"
+                          "const g = c.getContext('2d'); g.font = '20px serif';"
+                          "g.fillText('x', 1, 20);"
+                          "String(g.measureText('x').width > 0 && "
+                          "d.body.offsetWidth >= 0)"));
+}
+
+TEST_F(WindowOpenTest, EveryWindowGoesWhileTheirObjectsAreHeld)
+{
+    createOnRequest(m_opener);
+    write("child.html", "<p id=p>child</p>");
+    serve(m_opener, "opener.html", "<p>opener</p>");
+    m_opener->EvaluateJavaScript("window.w = window.open('child.html')");
+    ASSERT_TRUE(spinUntil(m_opener, "w.document.getElementById('p')"));
+    LWE::WebContainer* child = m_created[0];
+    child->EvaluateJavaScript("window.o = opener.document.body");
+    m_opener->EvaluateJavaScript("window.c = w.document.body");
+    destroy(child);
+    spin();
+    m_opener->EvaluateJavaScript("c.textContent = 'x'");
+    destroy(m_opener);
+    m_opener = nullptr;
+    spin();
+    // A view of its own engine still runs after both went.
+    LWE::WebContainer* other = create();
+    other->LoadData(
+        "<script>for (let i = 0; i < 50; i++) "
+        "new Array(100000).fill(i); window.ok = 1;</script>");
+    spin();
+    EXPECT_EQ("1", other->EvaluateJavaScript("String(window.ok)"));
+}
+
 } // namespace StarfishShell

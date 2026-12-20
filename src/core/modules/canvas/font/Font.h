@@ -343,6 +343,13 @@ public:
     {
         return m_platformFontCache;
     }
+    // For a document that moves to another view, whose fonts it then uses.
+    void setPlatformFonts(PlatformFontSelector* selector,
+                          PlatformFontCache* cache)
+    {
+        m_platformFontSelector = selector;
+        m_platformFontCache = cache;
+    }
 
     PlatformFontFace* loadLocalWebFont(String* localFontName, char style,
                                        char weight);

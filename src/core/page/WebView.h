@@ -250,6 +250,10 @@ public:
     void ensureScriptEngineInstance();
     void removeScriptEngineInstance();
 
+    // Each document this view makes, for another view to take over when
+    // this one is destroyed; see handOverDocuments().
+    void didCreateDocument(Document* document);
+
     // Puts this view, which has no document yet, in the script engine group
     // of `opener`. See ScriptEngineGroup.
     void joinScriptEngineGroupOf(WebView* opener);
@@ -847,6 +851,7 @@ private:
     ScriptEngineInstance* scriptEngineForNewDocument();
     void releaseScriptEngineInstance(ScriptEngineInstance* engine);
     void leaveScriptEngineGroup();
+    void handOverDocuments();
 
     void navigateSameDocument(ResourceURL* url, HistoryManagerAction type,
                               ReferrerURL* referrerURL);
@@ -860,6 +865,9 @@ private:
     Optional<ScriptEngineGroup*> m_scriptEngineGroup;
     Optional<WindowProxy*> m_topLevelWindowProxy;
     WeakPointer<WebView> m_opener;
+    GCVector<WeakPointer<Document>> m_createdDocuments;
+    // Size at which m_createdDocuments next drops the collected ones.
+    size_t m_createdDocumentsPruneSize;
 
     StorageNamespace* m_localStorageNamespace;
     StorageNamespace* m_sessionStorageNamespace;

@@ -45,6 +45,10 @@ public:
     virtual ExecutionContext* executionContext() const = 0;
 
     DEFINE_GETTER(WebBase*, webBase);
+    void setWebBase(WebBase* webBase)
+    {
+        m_webBase = webBase;
+    }
     DEFINE_GETTER(Id<GlobalScope>, uid);
 
 protected:
