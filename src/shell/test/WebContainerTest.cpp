@@ -1513,6 +1513,27 @@ TEST_F(WindowOpenTest, OpenReturnsTheWindowAndItsOpener)
                           "window.opener = null; String(window.opener)"));
 }
 
+TEST_F(WindowOpenTest, OpenWithoutURLKeepsTheInitialDocument)
+{
+    createOnRequest(m_opener);
+    serve(m_opener, "opener.html", "<title>opener</title>");
+    // With no URL the window stays on its initial about:blank document, so
+    // what the opener writes there is kept and stays reachable.
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+    EXPECT_EQ("about:blank", m_opener->EvaluateJavaScript(
+                                 "window.w = window.open();"
+                                 "w.marker = 'kept';"
+                                 "w.document.body.textContent = 'written';"
+                                 "w.document.URL"));
+    spin();
+    ASSERT_EQ(1u, m_created.size());
+    EXPECT_EQ("about:blank", m_created[0]->GetURL());
+    EXPECT_EQ("kept written true",
+              m_opener->EvaluateJavaScript(
+                  "w.marker + ' ' + w.document.body.textContent + ' ' +"
+                  "(w.opener === window)"));
+}
+
 TEST_F(WindowOpenTest, NoopenerOpensAnUnrelatedWindow)
 {
     createOnRequest(m_opener);
