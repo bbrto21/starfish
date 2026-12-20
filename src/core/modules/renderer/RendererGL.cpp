@@ -324,7 +324,9 @@ public:
 
     virtual bool makeCurrent() override
     {
-        if (m_isDestroyed) {
+        // A view the engine created for a new window has no GL context
+        // until a container adopts it.
+        if (m_isDestroyed || !m_onMakeCurrent) {
             return false;
         }
         m_onMakeCurrent(this);
