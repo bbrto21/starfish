@@ -1241,6 +1241,56 @@ TEST_F(NewWindowTest, OpenerBeingDestroyedOpensNoWindow)
     m_pending.clear();
 }
 
+// --- Adopting ---
+
+// create may adopt another window before it makes its own container.
+TEST_F(NewWindowTest, AdoptInsideCreateOfAnotherAdoption)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.a = window.open('child.html');"
+        "window.b = window.open('child.html')");
+    ASSERT_EQ(2u, m_pending.size());
+    LWE::WebContainer::NewWindowID first = m_pending[0];
+    LWE::WebContainer::NewWindowID second = m_pending[1];
+    bool innerAdopted = false;
+    LWE::WebContainer* outer = nullptr;
+    EXPECT_TRUE(LWE::WebContainer::AdoptNewWindow(first, [&] {
+        innerAdopted = adopt(second);
+        outer = create();
+    }));
+    m_pending.clear();
+    EXPECT_TRUE(innerAdopted);
+    ASSERT_TRUE(outer);
+    EXPECT_TRUE(spinUntil(m_opener, "a.ready && b.ready"));
+    EXPECT_EQ(http("child.html"), outer->GetURL());
+}
+
+// Only the container that took the window reports it adopted: a create
+// that came too late made an ordinary container.
+TEST_F(NewWindowTest, CreateThatLostTheWindowDoesNotAdopt)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('child.html')");
+    ASSERT_EQ(1u, m_pending.size());
+    LWE::WebContainer::NewWindowID id = m_pending[0];
+    bool innerAdopted = false;
+    LWE::WebContainer* late = nullptr;
+    EXPECT_FALSE(LWE::WebContainer::AdoptNewWindow(id, [&] {
+        // Stands for another thread that adopts the window first.
+        innerAdopted = adopt(id);
+        late = create();
+    }));
+    EXPECT_TRUE(innerAdopted);
+    ASSERT_TRUE(late);
+    EXPECT_TRUE(spinUntil(m_opener, "w.ready"));
+    EXPECT_NE(http("child.html"), late->GetURL());
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see
