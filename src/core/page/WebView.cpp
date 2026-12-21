@@ -399,6 +399,7 @@ WebView::WebView(Starfish* starfish, const char* locale, const char* timezoneID,
     , m_holdsFirstLoad(false)
     , m_isClosing(false)
     , m_isInitialAboutBlank(false)
+    , m_isBeingDestroyed(false)
     , m_rootStackingContext(nullptr)
 #ifdef STARFISH_ENABLE_TTS
     , m_tts(new TTS(this))
@@ -865,6 +866,9 @@ bool WebView::cancelAudioDecodesForWindow(Window* window)
 void WebView::destroy()
 {
     STARFISH_LOG_INFO("WebView::destroy");
+    // Scripts of this view can still run below, as handlers of what the
+    // windows destroyed with it had under way. They open no window.
+    m_isBeingDestroyed = true;
     // The windows this view opened that no container adopted go with it.
     if (m_starfish->newWindowRegistry()) {
         m_starfish->newWindowRegistry()->willDestroy(this);
