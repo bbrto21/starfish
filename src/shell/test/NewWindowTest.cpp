@@ -1374,6 +1374,26 @@ TEST_F(NewWindowTest, WindowClosedWhileItIsAdopted)
 
 // --- noopener ---
 
+// The window features have no rel: that is an attribute of links.
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#concept-window-open-features-tokenize
+TEST_F(NewWindowTest, RelIsNotAWindowFeature)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("[object Window]",
+              eval("window.a = window.open('child.html', '', "
+                   "'rel=noopener'); String(a)"));
+    EXPECT_EQ("[object Window]",
+              eval("window.b = window.open('child.html', '', "
+                   "'rel=noreferrer'); String(b)"));
+    ASSERT_EQ(2u, m_requests.size());
+    EXPECT_FALSE(m_requests[0].noopener);
+    EXPECT_FALSE(m_requests[1].noopener);
+    ASSERT_TRUE(spinUntil(m_opener, "a.ready && b.ready"));
+    EXPECT_EQ(http("opener.html"), eval("b.document.referrer"));
+}
+
 // A window opened with noopener that is adopted later loads its URL on
 // its own: it has no opener, and no window can find it by the name it
 // keeps.
