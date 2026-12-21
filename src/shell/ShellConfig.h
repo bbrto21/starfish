@@ -68,7 +68,7 @@
 #endif
 
 // The shells that show the windows pages open.
-#if defined(STARFISH_SHELL_X11)
+#if defined(STARFISH_SHELL_X11) || defined(STARFISH_SHELL_GLIB_HEADLESS)
 #define SHELL_HOST_POPUPS
 #endif
 
