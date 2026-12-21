@@ -163,6 +163,33 @@ TEST(ShellTest, ReplayRecording)
 }
 #endif
 
+#if defined(STARFISH_SHELL_X11)
+// In thread mode pages keep running on the engine's thread while the
+// shell shuts down on its own, so popups can still be opened and closed
+// then. Thread mode is fixed for the lifetime of a process, hence the
+// fresh one; the alarm turns a shutdown that never ends into a failure.
+TEST(ShellPopupDeathTest, ThreadModeExitsWhilePagesOpenPopups)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+        {
+            alarm(30);
+            int result = runShell(
+                { "Starfish",
+                  "data:text/html,<script>const ws = [];"
+                  "(function tick() {"
+                  "  ws.push(open('about:blank'));"
+                  "  if (ws.length > 4) ws.shift().close();"
+                  "  setTimeout(tick, 0);"
+                  "})();</script>",
+                  "--prefer-isolated-thread", "--hide-window",
+                  "--disable-console", "--timeout=1" });
+            exit(result);
+        },
+        ::testing::ExitedWithCode(0), "");
+}
+#endif
+
 TEST(ShellTest, MiniBrowserControls)
 {
     MiniBrowser browser;
