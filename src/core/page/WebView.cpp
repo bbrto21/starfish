@@ -919,6 +919,10 @@ void WebView::destroy()
     if (mainBrowsingContext()) {
         mainBrowsingContext()->dispose();
     }
+    if (m_browsingContextGroup) {
+        // While the windows of this view still tell that they are its own.
+        stopBeingOpener(m_browsingContextGroup.value());
+    }
     if (sharesScriptEngine()) {
         // Destroying the message loop below runs what is still queued, and
         // that can be a script of a view that shares the engine. The
@@ -1135,15 +1139,24 @@ void WebView::leaveBrowsingContextGroup()
         return;
     }
 
-    for (WebView* view : views) {
-        if (view->m_opener &&
-            view->m_opener.value()->window()->webView() == this) {
-            view->m_opener = nullptr;
-        }
-    }
+    stopBeingOpener(group);
     handOverDocuments(views[0]);
     if (m_scriptEngineInstance == group->engine()) {
         m_scriptEngineInstance = nullptr;
+    }
+}
+
+void WebView::stopBeingOpener(BrowsingContextGroup* group)
+{
+    // The opener is a strong reference: left in place, the windows this
+    // view opened would keep its last page for as long as they live. It
+    // must be dropped before the documents of this view move to another
+    // view, which is when they stop naming this view as theirs.
+    for (WebView* view : group->views()) {
+        if (view != this && view->m_opener &&
+            view->m_opener.value()->window()->webView() == this) {
+            view->m_opener = nullptr;
+        }
     }
 }
 

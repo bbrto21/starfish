@@ -854,6 +854,7 @@ private:
     void joinBrowsingContextGroup(BrowsingContextGroup* group);
     void leaveBrowsingContextGroup();
     void leaveBrowsingContextGroupIfAlone();
+    void stopBeingOpener(BrowsingContextGroup* group);
     void handOverDocuments(WebView* heir);
 
     void navigateSameDocument(ResourceURL* url, HistoryManagerAction type,
