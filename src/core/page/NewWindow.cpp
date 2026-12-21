@@ -69,7 +69,7 @@ size_t NewWindowRegistry::waitingWindowCount(WebView* opener)
 {
     size_t count = 0;
     for (Entry* entry : m_entries) {
-        if (entry->opener == opener && !entry->isAdopted) {
+        if (entry->opener == opener && !entry->adopter) {
             count++;
         }
     }
@@ -104,8 +104,8 @@ Optional<WebView*> NewWindowRegistry::open(Window* creator,
     entry->request = request;
     entry->url = url;
     entry->referrer = referrer;
+    entry->adopter = 0;
     entry->isOpening = true;
-    entry->isAdopted = false;
     entry->isAdoptionFinished = false;
     entry->isClosing = false;
     m_entries.push_back(entry);
@@ -154,7 +154,7 @@ void NewWindowRegistry::createView(Entry* entry, Renderer* renderer,
     entry->creator = nullptr;
 }
 
-Optional<WebView*> NewWindowRegistry::adopt(uintptr_t id,
+Optional<WebView*> NewWindowRegistry::adopt(uintptr_t id, uintptr_t adopter,
                                             StarfishRendererType type,
                                             uint32_t width, uint32_t height,
                                             const ScreenInfo& info)
@@ -182,20 +182,21 @@ Optional<WebView*> NewWindowRegistry::adopt(uintptr_t id,
             Renderer::create(entry->opener->starfish(), type, width, height),
             info);
     }
-    entry->isAdopted = true;
+    entry->adopter = adopter;
     return entry->view;
 }
 
 bool NewWindowRegistry::isWaiting(uintptr_t id)
 {
     Optional<Entry*> entry = find(id);
-    return entry && !entry.value()->isAdopted && !entry.value()->isClosing;
+    return entry && !entry.value()->adopter && !entry.value()->isClosing;
 }
 
-Optional<WebView*> NewWindowRegistry::adoptedView(uintptr_t id)
+Optional<WebView*> NewWindowRegistry::adoptedView(uintptr_t id,
+                                                  uintptr_t adopter)
 {
     Optional<Entry*> entry = find(id);
-    if (!entry || !entry.value()->isAdopted ||
+    if (!entry || entry.value()->adopter != adopter ||
         entry.value()->isAdoptionFinished) {
         return {};
     }
@@ -205,7 +206,7 @@ Optional<WebView*> NewWindowRegistry::adoptedView(uintptr_t id)
 void NewWindowRegistry::finishAdoption(uintptr_t id)
 {
     Optional<Entry*> entry = find(id);
-    if (!entry || !entry.value()->isAdopted ||
+    if (!entry || !entry.value()->adopter ||
         entry.value()->isAdoptionFinished) {
         return;
     }
@@ -231,7 +232,7 @@ void NewWindowRegistry::startFirstLoad(Entry* entry)
 void NewWindowRegistry::discard(uintptr_t id)
 {
     Optional<Entry*> entry = find(id);
-    if (!entry || entry.value()->isAdopted) {
+    if (!entry || entry.value()->adopter) {
         return;
     }
     if (entry.value()->view) {
@@ -244,7 +245,7 @@ void NewWindowRegistry::discard(uintptr_t id)
 bool NewWindowRegistry::close(WebView* view)
 {
     Optional<Entry*> entry = find(view);
-    if (!entry || entry.value()->isAdopted) {
+    if (!entry || entry.value()->adopter) {
         return false;
     }
     destroyLater(entry.value());
@@ -294,7 +295,7 @@ void NewWindowRegistry::willDestroy(WebView* view)
             it = m_entries.erase(it);
             continue;
         }
-        if (entry->opener == view && !entry->isAdopted) {
+        if (entry->opener == view && !entry->adopter) {
             // Nothing can show a window whose opener's embedder is gone.
             if (entry->view) {
                 waitingWindows.push_back(entry);

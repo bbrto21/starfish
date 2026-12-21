@@ -155,23 +155,52 @@ static Starfish::ScriptValue nativeCallbackFunction(
     return Starfish::scriptUndefined();
 }
 
-// The window the calling thread is adopting. AdoptNewWindow sets it around
-// its `create`, and the first container that thread creates takes it.
-static thread_local uintptr_t t_adoptingWindow = 0;
+// One AdoptNewWindow call, on the stack of the thread that made it. The
+// first container its `create` makes on that thread takes the window.
+struct Adoption {
+    uintptr_t window;
+    bool isTaken;
+    // The call this one runs inside of, when a `create` adopts a window of
+    // its own.
+    Adoption* outer;
+};
 
-static uintptr_t takeAdoptingWindow()
+static thread_local Adoption* t_adoption = nullptr;
+
+// Makes an adoption the calling thread's current one while `create` runs.
+class AdoptionScope {
+public:
+    explicit AdoptionScope(Adoption* adoption)
+        : m_adoption(adoption)
+    {
+        t_adoption = adoption;
+    }
+    ~AdoptionScope()
+    {
+        t_adoption = m_adoption->outer;
+    }
+
+private:
+    Adoption* m_adoption;
+};
+
+// The adoption a container the calling thread is about to create is for.
+static const Adoption* takeAdoption()
 {
-    uintptr_t window = t_adoptingWindow;
-    t_adoptingWindow = 0;
-    return window;
+    Adoption* adoption = t_adoption;
+    if (!adoption || adoption->isTaken) {
+        return nullptr;
+    }
+    adoption->isTaken = true;
+    return adoption;
 }
 
-// adoptingWindow: what takeAdoptingWindow() gave on the thread that asked
-// for the container.
+// adoption: what takeAdoption() gave on the thread that asked for the
+// container. That thread waits for this call, so it is still on its stack.
 static Starfish::WebView* createStarfishWebViewInstance(
     unsigned width, unsigned height, float devicePixelRatio,
     const char* defaultFontName, const char* locale, const char* timezoneID,
-    uintptr_t adoptingWindow, bool useSwRenderer = false)
+    const Adoption* adoption, bool useSwRenderer = false)
 {
     if (!LWEDelegate::LWE::IsInitialized()) {
         STARFISH_LOG_ERROR(
@@ -202,11 +231,12 @@ static Starfish::WebView* createStarfishWebViewInstance(
     auto type = useSwRenderer && !starfish->isHeadless()
                     ? Starfish::StarfishRendererType::kSoftware
                     : starfish->rendererType();
-    if (adoptingWindow) {
+    if (adoption) {
         // The window keeps the font, locale and timezone it was created
         // with: its documents already use them.
         auto adopted = Starfish::NewWindowRegistry::from(starfish)->adopt(
-            adoptingWindow, type, width, height, info);
+            adoption->window, reinterpret_cast<uintptr_t>(adoption), type,
+            width, height, info);
         if (adopted) {
             return adopted.value();
         }
@@ -515,11 +545,11 @@ WebContainer* WebContainer::CreateWithBuffer(void* buffer, unsigned width,
     STARFISH_RELEASE_ASSERT(timezoneID != nullptr);
 
     WebContainer* newWebContainer = nullptr;
-    uintptr_t adoptingWindow = takeAdoptingWindow();
+    const Adoption* adoption = takeAdoption();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             width, height, scaleFactor, defaultFontName, locale, timezoneID,
-            adoptingWindow, true);
+            adoption, true);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
         newWebContainer->UpdateBuffer(buffer, width, height, stride);
@@ -537,11 +567,11 @@ WebContainer* WebContainer::Create(unsigned width, unsigned height,
     STARFISH_RELEASE_ASSERT(timezoneID != nullptr);
 
     WebContainer* newWebContainer = nullptr;
-    uintptr_t adoptingWindow = takeAdoptingWindow();
+    const Adoption* adoption = takeAdoption();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             width, height, scaleFactor, defaultFontName, locale, timezoneID,
-            adoptingWindow);
+            adoption);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
     });
@@ -603,11 +633,11 @@ WebContainer* WebContainer::CreateGL(const WebContainerArguments& args,
             "paints, create it with CreateHeadless instead");
     }
     WebContainer* newWebContainer = nullptr;
-    uintptr_t adoptingWindow = takeAdoptingWindow();
+    const Adoption* adoption = takeAdoption();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             args.width, args.height, args.devicePixelRatio,
-            args.defaultFontName, args.locale, args.timezoneID, adoptingWindow);
+            args.defaultFontName, args.locale, args.timezoneID, adoption);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
 
@@ -675,12 +705,11 @@ WebContainer* WebContainer::CreateWithPlatformImage(
     const OnFlush& flushCb)
 {
     WebContainer* newWebContainer = nullptr;
-    uintptr_t adoptingWindow = takeAdoptingWindow();
+    const Adoption* adoption = takeAdoption();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             args.width, args.height, args.devicePixelRatio,
-            args.defaultFontName, args.locale, args.timezoneID, adoptingWindow,
-            true);
+            args.defaultFontName, args.locale, args.timezoneID, adoption, true);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
 
@@ -708,11 +737,11 @@ WebContainer* WebContainer::CreateGLWithPlatformImage(
     const OnPrepareImage& prepareImageCb, const OnFlush& flushCb)
 {
     WebContainer* newWebContainer = nullptr;
-    uintptr_t adoptingWindow = takeAdoptingWindow();
+    const Adoption* adoption = takeAdoption();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             args.width, args.height, args.devicePixelRatio,
-            args.defaultFontName, args.locale, args.timezoneID, adoptingWindow);
+            args.defaultFontName, args.locale, args.timezoneID, adoption);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
 
@@ -811,11 +840,11 @@ WebContainer* WebContainer::CreateHeadless(unsigned width, unsigned height,
                                            const char* timezoneID)
 {
     WebContainer* newWebContainer = nullptr;
-    uintptr_t adoptingWindow = takeAdoptingWindow();
+    const Adoption* adoption = takeAdoption();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             width, height, devicePixelRatio, defaultFontName, locale,
-            timezoneID, adoptingWindow);
+            timezoneID, adoption);
         newWebContainer = new (NoGC) WebContainerImpl(webView);
     });
     return newWebContainer;
@@ -1698,14 +1727,18 @@ bool WebContainer::AdoptNewWindow(uintptr_t window,
         return false;
     }
 
-    t_adoptingWindow = window;
-    create();
-    t_adoptingWindow = 0;
+    Adoption adoption = { window, false, t_adoption };
+    {
+        AdoptionScope scope(&adoption);
+        create();
+    }
 
+    // Another thread can have adopted the window meanwhile: only the call
+    // whose container took it starts its first load.
     Starfish::MessageLoop* messageLoop = nullptr;
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
-        auto view =
-            g_starfishInstance->newWindowRegistry()->adoptedView(window);
+        auto view = g_starfishInstance->newWindowRegistry()->adoptedView(
+            window, reinterpret_cast<uintptr_t>(&adoption));
         if (view) {
             messageLoop = view->messageLoop();
         }
@@ -2342,13 +2375,13 @@ LWEDelegate_WebContainer_CreateSoftwareWithRenderTarget(uintptr_t arguments,
     auto& target =
         *reinterpret_cast<Starfish::SoftwareRenderTargetCallbacks*>(callbacks);
     LWEDelegate::WebContainerImpl* instance = nullptr;
-    uintptr_t adoptingWindow = LWEDelegate::takeAdoptingWindow();
+    const LWEDelegate::Adoption* adoption = LWEDelegate::takeAdoption();
     LWEDelegate::ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync(
         [&]() {
             auto* view = LWEDelegate::createStarfishWebViewInstance(
                 args.width, args.height, args.devicePixelRatio,
-                args.defaultFontName, args.locale, args.timezoneID,
-                adoptingWindow, true);
+                args.defaultFontName, args.locale, args.timezoneID, adoption,
+                true);
             instance = new (NoGC) LWEDelegate::WebContainerImpl(view);
             instance->SetSoftwareRenderTargetCallbacks(target);
         });
