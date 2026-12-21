@@ -302,6 +302,32 @@ public:
 
     virtual void SetNeedsFullRepainting() = 0;
 
+    // What a page asked for when it opened a new window. The strings live
+    // until the handler returns.
+    struct NewWindowRequest {
+        const char* url;
+        const char* targetName;
+        bool isPopup;
+        bool isNoOpener;
+        bool hasLeft;
+        bool hasTop;
+        bool hasWidth;
+        bool hasHeight;
+        int left;
+        int top;
+        int width;
+        int height;
+    };
+    virtual void RegisterOnNewWindowHandler(
+        const std::function<bool(WebContainer*, const NewWindowRequest&,
+                                 uintptr_t window)>& cb) = 0;
+    virtual void RegisterOnCloseWindowHandler(
+        const std::function<void(WebContainer*)>& cb) = 0;
+
+    static bool AdoptNewWindow(uintptr_t window,
+                               const std::function<void()>& create);
+    static void DiscardNewWindow(uintptr_t window);
+
 protected:
     WebContainer() = default;
     // use Destroy function instead of using delete operator
@@ -362,6 +388,13 @@ uintptr_t EXPORT_UNMANAGED_API LWEDelegate_WebContainer_CreateHeadless(
     unsigned width, unsigned height, float devicePixelRatio,
     const char* defaultFontName, const char* locale, const char* timezoneID);
 
+// Optional entry points; absent in older implementations.
+// create: const std::function<void()>*
+bool EXPORT_UNMANAGED_API
+LWEDelegate_WebContainer_AdoptNewWindow(uintptr_t window, uintptr_t create);
+void EXPORT_UNMANAGED_API
+LWEDelegate_WebContainer_DiscardNewWindow(uintptr_t window);
+
 typedef struct {
     uintptr_t (*Create)(unsigned, unsigned, float, const char*, const char*,
                         const char*);
@@ -377,6 +410,8 @@ typedef struct {
     uintptr_t (*CreateSoftwareWithRenderTarget)(uintptr_t, uintptr_t);
     bool (*SetCompositorCommandCallbacks)(uintptr_t, uintptr_t);
     void (*SetConsoleMessageCallback)(uintptr_t, uintptr_t);
+    bool (*AdoptNewWindow)(uintptr_t, uintptr_t);
+    void (*DiscardNewWindow)(uintptr_t);
 
 } WebContainerProcTable;
 }
