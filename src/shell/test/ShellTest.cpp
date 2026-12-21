@@ -190,6 +190,58 @@ TEST(ShellPopupDeathTest, ThreadModeExitsWhilePagesOpenPopups)
 }
 #endif
 
+#if defined(STARFISH_SHELL_X11) || defined(STARFISH_SHELL_GLIB_HEADLESS)
+// A headless run has no windows to show, so the windows its pages open
+// are headless too. Fresh processes: the engine's options, thread mode
+// among them, are fixed for the lifetime of one.
+static void openAndClosePopupHeadless(LWE::InitializeOption option)
+{
+    MiniBrowser browser;
+    MiniBrowser::InitOption init;
+    init.geometry = { 0, 0, 320, 240 };
+    init.headless = true;
+    if (!browser.init(init, option | LWE::InitializeOption::Headless)) {
+        exit(2);
+    }
+    auto waitFor = [&browser](const std::string& script,
+                              const std::string& expected) {
+        for (int i = 0; i < 100; i++) {
+            if (browser.evaluateJavaScript(script) == expected) {
+                return true;
+            }
+            browser.runMainLoopWithTimeout(0.05);
+        }
+        return false;
+    };
+    browser.loadURL("data:text/html,<title>opener</title>");
+    if (!waitFor("document.title", "opener")) {
+        exit(3);
+    }
+    // The popup's own script runs: its opener sees the title it sets.
+    browser.evaluateJavaScript(
+        "window.w = open('about:blank', 'p', 'width=200,height=100');"
+        "w && w.eval(\"document.title = 'popup ' + innerWidth\")");
+    if (!waitFor("String(window.w && w.document.title)", "popup 200")) {
+        exit(4);
+    }
+    browser.evaluateJavaScript("w.close()");
+    if (!waitFor("String(w.closed)", "true")) {
+        exit(5);
+    }
+    exit(0);
+}
+
+TEST(ShellPopupDeathTest, HeadlessHostsPopups)
+{
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(openAndClosePopupHeadless(LWE::InitializeOption::None),
+                ::testing::ExitedWithCode(0), "");
+    EXPECT_EXIT(
+        openAndClosePopupHeadless(LWE::InitializeOption::PreferSeparateThread),
+        ::testing::ExitedWithCode(0), "");
+}
+#endif
+
 TEST(ShellTest, MiniBrowserControls)
 {
     MiniBrowser browser;
