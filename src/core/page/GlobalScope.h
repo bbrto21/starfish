@@ -55,6 +55,11 @@ protected:
         m_uid = Id<GlobalScope>::generate();
     }
 
+    void setWebBase(WebBase* webBase)
+    {
+        m_webBase = webBase;
+    }
+
 private:
     WebBase* m_webBase;
     Id<GlobalScope> m_uid;

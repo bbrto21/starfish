@@ -63,8 +63,8 @@
   }
 
   var windowGetters = ['window', 'self', 'frames', 'location', 'length', 'top',
-                       'parent'];
-  var windowMethods = ['postMessage', 'focus', 'blur'];
+                       'parent', 'closed', 'opener'];
+  var windowMethods = ['postMessage', 'focus', 'blur', 'close'];
   var frame = document.createElement('iframe');
 
   // https://html.spec.whatwg.org/multipage/nav-history-apis.html#cross-origin-objects
@@ -96,6 +96,9 @@
       });
       attempt('parent and top are this window', function () {
         return win.parent === window && win.top === window;
+      });
+      attempt('a frame is open and has no opener', function () {
+        return win.closed === false && win.opener === null;
       });
       attempt('length counts the child frames', function () {
         return win.length === 1;
@@ -140,9 +143,8 @@
       attempt('own keys are the allowed names only', function () {
         var keys = Reflect.ownKeys(win);
         return keys[0] === '0' && keys.length === 18 &&
-          windowGetters.concat(windowMethods, 'closed', 'opener', 'close',
-                               'then', Symbol.toStringTag, Symbol.hasInstance,
-                               Symbol.isConcatSpreadable)
+          windowGetters.concat(windowMethods, 'then', Symbol.toStringTag,
+                               Symbol.hasInstance, Symbol.isConcatSpreadable)
             .every(function (key) { return keys.indexOf(key) > 0; });
       });
       attempt('only child frames are enumerable', function () {

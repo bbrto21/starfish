@@ -19,6 +19,7 @@
 #include "core/dom/canvas/webgl/WebGL2RenderingContext.h"
 #include "core/dom/canvas/webgl/WebGLRenderingContext.h"
 #include "core/page/WebBase.h"
+#include "core/page/WebView.h"
 
 namespace Starfish {
 
@@ -136,7 +137,8 @@ Optional<OffscreenRenderingContext> OffscreenCanvas::getContext(
     } else if (contextId->equals("webgl") || contextId->equals("webgl2")) {
         // The WebGL drawing buffer uses the window renderer.
         if (!executionContext()->webBase()->isWebView() ||
-            executionContext()->starfish()->isHeadless()) {
+            executionContext()->starfish()->isHeadless() ||
+            executionContext()->webBase()->asWebView()->awaitsContainer()) {
             return NullOption;
         }
         const ContextMode mode = contextId->equals("webgl")

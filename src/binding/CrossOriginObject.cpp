@@ -104,6 +104,33 @@ static ValueRef* locationSetterFunction(ExecutionStateRef* state,
     return ValueRef::createUndefined();
 }
 
+static ValueRef* closeFunction(ExecutionStateRef* state, ValueRef* thisValue,
+                               size_t argc, ValueRef** argv,
+                               bool isNewExpression)
+{
+    GENERATE_WINDOW();
+    window->close();
+    return ValueRef::createUndefined();
+}
+
+static ValueRef* closedGetterFunction(ExecutionStateRef* state,
+                                      ValueRef* thisValue, size_t argc,
+                                      ValueRef** argv, bool isNewExpression)
+{
+    GENERATE_WINDOW();
+    return ValueRef::create(window->closed());
+}
+
+// The window the engine keeps, not what a page may have put on its own
+// `opener` property.
+static ValueRef* openerGetterFunction(ExecutionStateRef* state,
+                                      ValueRef* thisValue, size_t argc,
+                                      ValueRef** argv, bool isNewExpression)
+{
+    GENERATE_WINDOW();
+    return window->opener();
+}
+
 static ValueRef* focusFunction(ExecutionStateRef* state, ValueRef* thisValue,
                                size_t argc, ValueRef** argv,
                                bool isNewExpression)
@@ -145,8 +172,7 @@ static ValueRef* replaceFunction(ExecutionStateRef* state, ValueRef* thisValue,
 
 struct CrossOriginProperty {
     const char* name;
-    // An operation has `method`, an attribute one or both of the others. A
-    // member this engine does not implement has none and reads as undefined.
+    // An operation has `method`, an attribute one or both of the others.
     ScriptNativeFunctionPointer method;
     size_t length;
     ScriptNativeFunctionPointer getter;
@@ -159,14 +185,14 @@ static const CrossOriginProperty windowProperties[] = {
     { "self", nullptr, 0, windowGetterFunction, nullptr },
     { "location", nullptr, 0, locationWindowGetterFunction,
       locationSetterFunction },
-    { "close", nullptr, 0, nullptr, nullptr },
-    { "closed", nullptr, 0, nullptr, nullptr },
+    { "close", closeFunction, 0, nullptr, nullptr },
+    { "closed", nullptr, 0, closedGetterFunction, nullptr },
     { "focus", focusFunction, 0, nullptr, nullptr },
     { "blur", blurFunction, 0, nullptr, nullptr },
     { "frames", nullptr, 0, windowGetterFunction, nullptr },
     { "length", nullptr, 0, lengthGetterFunction, nullptr },
     { "top", nullptr, 0, topGetterFunction, nullptr },
-    { "opener", nullptr, 0, nullptr, nullptr },
+    { "opener", nullptr, 0, openerGetterFunction, nullptr },
     { "parent", nullptr, 0, parentGetterFunction, nullptr },
     { "postMessage", postMessageWindowFunction, 1, nullptr, nullptr },
 };
@@ -197,11 +223,6 @@ static void defineProperty(ExecutionStateRef* state, ObjectRef* exposed,
             state, key,
             createFunction(state, name, property.method, property.length),
             false, false, true);
-        return;
-    }
-    if (!property.getter && !property.setter) {
-        exposed->defineDataProperty(state, key, ValueRef::createUndefined(),
-                                    false, false, true);
         return;
     }
     ValueRef* getter = ValueRef::createUndefined();

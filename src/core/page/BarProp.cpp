@@ -21,6 +21,9 @@
 #include "Starfish.h"
 #include "core/page/BarProp.h"
 #include "core/dom/Document.h"
+#include "core/page/BrowsingContext.h"
+#include "core/page/WebView.h"
+#include "core/page/Window.h"
 
 namespace Starfish {
 
@@ -35,11 +38,16 @@ ScriptBindingInstance* BarProp::scriptBindingInstance()
     return document()->scriptBindingInstance();
 }
 
-// visible is false only for a popup's bars, and true without a browsing
-// context. The engine never opens popup windows, so it is always true.
+// visible is false only for the bars of a window opened as a popup, and
+// true without a browsing context.
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-barprop-visible
 bool BarProp::visible() const
 {
-    return true;
+    Window* window = document()->window();
+    if (window->document() != document() ||
+        window->browsingContext()->isDisposed()) {
+        return true;
+    }
+    return !window->browsingContext()->webView()->isPopup();
 }
 } // namespace Starfish

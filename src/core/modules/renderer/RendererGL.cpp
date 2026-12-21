@@ -331,7 +331,8 @@ public:
 
     virtual bool makeCurrent() override
     {
-        if (m_isDestroyed) {
+        // The view of a window no container adopted yet has no host.
+        if (m_isDestroyed || !m_onMakeCurrent) {
             return false;
         }
         m_onMakeCurrent(this);

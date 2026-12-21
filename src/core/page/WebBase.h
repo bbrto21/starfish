@@ -57,6 +57,8 @@ enum StarfishPubicWebViewHandlerKind {
     DebuggerShouldInit,
     DebuggerShouldContinueWaiting,
     OnConsoleMessage,
+    OnNewWindow,
+    OnCloseWindow,
 };
 } // namespace Starfish
 

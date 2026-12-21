@@ -49,7 +49,9 @@
 #include "core/modules/message_loop/MessageLoop.h"
 #include "core/modules/message_loop/Timer.h"
 #include "core/page/BrowsingContext.h"
+#include "core/page/BrowsingContextGroup.h"
 #include "core/page/History.h"
+#include "core/page/NewWindow.h"
 #include "core/page/Navigator.h"
 #include "core/page/PageTransitionEvent.h"
 #include "core/page/Location.h"
@@ -149,6 +151,9 @@ Window::Window(BrowsingContext* browsingContext, ResourceURL* url,
         }
     } else {
         m_proxy = new WindowProxy(this);
+        if (!pendingEngine) {
+            useWebViewWindowProxy();
+        }
     }
 
     // TODO: use location to open a new document
@@ -162,7 +167,31 @@ Window::Window(BrowsingContext* browsingContext, ResourceURL* url,
 
 void Window::activatePendingNavigation(ResourceURL* url)
 {
+    useWebViewWindowProxy();
     initializeForActiveDocument(url);
+}
+
+void Window::useWebViewWindowProxy()
+{
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#the-windowproxy-exotic-object
+    // A navigable keeps its WindowProxy across navigations: the other
+    // windows of the group hold it, as opener or as what open() returned.
+    WebView* view = webView();
+    if (!view->browsingContextGroup()) {
+        return;
+    }
+    if (view->windowProxy()) {
+        m_proxy = view->windowProxy().value();
+        m_proxy->updateSource(this);
+    } else {
+        view->setWindowProxy(m_proxy);
+    }
+}
+
+void Window::moveToWebView(WebView* view)
+{
+    setWebBase(view);
+    m_browsingContext->moveToWebView(view);
 }
 
 void Window::discardPendingNavigation()
@@ -383,6 +412,288 @@ WindowProxy* Window::top()
         current = current->parent()->window();
     }
     return current->window();
+}
+
+namespace {
+
+    BrowsingContext* topLevelContextOf(BrowsingContext* context)
+    {
+        while (context->parentBrowsingContext()) {
+            context = context->parentBrowsingContext();
+        }
+        return context;
+    }
+
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#familiar-with
+    bool isFamiliarWith(BrowsingContext* a, BrowsingContext* b, int depth = 0)
+    {
+        WebOrigin* origin = a->document()->webOrigin();
+        if (origin->isSameOrigin(b->document()->webOrigin()) ||
+            topLevelContextOf(a) == b) {
+            return true;
+        }
+        // Two windows can be each other's opener; the walk has to end.
+        if (b->isTopLevelBrowsingContext() && depth < 8) {
+            Optional<WindowProxy*> opener = b->webView()->opener();
+            if (opener && isFamiliarWith(a, opener->window()->browsingContext(),
+                                         depth + 1)) {
+                return true;
+            }
+        }
+        for (BrowsingContext* ancestor = b->parentBrowsingContext(); ancestor;
+             ancestor = ancestor->parentBrowsingContext()) {
+            if (origin->isSameOrigin(ancestor->document()->webOrigin())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // https://url.spec.whatwg.org/#url-matches-about-blank
+    bool matchesAboutBlank(ResourceURL* url)
+    {
+        String* string = url->urlString();
+        return string->equals("about:blank") ||
+               string->startsWith("about:blank?") ||
+               string->startsWith("about:blank#");
+    }
+
+    // The first navigable named name among root and its descendants, in tree
+    // order, that familiar accepts.
+    Optional<BrowsingContext*> findNamedContext(
+        BrowsingContext* root, String* name,
+        const std::function<bool(BrowsingContext*)>& familiar)
+    {
+        if (root->name()->equals(name) && familiar(root)) {
+            return root;
+        }
+        Optional<BrowsingContext*> found;
+        root->iterateChildContext([&](BrowsingContext* child) {
+            if (!found) {
+                found = findNamedContext(child, name, familiar);
+            }
+        });
+        return found;
+    }
+
+} // namespace
+
+Optional<BrowsingContext*> Window::findNavigable(String* name)
+{
+    BrowsingContext* current = m_browsingContext;
+    if (name->isEmpty() || name->equalsIgnoreCase("_self")) {
+        return current;
+    }
+    if (name->equalsIgnoreCase("_parent")) {
+        return current->parentBrowsingContext()
+                   ? current->parentBrowsingContext()
+                   : current;
+    }
+    if (name->equalsIgnoreCase("_top")) {
+        return topLevelContextOf(current);
+    }
+    if (name->equalsIgnoreCase("_blank")) {
+        return {};
+    }
+
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#find-a-navigable-by-target-name
+    // This window's own tree first, from the closest subtree outwards, then
+    // the other windows of the group, the most recently opened first.
+    auto anyContext = [](BrowsingContext*) { return true; };
+    Optional<BrowsingContext*> found =
+        findNamedContext(current, name, anyContext);
+    if (!found) {
+        found = findNamedContext(topLevelContextOf(current), name, anyContext);
+    }
+    if (found || !webView()->browsingContextGroup()) {
+        return found;
+    }
+    auto familiar = [current](BrowsingContext* candidate) {
+        return isFamiliarWith(current, candidate);
+    };
+    auto& views = webView()->browsingContextGroup()->views();
+    for (size_t i = views.size(); i > 0 && !found; i--) {
+        WebView* view = views[i - 1];
+        // A view that is being destroyed is still listed.
+        if (view != webView() && !view->mainBrowsingContext()->isDisposed()) {
+            found =
+                findNamedContext(view->mainBrowsingContext(), name, familiar);
+        }
+    }
+    return found;
+}
+
+Optional<WebView*> Window::openNewWindow(String* target,
+                                         const WindowFeatures& features,
+                                         Optional<ResourceURL*> url,
+                                         ReferrerURL* referrerURL)
+{
+    auto* request = new NewWindowRequest();
+    request->url = url ? url->urlString() : String::emptyString;
+    request->target = target;
+    request->features = features;
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+    // A new window that is to show about:blank is not navigated: it keeps
+    // its initial document, which its opener may fill right away.
+    if (url && matchesAboutBlank(url.value())) {
+        url = nullptr;
+    }
+    Optional<WebView*> view = NewWindowRegistry::from(starfish())
+                                  ->open(this, request, url, referrerURL);
+    if (view && !target->equalsIgnoreCase("_blank")) {
+        view->mainBrowsingContext()->setName(target);
+    }
+    return view;
+}
+
+Optional<WindowProxy*> Window::open(String* url, String* target,
+                                    String* features)
+{
+    // The window of a document that is no longer active, such as a closed
+    // window another window still holds, opens nothing.
+    if (m_browsingContext->isDisposed()) {
+        return {};
+    }
+
+    // The URL is resolved against this window's document, which is the
+    // caller's for all but a call made on another window.
+    Optional<ResourceURL*> urlRecord;
+    if (!url->isEmpty()) {
+        auto* parsed = new ResourceURL(url, document()->baseURL()->urlString());
+        if (!parsed->isValid()) {
+            throw new DOMException(executionContext(),
+                                   DOMException::Code::SYNTAX_ERR);
+        }
+        if (parsed->isFileURL() &&
+            !executionContext()->allowLocalFileAccess(parsed)) {
+            return {};
+        }
+        urlRecord = parsed;
+    }
+    if (target->isEmpty()) {
+        target = String::createASCIIString("_blank");
+    }
+    WindowFeatures windowFeatures = WindowFeatures::parse(features);
+    ReferrerURL* referrerURL = windowFeatures.noreferrer
+                                   ? new ReferrerURL(String::emptyString)
+                                   : new ReferrerURL(document()->documentURI());
+
+    Optional<BrowsingContext*> existing = findNavigable(target);
+    if (!existing) {
+        Optional<WebView*> view =
+            openNewWindow(target, windowFeatures, urlRecord, referrerURL);
+        if (!view || windowFeatures.noopener) {
+            return {};
+        }
+        return view->mainBrowsingContext()->window()->window();
+    }
+
+    BrowsingContext* context = existing.value();
+    if (urlRecord) {
+        context->window()->location()->navigate(urlRecord.value(), referrerURL,
+                                                false);
+    }
+    if (windowFeatures.noopener) {
+        return {};
+    }
+    // The opener of another window becomes this one. A window is not made
+    // its own opener: without a group its WindowProxy does not outlive a
+    // navigation, so the value could not be kept.
+    if (context->isTopLevelBrowsingContext() &&
+        context->webView() != webView()) {
+        context->webView()->setOpener(window());
+    }
+    return context->window()->window();
+}
+
+Window::TargetNavigation Window::navigateTarget(String* target, bool noopener,
+                                                ResourceURL* url,
+                                                ReferrerURL* referrerURL)
+{
+    if (m_browsingContext->isDisposed()) {
+        return TargetNavigation::Handled;
+    }
+    if (url->isFileURL() && !executionContext()->allowLocalFileAccess(url)) {
+        return TargetNavigation::Handled;
+    }
+    Optional<BrowsingContext*> existing = findNavigable(target);
+    if (existing) {
+        existing->window()->location()->navigate(url, referrerURL, true);
+        return TargetNavigation::Handled;
+    }
+    if (!webView()->containsPublicWebViewHandler(OnNewWindow)) {
+        return TargetNavigation::NoNewWindow;
+    }
+    WindowFeatures features;
+    features.noopener = noopener;
+    openNewWindow(target, features, url, referrerURL);
+    return TargetNavigation::Handled;
+}
+
+ScriptValue Window::opener()
+{
+    if (m_browsingContext->isDisposed() ||
+        !m_browsingContext->isTopLevelBrowsingContext()) {
+        return scriptNull();
+    }
+    Optional<WindowProxy*> opener = webView()->opener();
+    return opener ? opener->scriptValue() : scriptNull();
+}
+
+void Window::setOpener(ScriptValue value)
+{
+    if (m_browsingContext->isDisposed()) {
+        return;
+    }
+    if (value->isNull()) {
+        if (m_browsingContext->isTopLevelBrowsingContext()) {
+            webView()->setOpener(nullptr);
+        }
+        return;
+    }
+    // Any other value replaces the attribute on this window alone, and
+    // throws when the page made the attribute impossible to replace
+    // (DefinePropertyOrThrow).
+    auto result = Escargot::Evaluator::execute(
+        m_scriptBindingInstance->scriptContext(),
+        [](Escargot::ExecutionStateRef* state,
+           Escargot::ValueRef* value) -> Escargot::ValueRef* {
+            if (!state->context()->globalObject()->defineDataProperty(
+                    state,
+                    Escargot::ValueRef::create(
+                        Escargot::StringRef::createFromASCII("opener")),
+                    value, true, true, true)) {
+                state->throwException(Escargot::TypeErrorObjectRef::create(
+                    state, Escargot::StringRef::createFromASCII(
+                               "Cannot redefine property: opener")));
+            }
+            return Escargot::ValueRef::createUndefined();
+        },
+        value);
+    if (!result.isSuccessful()) {
+        throwScriptException(m_scriptBindingInstance, result.error.get());
+    }
+}
+
+void Window::close()
+{
+    // Only a top-level window closes, and a script only closes one that a
+    // script opened or that has nothing to go back to.
+    if (m_browsingContext->isDisposed() ||
+        !m_browsingContext->isTopLevelBrowsingContext() ||
+        !webView()->isScriptClosable()) {
+        return;
+    }
+    webView()->close();
+}
+
+bool Window::closed()
+{
+    if (m_browsingContext->isDisposed()) {
+        return true;
+    }
+    return m_browsingContext->isTopLevelBrowsingContext() &&
+           webView()->isClosing();
 }
 
 // https://w3c.github.io/html/browsers.html#dom-window-frameelement
