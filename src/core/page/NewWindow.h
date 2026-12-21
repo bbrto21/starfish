@@ -85,8 +85,8 @@ public:
     // The first load waits for the container, whose handlers and settings
     // must apply to it. A later request replaces the waiting one.
     void holdNavigation(WebView* view, ResourceURL* url, ReferrerURL* referrer);
-    // window.close(): closes the window when no container adopted it.
-    // False for a window that has its container.
+    // window.close() of a window whose first load has not started. False
+    // for any other window: its embedder is asked to close it.
     bool close(WebView* view);
     void willDestroy(WebView* view);
 
@@ -107,6 +107,8 @@ private:
         bool isOpening;
         bool isAdoptionFinished;
         bool isClosing;
+        // A script closed the window while its container was being set up.
+        bool isCloseRequested;
     };
 
     Optional<Entry*> find(uintptr_t id);
