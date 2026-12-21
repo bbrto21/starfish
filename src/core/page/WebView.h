@@ -313,6 +313,8 @@ public:
     {
         m_isClosing = true;
     }
+    // Asks the embedder, which owns the container, to close it.
+    void askEmbedderToClose();
     // destroy() has started. Scripts of the view can still run until its
     // documents are disposed.
     bool isBeingDestroyed() const

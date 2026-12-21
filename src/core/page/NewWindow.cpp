@@ -108,6 +108,7 @@ Optional<WebView*> NewWindowRegistry::open(Window* creator,
     entry->isOpening = true;
     entry->isAdoptionFinished = false;
     entry->isClosing = false;
+    entry->isCloseRequested = false;
     m_entries.push_back(entry);
 
     HandlerParam param = { request, entry->id, false };
@@ -227,6 +228,10 @@ void NewWindowRegistry::startFirstLoad(Entry* entry)
         view->setNeedsFullRepainting();
     }
     view->startFirstLoad(entry->url, entry->referrer);
+    if (entry->isCloseRequested) {
+        // The embedder registered its handlers by now.
+        view->askEmbedderToClose();
+    }
 }
 
 void NewWindowRegistry::discard(uintptr_t id)
@@ -245,8 +250,15 @@ void NewWindowRegistry::discard(uintptr_t id)
 bool NewWindowRegistry::close(WebView* view)
 {
     Optional<Entry*> entry = find(view);
-    if (!entry || entry.value()->adopter) {
+    if (!entry) {
         return false;
+    }
+    if (entry.value()->adopter) {
+        // The embedder is still setting the container up, and may not
+        // have said yet what closes it. It is asked once it is done.
+        entry.value()->isCloseRequested = true;
+        view->setIsClosing();
+        return true;
     }
     destroyLater(entry.value());
     return true;

@@ -1291,6 +1291,31 @@ TEST_F(NewWindowTest, CreateThatLostTheWindowDoesNotAdopt)
     EXPECT_NE(http("child.html"), late->GetURL());
 }
 
+// A script may close the window while its container is being set up,
+// before the embedder said what closes it. The embedder is asked once it
+// is done.
+TEST_F(NewWindowTest, WindowClosedWhileItIsAdopted)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('child.html')");
+    ASSERT_EQ(1u, m_pending.size());
+    EXPECT_TRUE(LWE::WebContainer::AdoptNewWindow(m_pending[0], [&] {
+        LWE::WebContainer* created = create();
+        ASSERT_TRUE(created);
+        eval("w.close()");
+        destroyOnClose(created);
+    }));
+    m_pending.clear();
+    EXPECT_EQ("true", eval("String(w.closed)"));
+    for (int i = 0; i < 100 && m_containers.size() > 1; i++) {
+        spin(0.02);
+    }
+    EXPECT_EQ(1u, m_containers.size());
+    EXPECT_EQ("true", eval("String(w.closed)"));
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see

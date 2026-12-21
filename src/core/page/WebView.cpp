@@ -1290,9 +1290,15 @@ void WebView::close()
         return;
     }
     // The window is closing from now on, although only its embedder can
-    // close it. A handler the embedder registered in this very turn reaches
-    // the view through its message loop, so it is looked up from there.
+    // close it.
     m_isClosing = true;
+    askEmbedderToClose();
+}
+
+void WebView::askEmbedderToClose()
+{
+    // A handler the embedder registered in this very turn reaches the view
+    // through its message loop, so it is looked up from there.
     messageLoop()->addIdler(
         nullptr,
         [](size_t, void* data) {
