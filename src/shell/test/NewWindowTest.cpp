@@ -1,0 +1,1199 @@
+/*
+ * Copyright (c) 2026-present Samsung Electronics Co., Ltd
+ *
+ *  This library is free software; you can redistribute it and/or
+ *  modify it under the terms of the GNU Lesser General Public
+ *  License as published by the Free Software Foundation; either
+ *  version 2.1 of the License, or (at your option) any later version.
+ *
+ *  This library is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ *  Lesser General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Lesser General Public
+ *  License along with this library; if not, write to the Free Software
+ *  Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301
+ *  USA
+ */
+
+// Pages ask the embedder for new windows, and the embedder adopts the
+// window the engine created into a container it makes with any Create
+// function (WebContainer::AdoptNewWindow).
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+
+#include "ShellConfig.h"
+
+#include "gtest/gtest.h"
+
+#include "LWEWebView.h"
+#include "Window.h"
+
+#include <algorithm>
+#include <arpa/inet.h>
+#include <atomic>
+#include <chrono>
+#include <fstream>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <mutex>
+#include <netinet/in.h>
+#include <string>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <thread>
+#include <tuple>
+#include <unistd.h>
+#include <vector>
+
+namespace StarfishShell {
+
+// Defined in WebContainerTest.cpp.
+LWE::WebContainer::WebContainerArguments getWebContainerArgs();
+LWE::WebContainer::RendererGLConfiguration getRendererConfig(Window* window);
+
+namespace {
+
+    const char* kDirectory = "/tmp/starfish_new_window/";
+
+    // Serves the files of kDirectory over HTTP on the loopback interface.
+    // Pages loaded from it share an origin, which file: pages never do, so
+    // an opener can reach into the windows it opened.
+    class LoopbackServer {
+    public:
+        LoopbackServer()
+        {
+            m_socket = socket(AF_INET, SOCK_STREAM, 0);
+            sockaddr_in address = {};
+            address.sin_family = AF_INET;
+            address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            socklen_t length = sizeof(address);
+            if (bind(m_socket, reinterpret_cast<sockaddr*>(&address), length) ||
+                listen(m_socket, 16) ||
+                getsockname(m_socket, reinterpret_cast<sockaddr*>(&address),
+                            &length)) {
+                return;
+            }
+            m_port = ntohs(address.sin_port);
+            m_thread = std::thread([this] { serve(); });
+        }
+
+        ~LoopbackServer()
+        {
+            // Wakes the accept() of serve() with an error.
+            shutdown(m_socket, SHUT_RDWR);
+            if (m_thread.joinable()) {
+                m_thread.join();
+            }
+            close(m_socket);
+        }
+
+        int port() const
+        {
+            return m_port;
+        }
+
+    private:
+        void serve()
+        {
+            for (;;) {
+                int client = accept(m_socket, nullptr, nullptr);
+                if (client < 0) {
+                    return;
+                }
+                char buffer[4096];
+                ssize_t length = recv(client, buffer, sizeof(buffer), 0);
+                // "GET /<path>[?<query>] HTTP/1.1"
+                std::string request(buffer, length > 0 ? length : 0);
+                size_t start = request.find(' ');
+                size_t end = request.find_first_of(" ?", start + 1);
+                std::string path =
+                    start != std::string::npos && end != std::string::npos
+                        ? request.substr(start + 1, end - start - 1)
+                        : "/";
+                std::ifstream file(std::string(kDirectory) + path);
+                std::string body((std::istreambuf_iterator<char>(file)),
+                                 std::istreambuf_iterator<char>());
+                std::string response =
+                    std::string("HTTP/1.1 ") +
+                    (file ? "200 OK" : "404 Not Found") +
+                    "\r\nContent-Type: text/html\r\nCache-Control: no-store"
+                    "\r\nContent-Length: " +
+                    std::to_string(body.size()) +
+                    "\r\nConnection: close\r\n\r\n" + body;
+                send(client, response.data(), response.size(), MSG_NOSIGNAL);
+                close(client);
+            }
+        }
+
+        int m_socket = -1;
+        int m_port = 0;
+        std::thread m_thread;
+    };
+
+    void write(const std::string& path, const std::string& html)
+    {
+        std::ofstream(std::string(kDirectory) + path) << html;
+    }
+
+    // Resident memory of this process, in KB.
+    size_t residentKB()
+    {
+        std::ifstream statm("/proc/self/statm");
+        size_t size = 0, resident = 0;
+        statm >> size >> resident;
+        return resident * (sysconf(_SC_PAGESIZE) / 1024);
+    }
+
+    // What the handler was asked. The request is valid only during the
+    // handler, so the test keeps a copy.
+    struct Request {
+        std::string url;
+        std::string name;
+        bool popup = false;
+        bool noopener = false;
+        bool hasLeft = false, hasTop = false, hasWidth = false,
+             hasHeight = false;
+        int left = 0, top = 0, width = 0, height = 0;
+
+        explicit Request(const LWE::WindowOpenRequest& request)
+            : url(request.GetURL())
+            , name(request.GetTargetName())
+            , popup(request.IsPopup())
+            , noopener(request.IsNoOpener())
+        {
+            hasLeft = request.GetLeft(left);
+            hasTop = request.GetTop(top);
+            hasWidth = request.GetWidth(width);
+            hasHeight = request.GetHeight(height);
+        }
+    };
+
+    // What the new window handler of a test does with a request.
+    enum class Answer {
+        Refuse,     // returns false
+        AdoptNow,   // adopts inside the handler, then returns true
+        AdoptLater, // returns true; the test adopts or discards later
+    };
+
+} // namespace
+
+// One GL opener on a loopback HTTP origin, in the default (single thread)
+// mode, where the new window handler runs on the thread that called into
+// the engine.
+class NewWindowTest : public ::testing::Test {
+protected:
+    void SetUp() override
+    {
+        mkdir(kDirectory, 0700);
+        LWE::LWE::Initialize(kDirectory);
+        m_window = Window::create();
+        m_window->setInitHint(HINT_VISIBLE, 0);
+        m_window->init("Starfish", 800, 600);
+        m_server.reset(new LoopbackServer());
+        ASSERT_NE(0, m_server->port());
+        m_opener = create();
+        ASSERT_TRUE(m_opener);
+    }
+
+    void TearDown() override
+    {
+        for (LWE::WebContainer::NewWindowID id : m_pending) {
+            LWE::WebContainer::DiscardNewWindow(id);
+        }
+        m_pending.clear();
+        // Popups first: the opener holds the group they belong to.
+        while (!m_containers.empty()) {
+            destroy(m_containers.back());
+        }
+        spin(0.1);
+        delete m_window;
+        m_window = nullptr;
+        LWE::LWE::Finalize();
+        m_server.reset();
+    }
+
+    LWE::WebContainer* create(const LWE::WebContainer::WebContainerArguments&
+                                  args = getWebContainerArgs())
+    {
+        LWE::WebContainer* container =
+            LWE::WebContainer::CreateGL(args, getRendererConfig(m_window));
+        if (container) {
+            m_containers.push_back(container);
+        }
+        return container;
+    }
+
+    void destroy(LWE::WebContainer* container)
+    {
+        auto it =
+            std::find(m_containers.begin(), m_containers.end(), container);
+        ASSERT_NE(m_containers.end(), it);
+        m_containers.erase(it);
+        if (container == m_opener) {
+            m_opener = nullptr;
+        }
+        container->Destroy();
+    }
+
+    // The container a window was adopted into is destroyed when its page
+    // calls window.close(), as an embedder usually does.
+    void destroyOnClose(LWE::WebContainer* container)
+    {
+        container->RegisterOnCloseWindowHandler(
+            [this](LWE::WebContainer* closing) { destroy(closing); });
+    }
+
+    // Answers every request of the opener with `answer`. With AdoptNow,
+    // `setUp` runs on each adopted container inside create, before its
+    // first load.
+    void answer(Answer answer,
+                std::function<void(LWE::WebContainer*)> setUp = nullptr)
+    {
+        m_opener->RegisterOnNewWindowHandler(
+            [this, answer, setUp](LWE::WebContainer* opener,
+                                  const LWE::WindowOpenRequest& request,
+                                  LWE::WebContainer::NewWindowID id) {
+                EXPECT_EQ(m_opener, opener);
+                m_requests.emplace_back(request);
+                m_ids.push_back(id);
+                switch (answer) {
+                case Answer::Refuse:
+                    return false;
+                case Answer::AdoptNow:
+                    EXPECT_TRUE(adopt(id, setUp));
+                    return true;
+                case Answer::AdoptLater:
+                    m_pending.push_back(id);
+                    return true;
+                }
+                return false;
+            });
+        // Handler registration may be queued like the other handlers.
+        spin(0.1);
+    }
+
+    // Adopts `id` into a new GL container; `setUp` runs on it before its
+    // first load. The container is destroyed when its page closes it.
+    bool adopt(LWE::WebContainer::NewWindowID id,
+               std::function<void(LWE::WebContainer*)> setUp = nullptr,
+               const LWE::WebContainer::WebContainerArguments& args =
+                   getWebContainerArgs())
+    {
+        LWE::WebContainer* created = nullptr;
+        bool adopted = LWE::WebContainer::AdoptNewWindow(id, [&] {
+            created = create(args);
+            ASSERT_TRUE(created);
+            destroyOnClose(created);
+            if (setUp) {
+                setUp(created);
+            }
+        });
+        m_pending.erase(std::remove(m_pending.begin(), m_pending.end(), id),
+                        m_pending.end());
+        if (adopted) {
+            m_adopted.push_back(created);
+        }
+        return adopted;
+    }
+
+    std::string http(const std::string& path)
+    {
+        return "http://127.0.0.1:" + std::to_string(m_server->port()) + "/" +
+               path;
+    }
+
+    // Loads `path`, served with `html`, into the opener and waits for it.
+    void serveOpener(const std::string& html)
+    {
+        write("opener.html", html);
+        m_opener->LoadURL(http("opener.html"));
+        ASSERT_TRUE(spinUntil(m_opener,
+                              "document.readyState == 'complete' "
+                              "&& location.pathname == "
+                              "'/opener.html'"));
+    }
+
+    std::string eval(const std::string& script)
+    {
+        return m_opener->EvaluateJavaScript(script);
+    }
+
+    void spin(double seconds = 0.5)
+    {
+        m_window->appLoop()->start(seconds);
+    }
+
+    // Runs the loop until `condition` holds in `container`'s page.
+    bool spinUntil(LWE::WebContainer* container, const std::string& condition,
+                   double seconds = 10)
+    {
+        auto end = std::chrono::steady_clock::now() +
+                   std::chrono::duration<double>(seconds);
+        for (;;) {
+            if (container->EvaluateJavaScript(
+                    "(function() { try { return String(!!(" + condition +
+                    ")); } catch (e) { return 'false'; } })()") == "true") {
+                return true;
+            }
+            if (std::chrono::steady_clock::now() >= end) {
+                return false;
+            }
+            spin(0.02);
+        }
+    }
+
+    Window* m_window = nullptr;
+    std::unique_ptr<LoopbackServer> m_server;
+    LWE::WebContainer* m_opener = nullptr;
+    // Every container alive, the opener first.
+    std::vector<LWE::WebContainer*> m_containers;
+    // Containers that adopted a window, in order.
+    std::vector<LWE::WebContainer*> m_adopted;
+    std::vector<Request> m_requests;
+    std::vector<LWE::WebContainer::NewWindowID> m_ids;
+    // Windows the handler left for later that are not adopted or
+    // discarded yet.
+    std::vector<LWE::WebContainer::NewWindowID> m_pending;
+};
+
+// --- Refusing ---
+
+// Without a handler the user agent creates no navigable: window.open()
+// returns null, and a link or form whose target names no window navigates
+// the container itself (the rules for choosing a navigable allow the
+// current one).
+TEST_F(NewWindowTest, WithoutHandlerOpenReturnsNull)
+{
+    write("child.html", "<p>child</p>");
+    serveOpener("<a target=_blank href=child.html>a</a>");
+    EXPECT_EQ("null", eval("String(window.open('child.html', 'c'))"));
+    EXPECT_EQ("null", eval("String(window.open())"));
+    spin();
+    EXPECT_EQ(1u, m_containers.size());
+    EXPECT_EQ(http("opener.html"), m_opener->GetURL());
+
+    eval("document.links[0].click()");
+    EXPECT_TRUE(spinUntil(m_opener, "location.pathname == '/child.html'"));
+}
+
+TEST_F(NewWindowTest, RefusingHandlerMakesOpenReturnNull)
+{
+    answer(Answer::Refuse);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("null", eval("String(window.open('child.html'))"));
+    ASSERT_EQ(1u, m_requests.size());
+    EXPECT_EQ(http("child.html"), m_requests[0].url);
+    spin();
+    EXPECT_EQ(1u, m_containers.size());
+    EXPECT_EQ(http("opener.html"), m_opener->GetURL());
+}
+
+// A URL that does not parse throws before any window is asked for.
+TEST_F(NewWindowTest, InvalidURLThrowsWithoutAsking)
+{
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("SyntaxError", eval("try { window.open('http://a:99999') } "
+                                  "catch (e) { e.name }"));
+    EXPECT_EQ(0u, m_requests.size());
+}
+
+// --- The request ---
+
+TEST_F(NewWindowTest, RequestCarriesTargetAndFeatures)
+{
+    answer(Answer::Refuse);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.open('child.html', 'c1', "
+        "'popup,left=10,top=20,width=300,height=200')");
+    eval("window.open()");
+    eval("window.open('', '', 'width=abc')");
+    ASSERT_EQ(3u, m_requests.size());
+
+    const Request& full = m_requests[0];
+    EXPECT_EQ(http("child.html"), full.url);
+    EXPECT_EQ("c1", full.name);
+    EXPECT_TRUE(full.popup);
+    EXPECT_FALSE(full.noopener);
+    EXPECT_TRUE(full.hasLeft);
+    EXPECT_EQ(10, full.left);
+    EXPECT_TRUE(full.hasTop);
+    EXPECT_EQ(20, full.top);
+    EXPECT_TRUE(full.hasWidth);
+    EXPECT_EQ(300, full.width);
+    EXPECT_TRUE(full.hasHeight);
+    EXPECT_EQ(200, full.height);
+
+    const Request& bare = m_requests[1];
+    EXPECT_EQ("", bare.url);
+    EXPECT_EQ("_blank", bare.name);
+    EXPECT_FALSE(bare.popup);
+    EXPECT_FALSE(bare.hasLeft);
+    EXPECT_FALSE(bare.hasTop);
+    EXPECT_FALSE(bare.hasWidth);
+    EXPECT_FALSE(bare.hasHeight);
+
+    EXPECT_FALSE(m_requests[2].hasWidth);
+}
+
+// noopener and noreferrer are removed from the features before the popup
+// check, so on their own they ask for no popup; window.open() returns null
+// for them even though a window opens.
+TEST_F(NewWindowTest, NoopenerOpensAWindowButReturnsNull)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("null",
+              eval("String(window.open('child.html', '', 'noopener'))"));
+    ASSERT_EQ(1u, m_requests.size());
+    EXPECT_TRUE(m_requests[0].noopener);
+    EXPECT_FALSE(m_requests[0].popup);
+    ASSERT_EQ(1u, m_adopted.size());
+    EXPECT_TRUE(spinUntil(m_adopted[0], "window.ready"));
+    EXPECT_EQ("null", m_adopted[0]->EvaluateJavaScript("String(opener)"));
+}
+
+// <a target=_blank> implies noopener unless rel=opener says otherwise.
+TEST_F(NewWindowTest, BlankTargetLinksAndFormsAskTheHandler)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener(
+        "<a target=_blank href=child.html>a</a>"
+        "<a target=_blank rel=opener href=child.html>b</a>"
+        "<form target=named action=child.html></form>");
+    eval("document.links[0].click()");
+    eval("document.links[1].click()");
+    eval("document.forms[0].submit()");
+    spin();
+    ASSERT_EQ(3u, m_requests.size());
+    EXPECT_EQ(http("child.html"), m_requests[0].url);
+    EXPECT_EQ("_blank", m_requests[0].name);
+    EXPECT_TRUE(m_requests[0].noopener);
+    EXPECT_FALSE(m_requests[1].noopener);
+    EXPECT_EQ("named", m_requests[2].name);
+    ASSERT_EQ(3u, m_adopted.size());
+    for (LWE::WebContainer* adopted : m_adopted) {
+        EXPECT_TRUE(spinUntil(adopted, "window.ready"));
+    }
+    EXPECT_EQ("null", m_adopted[0]->EvaluateJavaScript("String(opener)"));
+    EXPECT_EQ("true",
+              m_adopted[1]->EvaluateJavaScript("String(opener !== null)"));
+    EXPECT_EQ(http("opener.html"), m_opener->GetURL());
+}
+
+// --- Adopting inside the handler ---
+
+// The embedder adopts at once, as on an embedder whose UI runs on the
+// engine's thread: window.open() returns with a container attached.
+TEST_F(NewWindowTest, AdoptInsideHandler)
+{
+    write("child.html",
+          "<title>child</title>"
+          "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("[object Window]",
+              eval("window.w = window.open('child.html'); String(w)"));
+    ASSERT_EQ(1u, m_adopted.size());
+    EXPECT_EQ("false", eval("String(w.closed)"));
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    EXPECT_EQ("child", eval("w.document.title"));
+    EXPECT_EQ("true", eval("String(w.opener === window)"));
+    EXPECT_EQ(http("child.html"), m_adopted[0]->GetURL());
+    EXPECT_EQ("true",
+              m_adopted[0]->EvaluateJavaScript("String(opener !== null)"));
+}
+
+// --- Adopting later ---
+
+// The first load waits for adoption, so what create gives the container
+// (handlers, JavaScript interfaces, settings) applies to it from the start.
+TEST_F(NewWindowTest, FirstLoadStartsWhenCreateReturns)
+{
+    write("child.html",
+          "<script>window.ready = true;"
+          "window.ua = navigator.userAgent;"
+          "window.echoed = window.embedder ? embedder.echo('first') : '';"
+          "</script>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("[object Window]",
+              eval("window.w = window.open('child.html'); String(w)"));
+    ASSERT_EQ(1u, m_pending.size());
+
+    // Pending: an empty initial document the opener can already reach,
+    // and no load of child.html.
+    spin(1);
+    EXPECT_EQ("false", eval("String(w.closed)"));
+    EXPECT_EQ("about:blank", eval("w.location.href"));
+    EXPECT_EQ("undefined", eval("String(w.ready)"));
+
+    std::vector<std::string> started;
+    std::vector<std::string> echoed;
+    ASSERT_TRUE(adopt(m_pending[0], [&](LWE::WebContainer* created) {
+        created->RegisterOnPageStartedHandler(
+            [&started](LWE::WebContainer*, const std::string& url) {
+                started.push_back(url);
+            });
+        created->AddJavaScriptInterface("embedder", "echo",
+                                        [&echoed](const std::string& value) {
+                                            echoed.push_back(value);
+                                            return value;
+                                        });
+        created->SetUserAgentString("NewWindowTest/1.0");
+    }));
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    ASSERT_FALSE(started.empty());
+    EXPECT_EQ(http("child.html"), started[0]);
+    EXPECT_EQ("first", eval("w.echoed"));
+    ASSERT_EQ(1u, echoed.size());
+    EXPECT_EQ("NewWindowTest/1.0", eval("w.ua"));
+}
+
+// create can make the container with other arguments; the adopted window
+// takes their size, and keeps the opener's locale and time zone.
+TEST_F(NewWindowTest, AdoptedWindowTakesSizeAndKeepsOpenersLocale)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('child.html')");
+    ASSERT_EQ(1u, m_pending.size());
+
+    LWE::WebContainer::WebContainerArguments args = getWebContainerArgs();
+    args.width = 400;
+    args.height = 300;
+    args.locale = "en-US";
+    args.timezoneID = "UTC";
+    ASSERT_TRUE(adopt(m_pending[0], nullptr, args));
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    EXPECT_EQ("400", eval("String(w.innerWidth)"));
+    EXPECT_EQ("300", eval("String(w.innerHeight)"));
+    EXPECT_EQ(eval("navigator.language"), eval("w.navigator.language"));
+    EXPECT_EQ(eval("String(new Date(0).getTimezoneOffset())"),
+              eval("String(new w.Date(0).getTimezoneOffset())"));
+}
+
+// create that makes no container adopts nothing; the window stays pending
+// and a later call can still adopt it.
+TEST_F(NewWindowTest, CreateWithoutContainerLeavesWindowPending)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('child.html')");
+    ASSERT_EQ(1u, m_pending.size());
+    LWE::WebContainer::NewWindowID id = m_pending[0];
+
+    bool ran = false;
+    EXPECT_FALSE(LWE::WebContainer::AdoptNewWindow(id, [&] { ran = true; }));
+    EXPECT_TRUE(ran);
+    spin();
+    EXPECT_EQ("false", eval("String(w.closed)"));
+    EXPECT_EQ("undefined", eval("String(w.ready)"));
+
+    EXPECT_TRUE(adopt(id));
+    EXPECT_TRUE(spinUntil(m_opener, "w.ready"));
+}
+
+// --- A pending window goes away ---
+
+class NewWindowGoneTest : public NewWindowTest {
+protected:
+    // Opens a pending window held by the opener as `w`.
+    LWE::WebContainer::NewWindowID openPending()
+    {
+        eval("window.w = window.open('child.html')");
+        EXPECT_EQ(1u, m_pending.size());
+        return m_pending.empty() ? 0 : m_pending[0];
+    }
+
+    // The window cannot be adopted any more, and create does not run.
+    void expectGone(LWE::WebContainer::NewWindowID id)
+    {
+        bool ran = false;
+        EXPECT_FALSE(
+            LWE::WebContainer::AdoptNewWindow(id, [&] { ran = true; }));
+        EXPECT_FALSE(ran);
+        m_pending.erase(std::remove(m_pending.begin(), m_pending.end(), id),
+                        m_pending.end());
+    }
+
+    void SetUp() override
+    {
+        NewWindowTest::SetUp();
+        write("child.html", "<script>window.ready = true;</script>");
+        answer(Answer::AdoptLater);
+        serveOpener("<p>opener</p>");
+    }
+};
+
+TEST_F(NewWindowGoneTest, Discarded)
+{
+    LWE::WebContainer::NewWindowID id = openPending();
+    LWE::WebContainer::DiscardNewWindow(id);
+    EXPECT_EQ("true", eval("String(w.closed)"));
+    spin();
+    EXPECT_EQ("true", eval("String(w.closed)"));
+    expectGone(id);
+}
+
+TEST_F(NewWindowGoneTest, ClosedByScript)
+{
+    LWE::WebContainer::NewWindowID id = openPending();
+    eval("w.close()");
+    // closed is true as soon as close() returns.
+    EXPECT_EQ("true", eval("String(w.closed)"));
+    spin();
+    expectGone(id);
+}
+
+TEST_F(NewWindowGoneTest, ClosedByItsOwnScript)
+{
+    LWE::WebContainer::NewWindowID id = openPending();
+    // A script-opened window may close itself, also while pending.
+    eval("w.eval('window.close()')");
+    spin();
+    EXPECT_EQ("true", eval("String(w.closed)"));
+    expectGone(id);
+}
+
+TEST_F(NewWindowGoneTest, OpenerDestroyed)
+{
+    LWE::WebContainer::NewWindowID id = openPending();
+    destroy(m_opener);
+    spin();
+    expectGone(id);
+}
+
+TEST_F(NewWindowGoneTest, OpenerNavigatedAway)
+{
+    LWE::WebContainer::NewWindowID id = openPending();
+    write("next.html", "<p>next</p>");
+    // The window outlives the document that opened it; only its opener
+    // relation to the next document is gone.
+    m_opener->LoadURL(http("next.html"));
+    ASSERT_TRUE(spinUntil(m_opener, "location.pathname == '/next.html'"));
+    EXPECT_TRUE(adopt(id));
+    ASSERT_EQ(1u, m_adopted.size());
+    EXPECT_TRUE(spinUntil(m_adopted[0], "window.ready"));
+}
+
+// Ids are never reused: a gone window's id does not reach a later window.
+TEST_F(NewWindowGoneTest, IdsAreNotReused)
+{
+    LWE::WebContainer::NewWindowID first = openPending();
+    LWE::WebContainer::DiscardNewWindow(first);
+    m_pending.clear();
+    spin();
+    LWE::WebContainer::NewWindowID second = openPending();
+    EXPECT_NE(first, second);
+    expectGone(first);
+    EXPECT_EQ("false", eval("String(w.closed)"));
+    EXPECT_TRUE(adopt(second));
+}
+
+// --- Limit on pending windows ---
+
+// The count of pending windows per opener is bounded; past the bound
+// window.open() returns null. The bound itself is not part of the API.
+TEST_F(NewWindowTest, PendingWindowsAreBounded)
+{
+    // Pending windows cost about 0.5 MB each; this many must be refused
+    // well before memory runs short.
+    const int kAttempts = 100;
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    int opened = 0;
+    for (int i = 0; i < kAttempts; i++) {
+        if (eval("String(window.open('') !== null)") != "true") {
+            break;
+        }
+        opened++;
+    }
+    EXPECT_GE(opened, 1);
+    EXPECT_LT(opened, kAttempts);
+    EXPECT_EQ(static_cast<size_t>(opened), m_pending.size());
+
+    // Adopting one frees a place.
+    ASSERT_TRUE(adopt(m_pending[0]));
+    EXPECT_EQ("true", eval("String(window.open('') !== null)"));
+}
+
+// --- Opening without a URL ---
+
+// With no URL, or about:blank, the new window keeps its initial
+// about:blank document: there is no navigation that could replace what
+// the opener writes into it, before or after adoption.
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+class NewWindowWithoutURLTest
+    : public NewWindowTest,
+      public ::testing::WithParamInterface<std::tuple<Answer, const char*>> {};
+
+TEST_P(NewWindowWithoutURLTest, KeepsWhatTheOpenerWrote)
+{
+    Answer when = std::get<0>(GetParam());
+    std::string open = std::get<1>(GetParam());
+    answer(when);
+    serveOpener("<p>opener</p>");
+    eval("window.w = " + open +
+         ";"
+         "w.document.title = 'written';"
+         "w.document.body.innerHTML = '<p id=mark>mark</p>'");
+    EXPECT_EQ("written", eval("w.document.title"));
+    if (when == Answer::AdoptLater) {
+        spin();
+        ASSERT_EQ(1u, m_pending.size());
+        ASSERT_TRUE(adopt(m_pending[0]));
+    }
+    ASSERT_EQ(1u, m_adopted.size());
+    spin(1);
+    EXPECT_EQ("false", eval("String(w.closed)"));
+    EXPECT_EQ("about:blank", eval("w.location.href"));
+    EXPECT_EQ("written", eval("w.document.title"));
+    EXPECT_EQ("mark", eval("w.document.getElementById('mark').textContent"));
+    EXPECT_EQ("written", m_adopted[0]->GetTitle());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    , NewWindowWithoutURLTest,
+    ::testing::Combine(::testing::Values(Answer::AdoptNow, Answer::AdoptLater),
+                       ::testing::Values("window.open()",
+                                         "window.open('about:blank')")));
+
+// --- Closed windows ---
+
+// A closed window has no navigable left, but script may still hold its
+// WindowProxy, Document and functions.
+class ClosedWindowTest : public NewWindowTest,
+                         public ::testing::WithParamInterface<const char*> {
+protected:
+    // Opens child.html as `w`, holds pieces of it, and closes it the way
+    // the parameter names. The adopted container is destroyed by then.
+    void openAndClose()
+    {
+        write("child.html",
+              "<title>child</title><p>child</p>"
+              "<form action='next.html'></form><a href='next.html'>a</a>"
+              "<script>window.ready = true;"
+              "window.navigateOpener = () => { opener.location.href = "
+              "'next.html'; };</script>");
+        write("next.html", "<p>next</p>");
+        answer(Answer::AdoptNow);
+        serveOpener("<p>opener</p>");
+        eval("window.w = window.open('child.html')");
+        ASSERT_EQ(1u, m_adopted.size());
+        ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+        eval(
+            "window.d = w.document; window.l = w.location;"
+            "window.f = w.Object; window.g = w.setTimeout;"
+            "window.n = w.navigateOpener");
+
+        std::string how = GetParam();
+        if (how == "script") {
+            eval("w.close()");
+        } else if (how == "self") {
+            eval("w.eval('window.close()')");
+        } else { // the embedder destroys the container on its own
+            destroy(m_adopted[0]);
+        }
+        spin();
+        ASSERT_EQ(1u, m_containers.size());
+        ASSERT_EQ("true", eval("String(w.closed)"));
+    }
+};
+
+TEST_P(ClosedWindowTest, IsSafeToTouch)
+{
+    ASSERT_NO_FATAL_FAILURE(openAndClose());
+    const char* touches[] = {
+        "w.document.body.appendChild(w.document.createElement('p'))",
+        "d.body.innerHTML = '<p>x</p>'; d.body.offsetWidth",
+        "d.body.getBoundingClientRect()",
+        "d.querySelector('p').scrollIntoView()",
+        "w.getComputedStyle(d.body).color",
+        "d.title = 'x'; d.title",
+        "w.location.href",
+        "w.postMessage('x', '*')",
+        "w.close()",
+        "w.open('child.html')",
+        "w.frames.length + w.length",
+        "w.localStorage && w.localStorage.length",
+        "new f()",
+        "g.call(w, () => {}, 0)",
+        "w.requestAnimationFrame(() => {})",
+        "new w.XMLHttpRequest().open('GET', 'next.html')",
+    };
+    for (const char* touch : touches) {
+        SCOPED_TRACE(touch);
+        eval(std::string("try { ") + touch + " } catch (e) {}");
+        spin(0.05);
+        EXPECT_EQ("alive", eval("'alive'"));
+    }
+    spin();
+    EXPECT_EQ(1u, m_containers.size());
+    EXPECT_EQ("true", eval("String(w.closed)"));
+}
+
+// Nothing a closed window still holds may navigate the window that held
+// it or open a window.
+// https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
+TEST_P(ClosedWindowTest, CannotNavigateItsOpener)
+{
+    ASSERT_NO_FATAL_FAILURE(openAndClose());
+    size_t requests = m_requests.size();
+    eval("window.mark = 1");
+    const char* navigations[] = {
+        "l.reload()",
+        "l.href = 'next.html'",
+        "l.replace('next.html')",
+        "l.assign('next.html')",
+        "d.forms[0].submit()",
+        "d.links[0].click()",
+        "d.links[0].target = '_blank'; d.links[0].click()",
+        "d.forms[0].target = '_blank'; d.forms[0].submit()",
+        "n()",
+        "w.open('next.html', '_self')",
+    };
+    for (const char* navigation : navigations) {
+        SCOPED_TRACE(navigation);
+        eval(std::string("try { ") + navigation + " } catch (e) {}");
+        spin();
+        EXPECT_EQ(http("opener.html"), m_opener->GetURL());
+        EXPECT_EQ("1", eval("String(window.mark)"));
+    }
+    EXPECT_EQ(requests, m_requests.size());
+    EXPECT_EQ(1u, m_containers.size());
+}
+
+INSTANTIATE_TEST_SUITE_P(, ClosedWindowTest,
+                         ::testing::Values("script", "self", "embedder"));
+
+// A pending window that was never adopted is just as safe to touch.
+TEST_F(NewWindowTest, DiscardedWindowIsSafeToTouch)
+{
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.w = window.open(); window.d = w.document;"
+        "d.body.innerHTML = '<p>x</p>'");
+    ASSERT_EQ(1u, m_pending.size());
+    LWE::WebContainer::DiscardNewWindow(m_pending[0]);
+    m_pending.clear();
+    spin();
+    ASSERT_EQ("true", eval("String(w.closed)"));
+    eval(
+        "try { d.body.appendChild(d.createElement('p')); d.body.offsetWidth;"
+        " w.location.href = 'x.html'; w.open('x.html'); } catch (e) {}");
+    spin();
+    EXPECT_EQ("alive", eval("'alive'"));
+    EXPECT_EQ(http("opener.html"), m_opener->GetURL());
+    EXPECT_EQ(1u, m_containers.size());
+}
+
+// --- Embedder functions of closed windows ---
+
+// A function the embedder exposed to a window must not reach the
+// embedder once the container that exposed it is gone: its callback may
+// capture state freed with that container.
+TEST_F(NewWindowTest, ClosedWindowCannotCallTheEmbedder)
+{
+    int calls = 0;
+    write("child.html",
+          "<script>window.ready = true;"
+          "window.callEmbedder = () => embedder.echo('own');"
+          "</script>");
+    answer(Answer::AdoptNow, [&calls](LWE::WebContainer* created) {
+        created->AddJavaScriptInterface("embedder", "echo",
+                                        [&calls](const std::string& value) {
+                                            calls++;
+                                            return value;
+                                        });
+    });
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('child.html')");
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    EXPECT_EQ("open", eval("w.embedder.echo('open')"));
+    EXPECT_EQ(1, calls);
+
+    eval(
+        "window.echo = w.embedder.echo; window.call = w.callEmbedder;"
+        "w.close()");
+    spin();
+    ASSERT_EQ(1u, m_containers.size());
+    eval("try { w.embedder.echo('closed') } catch (e) {}");
+    eval("try { echo('closed') } catch (e) {}");
+    eval("try { call() } catch (e) {}");
+    EXPECT_EQ(1, calls);
+}
+
+// Closed windows the opener held, then dropped, are collected also when
+// the embedder exposed functions to them. A destroyed container whose
+// exposed functions still pointed at it kept every later window alive
+// in a chain (about 1 MB per window). That chain shows only in release
+// builds, where freed memory is reused at once, so a debug run of this
+// test passes either way.
+TEST_F(NewWindowTest, ClosedWindowsWithEmbedderFunctionsAreCollected)
+{
+    const int kWindows = 100;
+    // Leaking windows cost about 1 MB each; collected ones cost nothing.
+    const size_t kAllowedGrowthKB = 20 * 1024;
+    write("child.html",
+          "<body><script>for (let i = 0; i < 300; i++) "
+          "document.body.appendChild(document.createElement('div'));"
+          "window.ready = true;</script></body>");
+    answer(Answer::AdoptNow, [](LWE::WebContainer* created) {
+        created->AddJavaScriptInterface(
+            "embedder", "echo", [](const std::string& value) { return value; });
+    });
+    serveOpener("<p>opener</p>");
+    const char* collect =
+        "for (let i = 0; i < 100; i++) new Array(100000).fill(i); undefined";
+
+    auto openHoldAndClose = [&](int count) {
+        eval("window.held = []");
+        for (int i = 0; i < count; i++) {
+            SCOPED_TRACE(i);
+            eval("window.w = window.open('child.html')");
+            ASSERT_TRUE(spinUntil(m_opener, "w.ready && w.embedder"));
+            eval("held.push(w); w.close(); w = null");
+            for (int t = 0; t < 50 && m_containers.size() > 1; t++) {
+                spin(0.02);
+            }
+            ASSERT_EQ(1u, m_containers.size());
+        }
+        eval("held = null");
+        eval(collect);
+        spin();
+        eval(collect);
+        spin();
+    };
+
+    // Warm up caches and pools first.
+    ASSERT_NO_FATAL_FAILURE(openHoldAndClose(10));
+    size_t before = residentKB();
+    ASSERT_NO_FATAL_FAILURE(openHoldAndClose(kWindows));
+    size_t after = residentKB();
+    EXPECT_LT(after, before + kAllowedGrowthKB)
+        << "RSS grew by " << (after - before) / 1024 << " MB over " << kWindows
+        << " windows";
+}
+
+// --- Thread mode ---
+
+#if defined(__linux__) && !defined(STARFISH_HEADLESS)
+namespace {
+
+    // Runs in a process of its own: thread mode is fixed for the lifetime
+    // of a process. The new window handler runs on the engine's thread;
+    // `adoptFrom` says where the embedder adopts.
+    enum class AdoptFrom { Handler, EmbedderThread, OtherThread };
+
+    void openAndAdoptInThreadMode(AdoptFrom adoptFrom)
+    {
+        // A deadlock ends the process, which fails the test.
+        alarm(60);
+        mkdir(kDirectory, 0700);
+        LWE::LWE::Initialize(kDirectory,
+                             LWE::InitializeOption::PreferSeparateThread);
+        ASSERT_TRUE(LWE::LWE::IsUsingSeparateThread());
+        LoopbackServer server;
+        ASSERT_NE(0, server.port());
+        std::string origin =
+            "http://127.0.0.1:" + std::to_string(server.port()) + "/";
+        write("opener.html", "<p>opener</p>");
+        write("child.html", "<script>window.ready = true;</script>");
+
+        // Both windows are set up before the engine thread touches EGL.
+        Window* windows[2];
+        for (Window*& window : windows) {
+            window = Window::create();
+            window->setInitHint(HINT_VISIBLE, 0);
+            window->init("Starfish", 800, 600);
+        }
+        LWE::WebContainer* opener = LWE::WebContainer::CreateGL(
+            getWebContainerArgs(), getRendererConfig(windows[0]));
+        ASSERT_TRUE(opener);
+
+        const std::thread::id embedderThread = std::this_thread::get_id();
+        std::mutex mutex;
+        std::vector<LWE::WebContainer::NewWindowID> ids;
+        std::atomic<LWE::WebContainer*> popup{ nullptr };
+        auto createPopup = [&] {
+            popup = LWE::WebContainer::CreateGL(getWebContainerArgs(),
+                                                getRendererConfig(windows[1]));
+        };
+        opener->RegisterOnNewWindowHandler(
+            [&](LWE::WebContainer*, const LWE::WindowOpenRequest&,
+                LWE::WebContainer::NewWindowID id) {
+                EXPECT_NE(embedderThread, std::this_thread::get_id());
+                if (adoptFrom == AdoptFrom::Handler) {
+                    EXPECT_TRUE(
+                        LWE::WebContainer::AdoptNewWindow(id, createPopup));
+                } else {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    ids.push_back(id);
+                }
+                return true;
+            });
+        opener->LoadURL(origin + "opener.html");
+
+        auto spinUntil = [&](const std::string& condition) {
+            for (int i = 0; i < 500; i++) {
+                if (opener->EvaluateJavaScript(
+                        "(function() { try { return String(!!(" + condition +
+                        ")); } catch (e) { return 'false'; } })()") == "true") {
+                    return true;
+                }
+                windows[0]->appLoop()->start(0.02);
+            }
+            return false;
+        };
+        ASSERT_TRUE(
+            spinUntil("location.pathname == '/opener.html' && "
+                      "document.readyState == 'complete'"));
+        EXPECT_EQ("[object Window]",
+                  opener->EvaluateJavaScript(
+                      "window.w = window.open('child.html'); String(w)"));
+
+        if (adoptFrom != AdoptFrom::Handler) {
+            LWE::WebContainer::NewWindowID id;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                ASSERT_EQ(1u, ids.size());
+                id = ids[0];
+            }
+            bool adopted = false;
+            if (adoptFrom == AdoptFrom::EmbedderThread) {
+                adopted = LWE::WebContainer::AdoptNewWindow(id, createPopup);
+            } else {
+                std::thread other([&] {
+                    adopted =
+                        LWE::WebContainer::AdoptNewWindow(id, createPopup);
+                });
+                other.join();
+            }
+            EXPECT_TRUE(adopted);
+        }
+        ASSERT_TRUE(popup.load());
+        EXPECT_TRUE(spinUntil("w.ready"));
+        EXPECT_EQ("true",
+                  popup.load()->EvaluateJavaScript("String(opener !== null)"));
+
+        popup.load()->Destroy();
+        opener->Destroy();
+        for (Window* window : windows) {
+            delete window;
+        }
+        LWE::LWE::Finalize();
+        alarm(0);
+    }
+
+    // A window still pending when the embedder thread discards it, or
+    // when the opener goes, cannot be adopted later from any thread.
+    void pendingWindowGoesInThreadMode(bool discard)
+    {
+        alarm(60);
+        mkdir(kDirectory, 0700);
+        LWE::LWE::Initialize(kDirectory,
+                             LWE::InitializeOption::PreferSeparateThread);
+        Window* window = Window::create();
+        window->setInitHint(HINT_VISIBLE, 0);
+        window->init("Starfish", 800, 600);
+        LWE::WebContainer* opener = LWE::WebContainer::CreateGL(
+            getWebContainerArgs(), getRendererConfig(window));
+        ASSERT_TRUE(opener);
+        std::mutex mutex;
+        std::vector<LWE::WebContainer::NewWindowID> ids;
+        opener->RegisterOnNewWindowHandler(
+            [&](LWE::WebContainer*, const LWE::WindowOpenRequest&,
+                LWE::WebContainer::NewWindowID id) {
+                std::lock_guard<std::mutex> lock(mutex);
+                ids.push_back(id);
+                return true;
+            });
+        opener->LoadData("<p>opener</p>");
+        window->appLoop()->start(1);
+        opener->EvaluateJavaScript("window.w = window.open()");
+        LWE::WebContainer::NewWindowID id;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            ASSERT_EQ(1u, ids.size());
+            id = ids[0];
+        }
+
+        if (discard) {
+            LWE::WebContainer::DiscardNewWindow(id);
+            EXPECT_EQ("true", opener->EvaluateJavaScript("String(w.closed)"));
+        } else {
+            opener->Destroy();
+            opener = nullptr;
+        }
+        window->appLoop()->start(0.5);
+        bool ran = false;
+        bool adopted = true;
+        std::thread other([&] {
+            adopted =
+                LWE::WebContainer::AdoptNewWindow(id, [&] { ran = true; });
+        });
+        other.join();
+        EXPECT_FALSE(adopted);
+        EXPECT_FALSE(ran);
+
+        if (opener) {
+            opener->Destroy();
+        }
+        delete window;
+        LWE::LWE::Finalize();
+        alarm(0);
+    }
+
+} // namespace
+
+#define EXPECT_PASSES_IN_OWN_PROCESS(statement)              \
+    do {                                                     \
+        GTEST_FLAG_SET(death_test_style, "threadsafe");      \
+        EXPECT_EXIT(                                         \
+            {                                                \
+                statement;                                   \
+                exit(::testing::Test::HasFailure() ? 1 : 0); \
+            },                                               \
+            ::testing::ExitedWithCode(0), "");               \
+    } while (0)
+
+TEST(NewWindowThreadModeDeathTest, AdoptInsideHandler)
+{
+    EXPECT_PASSES_IN_OWN_PROCESS(openAndAdoptInThreadMode(AdoptFrom::Handler));
+}
+
+// The embedder's UI thread adopts after the handler returned, as the
+// DALi Ubuntu backend does; the engine thread must not wait for it.
+TEST(NewWindowThreadModeDeathTest, AdoptLaterFromEmbedderThread)
+{
+    EXPECT_PASSES_IN_OWN_PROCESS(
+        openAndAdoptInThreadMode(AdoptFrom::EmbedderThread));
+}
+
+TEST(NewWindowThreadModeDeathTest, AdoptLaterFromAnotherThread)
+{
+    EXPECT_PASSES_IN_OWN_PROCESS(
+        openAndAdoptInThreadMode(AdoptFrom::OtherThread));
+}
+
+TEST(NewWindowThreadModeDeathTest, DiscardedWindowCannotBeAdopted)
+{
+    EXPECT_PASSES_IN_OWN_PROCESS(pendingWindowGoesInThreadMode(true));
+}
+
+TEST(NewWindowThreadModeDeathTest, OpenerDestroyedWhilePending)
+{
+    EXPECT_PASSES_IN_OWN_PROCESS(pendingWindowGoesInThreadMode(false));
+}
+#endif
+
+} // namespace StarfishShell
