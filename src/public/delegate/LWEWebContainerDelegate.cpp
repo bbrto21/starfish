@@ -38,6 +38,7 @@
 #include "core/page/WebView.h"
 #include "core/page/History.h"
 #include "core/page/Location.h"
+#include "core/page/NewWindow.h"
 #include "core/dom/Document.h"
 #include "binding/ScriptWrappable.h"
 #include "JavaScriptNativeHandler.h"
@@ -152,10 +153,23 @@ static Starfish::ScriptValue nativeCallbackFunction(
     return Starfish::scriptUndefined();
 }
 
+// The window the calling thread is adopting. AdoptNewWindow sets it around
+// its `create`, and the first container that thread creates takes it.
+static thread_local uintptr_t t_adoptingWindow = 0;
+
+static uintptr_t takeAdoptingWindow()
+{
+    uintptr_t window = t_adoptingWindow;
+    t_adoptingWindow = 0;
+    return window;
+}
+
+// adoptingWindow: what takeAdoptingWindow() gave on the thread that asked
+// for the container.
 static Starfish::WebView* createStarfishWebViewInstance(
     unsigned width, unsigned height, float devicePixelRatio,
     const char* defaultFontName, const char* locale, const char* timezoneID,
-    bool useSwRenderer = false)
+    uintptr_t adoptingWindow, bool useSwRenderer = false)
 {
     if (!LWEDelegate::LWE::IsInitialized()) {
         STARFISH_LOG_ERROR(
@@ -186,6 +200,15 @@ static Starfish::WebView* createStarfishWebViewInstance(
     auto type = useSwRenderer && !starfish->isHeadless()
                     ? Starfish::StarfishRendererType::kSoftware
                     : starfish->rendererType();
+    if (adoptingWindow) {
+        // The window keeps the font, locale and timezone it was created
+        // with: its documents already use them.
+        auto adopted = Starfish::NewWindowRegistry::from(starfish)->adopt(
+            adoptingWindow, type, width, height, info);
+        if (adopted) {
+            return adopted.value();
+        }
+    }
     auto* renderer = Starfish::Renderer::create(starfish, type, width, height);
 
     ::Starfish::WebView* webView = ::Starfish::WebView::create(
@@ -295,6 +318,11 @@ public:
                                  bool& shouldWait)>& cb) override;
 
     void RegisterOnIdleHandler(
+        const std::function<void(WebContainer*)>& cb) override;
+    void RegisterOnNewWindowHandler(
+        const std::function<bool(WebContainer*, const NewWindowRequest&,
+                                 uintptr_t window)>& cb) override;
+    void RegisterOnCloseWindowHandler(
         const std::function<void(WebContainer*)>& cb) override;
 
     void CallHandler(const std::string& handler, void* param) override;
@@ -482,10 +510,11 @@ WebContainer* WebContainer::CreateWithBuffer(void* buffer, unsigned width,
     STARFISH_RELEASE_ASSERT(timezoneID != nullptr);
 
     WebContainer* newWebContainer = nullptr;
+    uintptr_t adoptingWindow = takeAdoptingWindow();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             width, height, scaleFactor, defaultFontName, locale, timezoneID,
-            true);
+            adoptingWindow, true);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
         newWebContainer->UpdateBuffer(buffer, width, height, stride);
@@ -503,9 +532,11 @@ WebContainer* WebContainer::Create(unsigned width, unsigned height,
     STARFISH_RELEASE_ASSERT(timezoneID != nullptr);
 
     WebContainer* newWebContainer = nullptr;
+    uintptr_t adoptingWindow = takeAdoptingWindow();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
-            width, height, scaleFactor, defaultFontName, locale, timezoneID);
+            width, height, scaleFactor, defaultFontName, locale, timezoneID,
+            adoptingWindow);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
     });
@@ -567,10 +598,11 @@ WebContainer* WebContainer::CreateGL(const WebContainerArguments& args,
             "paints, create it with CreateHeadless instead");
     }
     WebContainer* newWebContainer = nullptr;
+    uintptr_t adoptingWindow = takeAdoptingWindow();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             args.width, args.height, args.devicePixelRatio,
-            args.defaultFontName, args.locale, args.timezoneID);
+            args.defaultFontName, args.locale, args.timezoneID, adoptingWindow);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
 
@@ -638,10 +670,12 @@ WebContainer* WebContainer::CreateWithPlatformImage(
     const OnFlush& flushCb)
 {
     WebContainer* newWebContainer = nullptr;
+    uintptr_t adoptingWindow = takeAdoptingWindow();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             args.width, args.height, args.devicePixelRatio,
-            args.defaultFontName, args.locale, args.timezoneID, true);
+            args.defaultFontName, args.locale, args.timezoneID, adoptingWindow,
+            true);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
 
@@ -669,10 +703,11 @@ WebContainer* WebContainer::CreateGLWithPlatformImage(
     const OnPrepareImage& prepareImageCb, const OnFlush& flushCb)
 {
     WebContainer* newWebContainer = nullptr;
+    uintptr_t adoptingWindow = takeAdoptingWindow();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
         Starfish::WebView* webView = createStarfishWebViewInstance(
             args.width, args.height, args.devicePixelRatio,
-            args.defaultFontName, args.locale, args.timezoneID);
+            args.defaultFontName, args.locale, args.timezoneID, adoptingWindow);
 
         newWebContainer = new (NoGC) WebContainerImpl(webView);
 
@@ -771,10 +806,11 @@ WebContainer* WebContainer::CreateHeadless(unsigned width, unsigned height,
                                            const char* timezoneID)
 {
     WebContainer* newWebContainer = nullptr;
+    uintptr_t adoptingWindow = takeAdoptingWindow();
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
-        Starfish::WebView* webView =
-            createStarfishWebViewInstance(width, height, devicePixelRatio,
-                                          defaultFontName, locale, timezoneID);
+        Starfish::WebView* webView = createStarfishWebViewInstance(
+            width, height, devicePixelRatio, defaultFontName, locale,
+            timezoneID, adoptingWindow);
         newWebContainer = new (NoGC) WebContainerImpl(webView);
     });
     return newWebContainer;
@@ -1599,6 +1635,104 @@ void WebContainerImpl::RegisterOnIdleHandler(
         });
 }
 
+void WebContainerImpl::RegisterOnNewWindowHandler(
+    const std::function<bool(WebContainer*, const NewWindowRequest&,
+                             uintptr_t window)>& cb)
+{
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
+        m_webView->messageLoop(), [cb, this]() -> void {
+            m_webView->registerPublicWebViewHandler(
+                Starfish::OnNewWindow, [cb, this](void* param) -> void {
+                    auto* p =
+                        static_cast<Starfish::NewWindowRegistry::HandlerParam*>(
+                            param);
+                    const Starfish::WindowFeatures& features =
+                        p->request->features;
+                    std::string url = p->request->url->toUTF8NonGCString();
+                    std::string targetName =
+                        p->request->target->toUTF8NonGCString();
+                    NewWindowRequest request = {};
+                    request.url = url.data();
+                    request.targetName = targetName.data();
+                    request.isPopup = features.popup;
+                    request.isNoOpener = features.noopener;
+                    request.hasLeft = !!features.left;
+                    request.hasTop = !!features.top;
+                    request.hasWidth = !!features.width;
+                    request.hasHeight = !!features.height;
+                    request.left = features.left.valueOr(0);
+                    request.top = features.top.valueOr(0);
+                    request.width = features.width.valueOr(0);
+                    request.height = features.height.valueOr(0);
+                    p->isAccepted = cb(this, request, p->id);
+                });
+        });
+}
+
+void WebContainerImpl::RegisterOnCloseWindowHandler(
+    const std::function<void(WebContainer*)>& cb)
+{
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
+        m_webView->messageLoop(), [cb, this]() -> void {
+            m_webView->registerPublicWebViewHandler(
+                Starfish::OnCloseWindow,
+                [cb, this](void* param) -> void { cb(this); });
+        });
+}
+
+bool WebContainer::AdoptNewWindow(uintptr_t window,
+                                  const std::function<void()>& create)
+{
+    if (!LWEDelegate::LWE::IsInitialized()) {
+        return false;
+    }
+    bool isWaiting = false;
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
+        auto registry = g_starfishInstance->newWindowRegistry();
+        isWaiting = registry && registry->isWaiting(window);
+    });
+    if (!isWaiting) {
+        return false;
+    }
+
+    t_adoptingWindow = window;
+    create();
+    t_adoptingWindow = 0;
+
+    Starfish::MessageLoop* messageLoop = nullptr;
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
+        auto view =
+            g_starfishInstance->newWindowRegistry()->adoptedView(window);
+        if (view) {
+            messageLoop = view->messageLoop();
+        }
+    });
+    if (!messageLoop) {
+        return false;
+    }
+    // Handlers `create` registered reach the engine as tasks posted from
+    // this thread. Posting the start of the first load the same way keeps
+    // it behind them.
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
+        messageLoop, [window]() -> void {
+            g_starfishInstance->newWindowRegistry()->finishAdoption(window);
+        });
+    return true;
+}
+
+void WebContainer::DiscardNewWindow(uintptr_t window)
+{
+    if (!LWEDelegate::LWE::IsInitialized()) {
+        return;
+    }
+    ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
+        auto registry = g_starfishInstance->newWindowRegistry();
+        if (registry) {
+            registry->discard(window);
+        }
+    });
+}
+
 void WebContainerImpl::SetUserAgentString(const std::string& userAgent)
 {
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([&]() -> void {
@@ -2131,11 +2265,13 @@ LWEDelegate_WebContainer_CreateSoftwareWithRenderTarget(uintptr_t arguments,
     auto& target =
         *reinterpret_cast<Starfish::SoftwareRenderTargetCallbacks*>(callbacks);
     LWEDelegate::WebContainerImpl* instance = nullptr;
+    uintptr_t adoptingWindow = LWEDelegate::takeAdoptingWindow();
     LWEDelegate::ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync(
         [&]() {
             auto* view = LWEDelegate::createStarfishWebViewInstance(
                 args.width, args.height, args.devicePixelRatio,
-                args.defaultFontName, args.locale, args.timezoneID, true);
+                args.defaultFontName, args.locale, args.timezoneID,
+                adoptingWindow, true);
             instance = new (NoGC) LWEDelegate::WebContainerImpl(view);
             instance->SetSoftwareRenderTargetCallbacks(target);
         });
@@ -2222,5 +2358,16 @@ uintptr_t LWEDelegate_WebContainer_CreateHeadless(
         LWEDelegate::WebContainer::CreateHeadless(
             width, height, devicePixelRatio, defaultFontName, locale,
             timezoneID));
+}
+
+bool LWEDelegate_WebContainer_AdoptNewWindow(uintptr_t window, uintptr_t create)
+{
+    return LWEDelegate::WebContainer::AdoptNewWindow(
+        window, *reinterpret_cast<const std::function<void()>*>(create));
+}
+
+void LWEDelegate_WebContainer_DiscardNewWindow(uintptr_t window)
+{
+    LWEDelegate::WebContainer::DiscardNewWindow(window);
 }
 }

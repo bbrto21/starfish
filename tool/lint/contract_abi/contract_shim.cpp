@@ -182,6 +182,11 @@ CONTRACT_ABI_CHECK_WRAPPER(
     WebContainerProcTable, SetCompositorCommandCallbacks,
     LWEDelegate_WebContainer_TakeSharedGLReplayTextures);
 
+CONTRACT_ABI_CHECK_WRAPPER(WebContainerProcTable, AdoptNewWindow,
+                           LWEDelegate_WebContainer_AdoptNewWindow);
+CONTRACT_ABI_CHECK_WRAPPER(WebContainerProcTable, DiscardNewWindow,
+                           LWEDelegate_WebContainer_DiscardNewWindow);
+
 CONTRACT_ABI_CHECK_WRAPPER(WebViewProcTable, Create,
                            LWEDelegate_WebView_Create);
 
@@ -246,6 +251,11 @@ struct ContractAbiWitness {
 };
 
 __attribute__((visibility("default"))) ContractAbiWitness gContractAbiWitness;
+
+// A witness of its own, so that the layout of the one above stays what it
+// is at older base commits.
+__attribute__((visibility("default")))
+LWEDelegate::WebContainer::NewWindowRequest gContractAbiWitnessNewWindowRequest;
 
 // ---------------------------------------------------------------------------
 // Anchor: one real virtual call (or delete, where the destructor is the

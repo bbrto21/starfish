@@ -291,6 +291,13 @@ bool LWEDelegateLoader::loadWebContainerProcTable()
         decltype(WebContainerProcTable::CreateSoftwareWithRenderTarget)>(dlsym(
         m_handle, "LWEDelegate_WebContainer_CreateSoftwareWithRenderTarget"));
 
+    kWebContainerProcTable.AdoptNewWindow =
+        reinterpret_cast<decltype(WebContainerProcTable::AdoptNewWindow)>(
+            dlsym(m_handle, "LWEDelegate_WebContainer_AdoptNewWindow"));
+    kWebContainerProcTable.DiscardNewWindow =
+        reinterpret_cast<decltype(WebContainerProcTable::DiscardNewWindow)>(
+            dlsym(m_handle, "LWEDelegate_WebContainer_DiscardNewWindow"));
+
     return kWebContainerProcTable.Create &&
            kWebContainerProcTable.CreateWithBuffer &&
            kWebContainerProcTable.CreateWithPlatformImage &&

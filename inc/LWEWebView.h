@@ -339,6 +339,39 @@ private:
     void (*m_release)(void*) = nullptr;
 };
 
+/**
+ * \brief What a page asked for when it opened a new window, with
+ * window.open() or a link or form whose target names no existing window.
+ * Valid only while the new window handler runs.
+ */
+class LWE_EXPORT WindowOpenRequest {
+public:
+    WindowOpenRequest(const WindowOpenRequest&) = delete;
+    WindowOpenRequest& operator=(const WindowOpenRequest&) = delete;
+
+    // Absolute. Empty when the page gave none: the window then keeps its
+    // empty document.
+    std::string GetURL() const;
+    // "_blank" when the page gave none.
+    std::string GetTargetName() const;
+    // The page asked for a window with minimal browser UI.
+    bool IsPopup() const;
+    // The new window and its opener cannot reach each other, and
+    // window.open() returns null to the page.
+    bool IsNoOpener() const;
+    // CSS pixels. Each returns false when the page did not give it.
+    bool GetLeft(int& left) const;
+    bool GetTop(int& top) const;
+    bool GetWidth(int& width) const;
+    bool GetHeight(int& height) const;
+
+private:
+    friend class WebContainer;
+    explicit WindowOpenRequest(const void* request);
+
+    const void* m_request;
+};
+
 class LWE_EXPORT WebContainer {
 public:
     // Function set for render to buffer
@@ -639,6 +672,54 @@ public:
         const std::function<void(const std::string& url, int port,
                                  bool& shouldWait)>& cb);
     void RegisterOnIdleHandler(const std::function<void(WebContainer*)>& cb);
+
+    // Function set for windows opened by pages
+
+    // Names a window the engine created for a page. An id is never used
+    // again, so a call for a window that is gone does nothing.
+    typedef uintptr_t NewWindowID;
+
+    // Called on the LWE thread, while the page's script waits, when a page
+    // of this container opens a new window. Without a handler
+    // window.open() returns null, and links and forms that target a new
+    // window load in this container.
+    // Return false to refuse: no window is created. Return true and the
+    // engine creates the window, with this container's settings, before
+    // the script continues. The window draws nothing and holds its first
+    // load until AdoptNewWindow gives it a container, inside the handler
+    // or later. Until then it counts against a per-container limit; over
+    // the limit window.open() returns null without asking.
+    void RegisterOnNewWindowHandler(
+        const std::function<bool(WebContainer* opener,
+                                 const WindowOpenRequest& request,
+                                 NewWindowID window)>& cb);
+
+    // Gives the window to the first container `create` makes on the
+    // calling thread, with any Create function of the opener's rendering
+    // kind. The container takes its size and device pixel ratio from the
+    // Create arguments, and keeps the opener's default font, locale and
+    // timezone. The window's first load starts after `create` returns, so
+    // handlers registered inside it see that load.
+    // Returns false without calling `create` when the window is gone or
+    // already has a container. Returns false as well when the window goes
+    // away while `create` runs (the container made is then an ordinary
+    // empty one), and when `create` made no container, which leaves the
+    // window waiting. Callable from any thread.
+    static bool AdoptNewWindow(NewWindowID window,
+                               const std::function<void()>& create);
+
+    // Gives up a window no container adopted. The page sees it closed.
+    // Callable from any thread.
+    static void DiscardNewWindow(NewWindowID window);
+
+    // Called on the LWE thread when a page closes this container's window
+    // with window.close(). The engine keeps the container until the
+    // embedder destroys it; a window no container adopted is cleaned up by
+    // the engine instead.
+    void RegisterOnCloseWindowHandler(
+        const std::function<void(WebContainer*)>& cb);
+
+    // <--- end of function set for windows opened by pages
 
     void CallHandler(const std::string& handler, void* param);
 

@@ -1673,6 +1673,130 @@ void WebContainer::RegisterOnIdleHandler(
         ->RegisterOnIdleHandler(wrapper);
 }
 
+WindowOpenRequest::WindowOpenRequest(const void* request)
+    : m_request(request)
+{
+}
+
+static const LWEDelegate::WebContainer::NewWindowRequest& toNewWindowRequest(
+    const void* request)
+{
+    return *static_cast<const LWEDelegate::WebContainer::NewWindowRequest*>(
+        request);
+}
+
+std::string WindowOpenRequest::GetURL() const
+{
+    return toNewWindowRequest(m_request).url;
+}
+
+std::string WindowOpenRequest::GetTargetName() const
+{
+    return toNewWindowRequest(m_request).targetName;
+}
+
+bool WindowOpenRequest::IsPopup() const
+{
+    return toNewWindowRequest(m_request).isPopup;
+}
+
+bool WindowOpenRequest::IsNoOpener() const
+{
+    return toNewWindowRequest(m_request).isNoOpener;
+}
+
+bool WindowOpenRequest::GetLeft(int& left) const
+{
+    const auto& request = toNewWindowRequest(m_request);
+    if (request.hasLeft) {
+        left = request.left;
+    }
+    return request.hasLeft;
+}
+
+bool WindowOpenRequest::GetTop(int& top) const
+{
+    const auto& request = toNewWindowRequest(m_request);
+    if (request.hasTop) {
+        top = request.top;
+    }
+    return request.hasTop;
+}
+
+bool WindowOpenRequest::GetWidth(int& width) const
+{
+    const auto& request = toNewWindowRequest(m_request);
+    if (request.hasWidth) {
+        width = request.width;
+    }
+    return request.hasWidth;
+}
+
+bool WindowOpenRequest::GetHeight(int& height) const
+{
+    const auto& request = toNewWindowRequest(m_request);
+    if (request.hasHeight) {
+        height = request.height;
+    }
+    return request.hasHeight;
+}
+
+void WebContainer::RegisterOnNewWindowHandler(
+    const std::function<bool(WebContainer* opener,
+                             const WindowOpenRequest& request,
+                             NewWindowID window)>& cb)
+{
+    const auto wrapper =
+        [this, cb](LWEDelegate::WebContainer* container,
+                   const LWEDelegate::WebContainer::NewWindowRequest& request,
+                   uintptr_t window) -> bool {
+        LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(m_delegate.get()) ==
+                   container);
+        return cb(this, WindowOpenRequest(&request), window);
+    };
+    toImpl<LWEDelegate::WebContainer>(m_delegate.get())
+        ->RegisterOnNewWindowHandler(wrapper);
+}
+
+bool WebContainer::AdoptNewWindow(NewWindowID window,
+                                  const std::function<void()>& create)
+{
+#ifdef STARFISH_API_ENABLE_LOADER
+    auto adopt = LWEDelegateLoader::getSafeInstance()
+                     ->kWebContainerProcTable.AdoptNewWindow;
+    // An implementation without new windows never gave out an id.
+    return adopt && adopt(window, reinterpret_cast<uintptr_t>(&create));
+#else
+    return LWEDelegate::WebContainer::AdoptNewWindow(window, create);
+#endif
+}
+
+void WebContainer::DiscardNewWindow(NewWindowID window)
+{
+#ifdef STARFISH_API_ENABLE_LOADER
+    auto discard = LWEDelegateLoader::getSafeInstance()
+                       ->kWebContainerProcTable.DiscardNewWindow;
+    if (discard) {
+        discard(window);
+    }
+#else
+    LWEDelegate::WebContainer::DiscardNewWindow(window);
+#endif
+}
+
+void WebContainer::RegisterOnCloseWindowHandler(
+    const std::function<void(WebContainer*)>& cb)
+{
+    const auto wrapper = [this,
+                          cb](LWEDelegate::WebContainer* container) -> void {
+        LWE_ASSERT(toImpl<LWEDelegate::WebContainer>(m_delegate.get()) ==
+                   container);
+        cb(this);
+    };
+    toImpl<LWEDelegate::WebContainer>(m_delegate.get())
+        ->RegisterOnCloseWindowHandler(wrapper);
+}
+
 void WebContainer::CallHandler(const std::string& handler, void* param)
 {
     toImpl<LWEDelegate::WebContainer>(m_delegate.get())
