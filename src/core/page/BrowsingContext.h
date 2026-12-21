@@ -364,6 +364,13 @@ public:
     {
         return m_isScriptingEnabled;
     }
+    // False in a frame whose sandbox does not allow popups (the sandboxed
+    // auxiliary navigation browsing context flag).
+    // https://html.spec.whatwg.org/multipage/browsers.html#sandboxed-auxiliary-navigation-browsing-context-flag
+    bool allowsNewWindows() const
+    {
+        return !m_isSandboxedFromNewWindows;
+    }
 #ifdef STARFISH_ENABLE_MULTIMEDIA
     void registerMediaElement(HTMLMediaElement* element);
 #endif
@@ -441,6 +448,7 @@ private:
     bool m_hasBodyElementBackground : 1;
 
     bool m_isScriptingEnabled : 1;
+    bool m_isSandboxedFromNewWindows : 1;
     bool m_isSVGImage : 1;
     bool m_spaceActivationPending : 1;
 
