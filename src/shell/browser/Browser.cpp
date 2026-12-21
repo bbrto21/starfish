@@ -452,6 +452,25 @@ void Browser::consoleRequestedClose()
 
 TabModel::TabId Browser::newTab(const std::string& url)
 {
+    return createTab(url, true);
+}
+
+void Browser::adoptNewWindow(LWE::WebContainer::NewWindowID window,
+                             const std::string& url)
+{
+    TabModel::TabId tab = TabModel::kNoTab;
+    // The tab's handlers are registered inside the function, so they see
+    // the window's first load, which waits for it.
+    bool isAdopted = LWE::WebContainer::AdoptNewWindow(window, [&]() {
+        tab = createTab(url.empty() ? "about:blank" : url, false);
+    });
+    if (!isAdopted && tab != TabModel::kNoTab) {
+        closeTab(tab);
+    }
+}
+
+TabModel::TabId Browser::createTab(const std::string& url, bool loadsURL)
+{
     std::unique_ptr<View> view(new View(*m_compositor));
     bool isCreated =
         view->init(pageRect(), m_devicePixelRatio, [this](View* view) {
@@ -494,8 +513,32 @@ TabModel::TabId Browser::newTab(const std::string& url)
             m_tabs.setLoading(tab, false);
             updateHistoryState(tab);
         });
+    container->RegisterOnNewWindowHandler(
+        [this](LWE::WebContainer* opener, const LWE::WindowOpenRequest& request,
+               LWE::WebContainer::NewWindowID window) {
+            // The page's script is still running here. Its tab is made
+            // once the script is done: making one draws and tells the UI
+            // page, which runs script of its own.
+            struct NewWindow {
+                Browser* browser;
+                LWE::WebContainer::NewWindowID id;
+                std::string url;
+            };
+            opener->AddIdleCallback(
+                [](void* data) {
+                    std::unique_ptr<NewWindow> window(
+                        static_cast<NewWindow*>(data));
+                    window->browser->adoptNewWindow(window->id, window->url);
+                },
+                new NewWindow{ this, window, request.GetURL() });
+            return true;
+        });
+    container->RegisterOnCloseWindowHandler(
+        [this, tab](LWE::WebContainer*) { closeTab(tab); });
     watchTextInput(view.get());
-    container->LoadURL(url);
+    if (loadsURL) {
+        container->LoadURL(url);
+    }
 
     m_views.push_back(TabView{ tab, std::move(view), ConsoleLog() });
     showActiveTab();

@@ -138,6 +138,14 @@ paused, C is resumed and resized to the page rectangle if the window
 changed meanwhile, and the next composite draws texture C in the same
 rectangle. No window, surface or context is created or destroyed.
 
+A window a page opens (`window.open()`, a link or form whose target names
+no window yet) becomes a tab as well. The engine asks through
+`WebContainer::RegisterOnNewWindowHandler` while the page's script is
+still running; the shell accepts, and once that script is done it creates
+the tab inside `WebContainer::AdoptNewWindow`, so the tab's view is the
+window the page already holds. `window.close()` arrives through
+`WebContainer::RegisterOnCloseWindowHandler` and closes the tab.
+
 Input takes the reverse route:
 
 ```
