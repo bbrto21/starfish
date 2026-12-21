@@ -514,8 +514,11 @@ Optional<BrowsingContext*> Window::findNavigable(String* name)
     auto& views = webView()->browsingContextGroup()->views();
     for (size_t i = views.size(); i > 0 && !found; i--) {
         WebView* view = views[i - 1];
-        // A view that is being destroyed is still listed.
-        if (view != webView() && !view->mainBrowsingContext()->isDisposed()) {
+        // A view that is being destroyed is still listed. A window that is
+        // closing stays until its embedder destroys it, which the page
+        // cannot tell from a window that is gone: its name is free.
+        if (view != webView() && !view->isClosing() &&
+            !view->mainBrowsingContext()->isDisposed()) {
             found =
                 findNamedContext(view->mainBrowsingContext(), name, familiar);
         }
