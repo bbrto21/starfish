@@ -184,6 +184,7 @@ Document::Document(Window* window, ScriptBindingInstance* scriptBindingInstance,
     , m_webFontResolveVersionForCanvas(0)
     , m_mutationTypes(MutationObserverOptionType::kNone)
 {
+    webView()->registerDocument(this);
     setBaseURL(fallbackBaseURL());
     if (Optional<BrowsingContext*> parent =
             browsingContext()->parentBrowsingContext()) {
@@ -386,6 +387,22 @@ void Document::setCookie(String* cookie)
     }
     NetworkSharedResourceManager::getInstance()->setCookies(
         executionContext(), documentURI(), cookie);
+}
+
+void Document::inheritFromCreator(Document* creator)
+{
+    setWebOrigin(creator->webOrigin());
+    executionContext()->initContentSecurityPolicy(
+        creator->contentSecurityPolicy());
+    m_srcdocBaseURL = creator->baseURL();
+    updateBaseURL();
+}
+
+void Document::moveToWebView(WebView* view)
+{
+    m_window->moveToWebView(view);
+    m_fontSelector->setPlatformFonts(view->platformFontSelector(),
+                                     view->platformFontCache());
 }
 
 void Document::activatePendingNavigation(Resource* resource)

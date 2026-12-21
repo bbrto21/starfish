@@ -417,6 +417,15 @@ public:
     WebOrigin* webOrigin();
     void setWebOrigin(WebOrigin* webOrigin);
 
+    // The initial about:blank document of a window a script opened takes
+    // its origin, policy container and about base URL from the document
+    // that opened it.
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#creating-a-new-browsing-context
+    void inheritFromCreator(Document* creator);
+    // The view this document was made for is gone; see
+    // WebView::registerDocument().
+    void moveToWebView(WebView* view);
+
     Location* location();
     String* referrer();
 

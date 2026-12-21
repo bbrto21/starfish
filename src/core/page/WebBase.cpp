@@ -281,7 +281,9 @@ void WebBase::callPublicWebViewHandler(
     }
 
     if (sync) {
-        (it->second)(param);
+        // The handler can destroy this view, and its own function with it.
+        std::function<void(void*)> handler = it->second;
+        handler(param);
     } else {
         struct Env : public gc {
             WebBase* webBase;

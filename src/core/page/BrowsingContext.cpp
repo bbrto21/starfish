@@ -175,7 +175,8 @@ ScriptBindingInstance* BrowsingContext::scriptBindingInstance()
 void BrowsingContext::open(ResourceURL* url, HistoryManagerAction type,
                            ReferrerURL* referrerURL,
                            Optional<String*> srcdocSource,
-                           Optional<ScriptEngineInstance*> pendingEngine)
+                           Optional<ScriptEngineInstance*> pendingEngine,
+                           Optional<Document*> creator)
 {
     initFlags();
 
@@ -186,6 +187,9 @@ void BrowsingContext::open(ResourceURL* url, HistoryManagerAction type,
                                   webView()->renderer()->height() /
                                       webView()->screenInfo().devicePixelRatio,
                                   pendingEngine);
+        if (creator) {
+            m_window->document()->inheritFromCreator(creator.value());
+        }
     } else {
         if (m_sourceElement->frame()) {
             m_window = Window::create(this, url,
@@ -831,6 +835,13 @@ void BrowsingContext::dispose()
     webView()->messageLoop()->clearPendingIdlers(m_window);
     unregisterNeedsLayoutInWebView();
     unregisterDidLayoutInWebView();
+}
+
+void BrowsingContext::moveToWebView(WebView* view)
+{
+    STARFISH_ASSERT(m_disposed);
+    m_webView = view;
+    WebViewHoldable::m_webView = view;
 }
 
 void BrowsingContext::setWholeDocumentNeedsStyleRecalc()

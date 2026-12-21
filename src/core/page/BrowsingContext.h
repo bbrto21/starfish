@@ -102,6 +102,9 @@ public:
     void pause();
     void resume();
     void dispose();
+    // The view of a disposed context is gone; see
+    // WebView::registerDocument().
+    void moveToWebView(WebView* view);
 
     void setNeedsStyleRecalc()
     {
@@ -393,7 +396,8 @@ private:
     // HTMLIFrameElement::navigate
     void open(ResourceURL* url, HistoryManagerAction type,
               ReferrerURL* referrerURL, Optional<String*> srcdocSource = {},
-              Optional<ScriptEngineInstance*> pendingEngine = {});
+              Optional<ScriptEngineInstance*> pendingEngine = {},
+              Optional<Document*> creator = {});
     void activateDocument(ResourceURL* url, HistoryManagerAction type);
 
     void didFocusEvent();

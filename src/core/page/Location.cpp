@@ -27,6 +27,7 @@
 #include "core/page/Window.h"
 #include "core/page/WebView.h"
 #include "core/page/HashChangeEvent.h"
+#include "core/page/NewWindow.h"
 #include "core/dom/HTMLIFrameElement.h"
 #include "core/dom/HTMLFormElement.h"
 #include "core/extra/MimeType.h"
@@ -225,10 +226,6 @@ void Location::assign(String* url, ReferrerURL* referrerURL,
 static void navigateImpl(BrowsingContext* ctx, ResourceURL* url,
                          ReferrerURL* referrerURL, HistoryManagerAction action)
 {
-    if (url->isFileURL() &&
-        !ctx->document()->executionContext()->allowLocalFileAccess(url)) {
-        return;
-    }
     if (ctx->isTopLevelBrowsingContext()) {
         ctx->webView()->navigateAsync(url, action, referrerURL);
     } else {
@@ -310,6 +307,9 @@ private:
         bool isBrowsableContent,
         const std::unordered_map<std::string, std::string>& headers)
     {
+        if (m_location->document()->browsingContext()->isDisposed()) {
+            return;
+        }
         bool canNavigate = isBrowsableContent &&
                            (m_url->protocolKind() != ResourceURL::UNKNOWN);
 
@@ -396,6 +396,31 @@ void Location::assign(ResourceURL* url, ReferrerURL* referrerURL, bool force,
         !document()->executionContext()->allowLocalFileAccess(url)) {
         return;
     }
+    navigate(url, referrerURL, force, source);
+}
+
+bool Location::holdNavigation(ResourceURL* url, ReferrerURL* referrerURL)
+{
+    BrowsingContext* context = document()->browsingContext();
+    if (!context->isTopLevelBrowsingContext() || !webView()->holdsFirstLoad()) {
+        return false;
+    }
+    NewWindowRegistry::from(webView()->starfish())
+        ->holdNavigation(webView(), url, referrerURL);
+    return true;
+}
+
+void Location::navigate(ResourceURL* url, ReferrerURL* referrerURL, bool force,
+                        NavigationSource source)
+{
+    // https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
+    // A document that is not fully active navigates nothing. With a closed
+    // window that scripts of another window still hold, the request would
+    // otherwise reach the view its objects were handed to.
+    if (document()->browsingContext()->isDisposed() ||
+        holdNavigation(url, referrerURL)) {
+        return;
+    }
 #if defined(STARFISH_ENABLE_CDP)
     if (source == NavigationSource::AnchorClick) {
         if (auto* server = webView()->cdpServer()) {
@@ -431,8 +456,16 @@ void Location::replace(String* url)
     // A relative URL resolves against the base URL, as in assign().
     ResourceURL* r = new ResourceURL(url, document()->baseURL()->urlString());
     if (r->isValid() && ResourceURL::isValidURL(r->urlString())) {
-        navigateImpl(document()->browsingContext(), r,
-                     new ReferrerURL(document()->documentURI()),
+        if (r->isFileURL() &&
+            !document()->executionContext()->allowLocalFileAccess(r)) {
+            return;
+        }
+        ReferrerURL* referrerURL = new ReferrerURL(document()->documentURI());
+        if (document()->browsingContext()->isDisposed() ||
+            holdNavigation(r, referrerURL)) {
+            return;
+        }
+        navigateImpl(document()->browsingContext(), r, referrerURL,
                      HistoryManagerAction::Replace);
     }
 }

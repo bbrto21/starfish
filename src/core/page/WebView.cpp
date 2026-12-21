@@ -30,7 +30,11 @@
 #include "Starfish.h"
 #include "PlatformIntegrationData.h"
 
+#include "core/page/BrowsingContextGroup.h"
+#include "core/page/Location.h"
+#include "core/page/NewWindow.h"
 #include "core/page/Window.h"
+#include "binding/WindowProxy.h"
 #include "core/dom/builder/html/HTMLDocumentBuilder.h"
 #include "platform/loader/Resource.h"
 #include "core/style/Style.h"
@@ -388,6 +392,12 @@ WebView::WebView(Starfish* starfish, const char* locale, const char* timezoneID,
     , m_isActive(true)
     , m_inIdleMode(false)
     , m_didFirstRenderingAfterWakeup(true)
+    , m_isOpenedByScript(false)
+    , m_awaitsContainer(false)
+    , m_isPopup(false)
+    , m_holdsFirstLoad(false)
+    , m_isClosing(false)
+    , m_isInitialAboutBlank(false)
     , m_rootStackingContext(nullptr)
 #ifdef STARFISH_ENABLE_TTS
     , m_tts(new TTS(this))
@@ -533,6 +543,10 @@ void* WebView::operator new(size_t size)
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_topLevelBrowsingContext));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_scriptEngineInstance));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_pendingNavigation));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_browsingContextGroup));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_windowProxy));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_opener));
+        GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_documents));
 
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_localStorageNamespace));
         GC_set_bit(desc, GC_WORD_OFFSET(WebView, m_sessionStorageNamespace));
@@ -850,6 +864,10 @@ bool WebView::cancelAudioDecodesForWindow(Window* window)
 void WebView::destroy()
 {
     STARFISH_LOG_INFO("WebView::destroy");
+    // The windows this view opened that no container adopted go with it.
+    if (m_starfish->newWindowRegistry()) {
+        m_starfish->newWindowRegistry()->willDestroy(this);
+    }
     cancelPendingNavigation();
 #if defined(STARFISH_ENABLE_INSPECTOR)
     delete m_inspector;
@@ -900,6 +918,17 @@ void WebView::destroy()
     if (mainBrowsingContext()) {
         mainBrowsingContext()->dispose();
     }
+    if (sharesScriptEngine()) {
+        // Destroying the message loop below runs what is still queued, and
+        // that can be a script of a view that shares the engine. The
+        // documents have to stand on a live view before it runs.
+        for (WebView* view : m_browsingContextGroup->views()) {
+            if (view != this) {
+                handOverDocuments(view);
+                break;
+            }
+        }
+    }
 
     if (m_rootStackingContext) {
         StackingContext* ctx = m_rootStackingContext;
@@ -943,6 +972,9 @@ void WebView::destroy()
     m_timer->clear(nullptr);
     m_timer->destroy();
 
+    if (m_browsingContextGroup) {
+        leaveBrowsingContextGroup();
+    }
     removeScriptEngineInstance();
 
     std::unordered_set<std::string>().swap(m_activeImageURLsInRendering);
@@ -957,6 +989,14 @@ void WebView::destroy()
     this->WebView::~WebView();
 
     m_renderer->destroy();
+
+    // Objects an embedder gave to scripts (see JavaScriptNativeHandler) keep
+    // pointing here, and scripts of another view of the group can keep those
+    // alive. This object is typed for the collector, so what its fields
+    // still held would be marked through it: the freed buffers of its
+    // members, which later allocations reuse, would pin whatever those came
+    // to hold. An empty object pins nothing, and reads as destroyed.
+    memset(static_cast<void*>(this), 0, sizeof(WebView));
 
     clearStack<ELABORATE_CLEAR_STACK_SIZE>();
 }
@@ -1035,6 +1075,8 @@ ScriptEngineInstance* WebView::createScriptEngineInstance()
 
 void WebView::removeScriptEngineInstance()
 {
+    // The engine of a group belongs to the group.
+    STARFISH_ASSERT(!m_browsingContextGroup);
     if (m_scriptEngineInstance) {
         m_scriptEngineInstance->engineInstance()
             ->unregisterPromiseRejectCallback();
@@ -1044,6 +1086,206 @@ void WebView::removeScriptEngineInstance()
         delete m_scriptEngineInstance;
         m_scriptEngineInstance = nullptr;
     }
+}
+
+BrowsingContextGroup* WebView::ensureBrowsingContextGroup()
+{
+    if (!m_browsingContextGroup) {
+        auto* group = new BrowsingContextGroup(m_scriptEngineInstance);
+        group->views().push_back(this);
+        m_browsingContextGroup = group;
+        m_windowProxy = mainBrowsingContext()->window()->window();
+    }
+    return m_browsingContextGroup.value();
+}
+
+bool WebView::sharesScriptEngine() const
+{
+    return m_browsingContextGroup && m_browsingContextGroup->views().size() > 1;
+}
+
+void WebView::joinBrowsingContextGroup(BrowsingContextGroup* group)
+{
+    STARFISH_ASSERT(!m_browsingContextGroup && !m_scriptEngineInstance);
+    group->views().push_back(this);
+    m_browsingContextGroup = group;
+    m_scriptEngineInstance = group->engine();
+}
+
+void WebView::leaveBrowsingContextGroupIfAlone()
+{
+    // A view whose windows are all gone would otherwise run on the kept
+    // engine for good, and never free a page's memory at once again.
+    if (m_browsingContextGroup && m_browsingContextGroup->views().size() == 1) {
+        leaveBrowsingContextGroup();
+    }
+}
+
+void WebView::leaveBrowsingContextGroup()
+{
+    BrowsingContextGroup* group = m_browsingContextGroup.value();
+    auto& views = group->views();
+    views.erase(std::find(views.begin(), views.end(), this));
+    m_browsingContextGroup = nullptr;
+    m_windowProxy = nullptr;
+    m_opener = nullptr;
+    if (views.empty()) {
+        // The engine is this view's alone again.
+        return;
+    }
+
+    for (WebView* view : views) {
+        if (view->m_opener &&
+            view->m_opener.value()->window()->webView() == this) {
+            view->m_opener = nullptr;
+        }
+    }
+    handOverDocuments(views[0]);
+    if (m_scriptEngineInstance == group->engine()) {
+        m_scriptEngineInstance = nullptr;
+    }
+}
+
+void WebView::registerDocument(Document* document)
+{
+    if (m_documents.size() == m_documents.capacity()) {
+        m_documents.erase(
+            std::remove_if(m_documents.begin(), m_documents.end(),
+                           [](const WeakPointer<Document>& entry) {
+                               return !entry.get();
+                           }),
+            m_documents.end());
+    }
+    m_documents.push_back(WeakPointer<Document>(document));
+}
+
+void WebView::handOverDocuments(WebView* heir)
+{
+    // Scripts of the remaining views can hold any object of the documents
+    // this view leaves on the shared engine, and every such object reaches
+    // its view through its document. They are no longer shown anywhere, so
+    // all the heir gives them is a live view to stand on.
+    GCVector<WeakPointer<Document>> documents;
+    documents.swap(m_documents);
+    for (const WeakPointer<Document>& entry : documents) {
+        Optional<Document*> document = entry.get();
+        if (!document) {
+            continue;
+        }
+        if (!document->browsingContext()->isDisposed()) {
+            // The document this view is about to show, on its own engine.
+            m_documents.push_back(entry);
+            continue;
+        }
+        document->moveToWebView(heir);
+        heir->m_documents.push_back(entry);
+    }
+}
+
+Optional<WindowProxy*> WebView::opener()
+{
+    // A removed iframe can have been the opener.
+    if (m_opener &&
+        m_opener.value()->window()->browsingContext()->isDisposed()) {
+        m_opener = nullptr;
+    }
+    return m_opener;
+}
+
+String* WebView::defaultFontName()
+{
+    return m_initialFontFamilyDatas[1].m_familyName.string();
+}
+
+void WebView::openAsNewWindow(Window* creator, bool noopener)
+{
+    WebView* opener = creator->webView();
+    setProxyURL(opener->proxyURL());
+    setWebSecurityMode(opener->getWebSecurityMode());
+#ifdef STARFISH_ENABLE_TTS
+    m_tts->setMode(opener->m_tts->mode());
+    m_tts->setUserLanguage(opener->m_tts->userLanguage());
+#endif
+    m_deviceKind = opener->m_deviceKind;
+    m_baseBackgroundColor = opener->m_baseBackgroundColor;
+    m_baseForegroundColor = opener->m_baseForegroundColor;
+    m_idleModeJob = opener->m_idleModeJob;
+    setIdleModeCheckIntervalInMS(opener->m_idleModeCheckIntervalInMS);
+    m_needsDownloadWebFontsEarly = opener->m_needsDownloadWebFontsEarly;
+    m_scrollbarVisible = opener->m_scrollbarVisible;
+    m_linkEffectEnabled = opener->m_linkEffectEnabled;
+    m_useExternalPopup = opener->m_useExternalPopup;
+    m_useSpatialNavigation = opener->m_useSpatialNavigation;
+    m_needsDownScaleImageResourceLargerThan =
+        opener->m_needsDownScaleImageResourceLargerThan;
+    m_maxVideoDecodeWidth = opener->m_maxVideoDecodeWidth;
+    m_maxVideoDecodeHeight = opener->m_maxVideoDecodeHeight;
+    m_glCompositorScale = opener->m_glCompositorScale;
+    m_showLoadFailMsg = opener->m_showLoadFailMsg;
+
+    m_isOpenedByScript = true;
+    m_holdsFirstLoad = true;
+    m_isInitialAboutBlank = true;
+
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#creating-a-new-auxiliary-browsing-context
+    // A window opened with noopener is on its own: no opener, an engine of
+    // its own, and an initial document of an opaque origin.
+    Optional<Document*> creatorDocument;
+    if (!noopener) {
+        joinBrowsingContextGroup(opener->ensureBrowsingContextGroup());
+        m_opener = creator->window();
+        creatorDocument = creator->document();
+    }
+    m_topLevelBrowsingContext = BrowsingContext::create(this);
+    ensureScriptEngineInstance();
+    m_topLevelBrowsingContext->open(
+        ResourceURL::aboutBlankURL(), HistoryManagerAction::Add,
+        new ReferrerURL(String::emptyString), {}, {}, creatorDocument);
+}
+
+void WebView::startFirstLoad(Optional<ResourceURL*> url,
+                             ReferrerURL* referrerURL)
+{
+    m_holdsFirstLoad = false;
+    if (url) {
+        mainBrowsingContext()->window()->location()->navigate(
+            url.value(), referrerURL, true);
+    }
+}
+
+bool WebView::isScriptClosable()
+{
+    return m_isOpenedByScript || m_historyManager->entryCount() <= 1;
+}
+
+void WebView::close()
+{
+    if (m_isClosing) {
+        return;
+    }
+    if (m_starfish->newWindowRegistry() &&
+        m_starfish->newWindowRegistry()->close(this)) {
+        return;
+    }
+    // The window is closing from now on, although only its embedder can
+    // close it. A handler the embedder registered in this very turn reaches
+    // the view through its message loop, so it is looked up from there.
+    m_isClosing = true;
+    messageLoop()->addIdler(
+        nullptr,
+        [](size_t, void* data) {
+            WebView* view = static_cast<WebView*>(data);
+            // A view runs what is left in its loop while it is destroyed.
+            if (view->mainBrowsingContext()->isDisposed()) {
+                return;
+            }
+            if (view->containsPublicWebViewHandler(OnCloseWindow)) {
+                view->callPublicWebViewHandler(OnCloseWindow, nullptr, true);
+            } else {
+                view->m_isClosing = false;
+            }
+        },
+        this);
 }
 
 void WebView::initStorage()
@@ -1103,6 +1345,11 @@ void WebView::navigate(ResourceURL* url, HistoryManagerAction type,
         return;
     }
     cancelPendingNavigation();
+    // https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
+    // Navigating away from the initial about:blank replaces its entry.
+    if (m_isInitialAboutBlank && type == HistoryManagerAction::Add) {
+        type = HistoryManagerAction::Replace;
+    }
     if (type == HistoryManagerAction::Intact &&
         url->getUrlPathString()->equals(referrerURL->getUrlPathString())) {
         navigateSameDocument(url, type, referrerURL);
@@ -1143,6 +1390,8 @@ void WebView::navigateAsync(ResourceURL* url, HistoryManagerAction type,
 struct WebView::PendingNavigation : public gc {
     BrowsingContext* context;
     ScriptEngineInstance* engine;
+    // False when the engine is the one of the view's group.
+    bool ownsEngine;
     ResourceURL* url;
     ReferrerURL* referrer;
     HistoryManagerAction historyAction;
@@ -1197,10 +1446,12 @@ void WebView::cancelPendingNavigation()
         resource->cancel();
     }
     window->discardPendingNavigation();
-    pending->engine->engineInstance()->unregisterPromiseRejectCallback();
-    pending->engine->engineInstance()->unregisterPromiseHook();
-    pending->engine->dispose();
-    delete pending->engine;
+    if (pending->ownsEngine) {
+        pending->engine->engineInstance()->unregisterPromiseRejectCallback();
+        pending->engine->engineInstance()->unregisterPromiseHook();
+        pending->engine->dispose();
+        delete pending->engine;
+    }
     if (pending->observer) {
         pending->observer.value()->didCancel();
     }
@@ -1247,7 +1498,11 @@ void WebView::navigateCrossDocument(ResourceURL* url, HistoryManagerAction type,
     if (canStageNavigation(url)) {
         auto* pending = new PendingNavigation;
         pending->context = BrowsingContext::create(this);
-        pending->engine = createScriptEngineInstance();
+        leaveBrowsingContextGroupIfAlone();
+        pending->ownsEngine = !m_browsingContextGroup;
+        pending->engine = pending->ownsEngine
+                              ? createScriptEngineInstance()
+                              : m_browsingContextGroup->engine();
         pending->url = url;
         pending->referrer = referrerURL;
         pending->historyAction = type;
@@ -1302,7 +1557,11 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
     m_avplay = new Avplay(this);
 #endif
 
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#nav-target
+    // The target name belongs to the navigable, not to a document.
+    String* name = String::emptyString;
     if (mainBrowsingContext()) {
+        name = mainBrowsingContext()->name();
         mainBrowsingContext()->dispose();
     }
 
@@ -1331,8 +1590,25 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
     renderer()->hideSoftwareKeyboardIfPossible();
     m_topLevelBrowsingContext =
         pending ? pending.value()->context : BrowsingContext::create(this);
+    m_topLevelBrowsingContext->setName(name);
+    m_isInitialAboutBlank = false;
 
-    removeScriptEngineInstance();
+    if (pending) {
+        // A navigation staged before this view shared its engine arrives
+        // with an engine of its own, which the other views cannot reach.
+        if (m_browsingContextGroup &&
+            pending.value()->engine != m_browsingContextGroup->engine()) {
+            leaveBrowsingContextGroup();
+        }
+    } else {
+        leaveBrowsingContextGroupIfAlone();
+    }
+    if (!m_browsingContextGroup) {
+        // Nothing else runs on the engine: dropping it with the document
+        // frees everything the page allocated, without waiting for a
+        // collection to find it.
+        removeScriptEngineInstance();
+    }
 
     std::unordered_set<std::string>().swap(m_activeImageURLsInRendering);
 
@@ -1836,7 +2112,7 @@ RenderResult WebView::rendering(bool force)
 
     RenderResult renderResult;
     renderResult.didPaintingOrCompositing = false;
-    if (!m_needsRendering || !m_isActive) {
+    if (!m_needsRendering || !m_isActive || m_awaitsContainer) {
         return renderResult;
     }
 

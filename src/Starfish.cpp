@@ -142,6 +142,7 @@ void* Starfish::operator new(size_t size)
         markHashTable(desc, GC_WORD_OFFSET(Starfish, m_caseInsensitiveAttrSet));
         GC_set_bit(desc, GC_WORD_OFFSET(Starfish, m_localStorageNamespace));
         GC_set_bit(desc, GC_WORD_OFFSET(Starfish, m_counterStyles));
+        GC_set_bit(desc, GC_WORD_OFFSET(Starfish, m_newWindowRegistry));
 
 #if defined(STARFISH_ENABLE_HTTPCACHE)
         GC_set_bit(desc, GC_WORD_OFFSET(Starfish, m_httpCache));

@@ -417,13 +417,7 @@ public:
 
     void registerCanRenderingCallback(
         const std::function<bool(Renderer* renderer)>& cb);
-    bool canRendering()
-    {
-        if (m_canRenderingCallback) {
-            return m_canRenderingCallback(this);
-        }
-        return true;
-    }
+    bool canRendering();
 
     virtual bool shouldDrawOnEveryRenderingCallback()
     {

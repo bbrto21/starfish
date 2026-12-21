@@ -23,6 +23,7 @@
 #include "binding/ScriptWrappable.h"
 #include "core/page/WebBase.h"
 #include "core/page/RenderResult.h"
+#include "core/util/WeakPointer.h"
 #include "platform/public/ScreenInfo.h"
 
 namespace LWE {
@@ -48,7 +49,9 @@ enum StarfishDeviceKind {
 
 class Document;
 class BrowsingContext;
+class BrowsingContextGroup;
 class Window;
+class WindowProxy;
 class StorageNamespace;
 class HistoryManager;
 class ScriptEngineInstance;
@@ -236,6 +239,87 @@ public:
 
     void ensureScriptEngineInstance();
     void removeScriptEngineInstance();
+
+    // The group this view is in once a script of it opened a window, or was
+    // opened as one, without noopener. Its views run on the group's engine.
+    Optional<BrowsingContextGroup*> browsingContextGroup() const
+    {
+        return m_browsingContextGroup;
+    }
+    BrowsingContextGroup* ensureBrowsingContextGroup();
+    // Whether another view runs scripts on this view's engine.
+    bool sharesScriptEngine() const;
+
+    // The WindowProxy of the top-level window, which scripts of the other
+    // views of the group hold. It follows the view across navigations.
+    Optional<WindowProxy*> windowProxy() const
+    {
+        return m_windowProxy;
+    }
+    void setWindowProxy(WindowProxy* proxy)
+    {
+        m_windowProxy = proxy;
+    }
+
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#opener-browsing-context
+    Optional<WindowProxy*> opener();
+    void setOpener(Optional<WindowProxy*> opener)
+    {
+        m_opener = opener;
+    }
+
+    // Sets up a view the engine created for window.open(): it starts with
+    // the opener's settings and the initial about:blank document.
+    void openAsNewWindow(Window* creator, bool noopener);
+    void startFirstLoad(Optional<ResourceURL*> url, ReferrerURL* referrerURL);
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#script-closable
+    bool isScriptClosable();
+    // window.close(): the embedder owns the container, so it is asked.
+    void close();
+
+    // A window script opened that no container adopted yet has nothing to
+    // draw on.
+    bool awaitsContainer() const
+    {
+        return m_awaitsContainer;
+    }
+    void setAwaitsContainer(bool awaits)
+    {
+        m_awaitsContainer = awaits;
+    }
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#is-popup
+    bool isPopup() const
+    {
+        return m_isPopup;
+    }
+    void setIsPopup(bool isPopup)
+    {
+        m_isPopup = isPopup;
+    }
+    bool holdsFirstLoad() const
+    {
+        return m_holdsFirstLoad;
+    }
+    // destroy() leaves the object empty: see the comment there.
+    bool isDestroyed() const
+    {
+        return !m_starfish;
+    }
+    bool isClosing() const
+    {
+        return m_isClosing;
+    }
+    void setIsClosing()
+    {
+        m_isClosing = true;
+    }
+
+    String* defaultFontName();
+
+    // Every document made for this view. When the view is destroyed while
+    // scripts of other views can still reach them, they move to one of those
+    // views.
+    void registerDocument(Document* document);
 
     void addJavaScriptNativeInterface(
         String* exposedObjectName, String* jsFunctionName, void* scriptObject,
@@ -767,6 +851,10 @@ private:
                          Optional<PendingNavigation*> pending = {},
                          Optional<Resource*> resource = {});
     ScriptEngineInstance* createScriptEngineInstance();
+    void joinBrowsingContextGroup(BrowsingContextGroup* group);
+    void leaveBrowsingContextGroup();
+    void leaveBrowsingContextGroupIfAlone();
+    void handOverDocuments(WebView* heir);
 
     void navigateSameDocument(ResourceURL* url, HistoryManagerAction type,
                               ReferrerURL* referrerURL);
@@ -776,6 +864,10 @@ private:
 
     ScriptEngineInstance* m_scriptEngineInstance;
     Optional<PendingNavigation*> m_pendingNavigation;
+    Optional<BrowsingContextGroup*> m_browsingContextGroup;
+    Optional<WindowProxy*> m_windowProxy;
+    Optional<WindowProxy*> m_opener;
+    GCVector<WeakPointer<Document>> m_documents;
 
     StorageNamespace* m_localStorageNamespace;
     StorageNamespace* m_sessionStorageNamespace;
@@ -810,6 +902,14 @@ private:
                      // will be skipped.
     bool m_inIdleMode;
     bool m_didFirstRenderingAfterWakeup;
+    bool m_isOpenedByScript;
+    bool m_awaitsContainer;
+    bool m_isPopup;
+    bool m_holdsFirstLoad;
+    bool m_isClosing;
+    // The document is the one the window was created with. Leaving it
+    // replaces its session history entry.
+    bool m_isInitialAboutBlank;
 #if defined(STARFISH_ENABLE_CDP)
     // CDP Emulation.setScriptExecutionDisabled: when true, page scripts are
     // blocked on the current and subsequently navigated documents.

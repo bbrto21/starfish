@@ -101,11 +101,19 @@ void ScriptBindingSecurity::checkWindowMemberAccess(
     }
 
     static const char* const crossOriginMembers[] = {
-        "blurFunction",           "focusFunction",
-        "framesGetterFunction",   "lengthGetterFunction",
-        "locationGetterFunction", "locationSetterFunction",
-        "parentGetterFunction",   "topGetterFunction",
-        "windowGetterFunction",   "postMessageWindowFunction",
+        "blurFunction",
+        "focusFunction",
+        "closeFunction",
+        "closedGetterFunction",
+        "framesGetterFunction",
+        "lengthGetterFunction",
+        "locationGetterFunction",
+        "locationSetterFunction",
+        "openerGetterFunction",
+        "parentGetterFunction",
+        "topGetterFunction",
+        "windowGetterFunction",
+        "postMessageWindowFunction",
     };
     for (const char* name : crossOriginMembers) {
         if (!strcmp(name, bindingFunctionName)) {

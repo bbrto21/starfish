@@ -360,6 +360,16 @@ public:
         m_webFontLocalSrcCache.clear();
     }
 
+    // The platform fonts belong to a view. A document that outlives its
+    // view continues on those of another one.
+    void setPlatformFonts(PlatformFontSelector* platformFontSelector,
+                          PlatformFontCache* platformFontCache)
+    {
+        m_platformFontSelector = platformFontSelector;
+        m_platformFontCache = platformFontCache;
+        clearWholeCache();
+    }
+
     static FontSelector* create(Optional<Document*> document,
                                 PlatformFontSelector* platformFontSelector,
                                 PlatformFontCache* platformFontCache);
