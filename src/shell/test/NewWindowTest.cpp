@@ -1196,6 +1196,23 @@ TEST_F(NewWindowTest, OpenedWindowKeepsItsNameAcrossOrigins)
     EXPECT_EQ(1u, m_requests.size());
 }
 
+// --- A closing window and its name ---
+
+// A window that is closing is as good as gone: its name chooses a new
+// window, not the one about to disappear.
+TEST_F(NewWindowTest, NameOfAClosingWindowOpensANewWindow)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("true,false,false",
+              eval("window.w = window.open('', 'kid'); w.close();"
+                   "window.w2 = window.open('child.html', 'kid');"
+                   "[w.closed, w2 === w, w2.closed].join()"));
+    EXPECT_EQ(2u, m_requests.size());
+    EXPECT_TRUE(spinUntil(m_opener, "w2.ready"));
+}
+
 // --- Thread mode ---
 
 #if defined(__linux__) && !defined(STARFISH_HEADLESS)
