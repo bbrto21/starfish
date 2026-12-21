@@ -431,6 +431,9 @@ bool MiniBrowser::createLWE(const InitOption& initOption)
     m_lwe = LWE::WebContainer::CreateHeadless(
         initOption.geometry.width, initOption.geometry.height,
         initOption.scaleFactor, "serif", "ko-KR", "Asia/Seoul");
+#if defined(SHELL_HOST_POPUPS)
+    hostNewWindows(m_lwe, true);
+#endif
 #endif
 
 #if defined(SHELL_CAN_REPLAY_API)
@@ -568,6 +571,9 @@ void MiniBrowser::createWebView(const InitOption& initOption)
         m_headlessLwe = LWE::WebContainer::CreateHeadless(
             initOption.geometry.width, initOption.geometry.height,
             initOption.scaleFactor, "serif", "ko-KR", "Asia/Seoul");
+#if defined(SHELL_HOST_POPUPS)
+        hostNewWindows(m_headlessLwe, true);
+#endif
         return;
     }
     m_lwe = LWE::WebView::Create(
@@ -647,11 +653,18 @@ bool MiniBrowser::openPopup(LWE::WebContainer* opener,
 MiniBrowser::Popup MiniBrowser::createPopup(unsigned width, unsigned height,
                                             float scaleFactor, bool isHeadless)
 {
-    // A view without a parent window makes a window of its own.
-    LWE::WebView* view =
-        LWE::WebView::Create(nullptr, 0, 0, width, height, scaleFactor, "serif",
-                             "ko-KR", "Asia/Seoul");
-    return { view->FetchWebContainer(), [view]() { view->Destroy(); } };
+#if defined(STARFISH_SHELL_X11)
+    if (!isHeadless) {
+        // A view without a parent window makes a window of its own.
+        LWE::WebView* view =
+            LWE::WebView::Create(nullptr, 0, 0, width, height, scaleFactor,
+                                 "serif", "ko-KR", "Asia/Seoul");
+        return { view->FetchWebContainer(), [view]() { view->Destroy(); } };
+    }
+#endif
+    LWE::WebContainer* container = LWE::WebContainer::CreateHeadless(
+        width, height, scaleFactor, "serif", "ko-KR", "Asia/Seoul");
+    return { container, [container]() { container->Destroy(); } };
 }
 
 void MiniBrowser::closePopup(LWE::WebContainer* container)
