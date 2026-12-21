@@ -22,6 +22,7 @@
 
 #include <string>
 #include <cstdint>
+#include <vector>
 
 #include "ShellConfig.h"
 #include "LWEWebView.h"
@@ -173,6 +174,15 @@ private:
 #if defined(SHELL_HOST_WEBVIEW)
     void createWebView(const InitOption& initOption);
 #endif
+#if defined(STARFISH_SHELL_X11)
+    // Shows the windows pages of the view open, each in a view with a
+    // native window of its own.
+    void hostNewWindows(LWE::WebView* view);
+    bool openPopup(LWE::WebContainer* opener,
+                   const LWE::WindowOpenRequest& request,
+                   LWE::WebContainer::NewWindowID window);
+    void closePopup(LWE::WebView* popup);
+#endif
 #if defined(SHELL_CAN_REPLAY_API)
     void startReplayIfRequested();
 #endif
@@ -190,6 +200,9 @@ private:
 #if defined(SHELL_HOST_WEBVIEW)
     // Set instead of m_lwe when started with --headless.
     LWE::WebContainer* m_headlessLwe = nullptr;
+#endif
+#if defined(STARFISH_SHELL_X11)
+    std::vector<LWE::WebView*> m_popups;
 #endif
     Console* m_console = nullptr;
 };
