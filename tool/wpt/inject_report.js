@@ -21,6 +21,13 @@
         return;
     }
     window.__starfishWPTRLoaded = true;
+    // A window the test opened is not the test: its harness, if it has
+    // one, reports to its opener's, and finishing here would end the run
+    // under the test. A window opened with noopener has no opener to tell
+    // it apart by.
+    if (window.opener) {
+        return;
+    }
 
     function finish() {
         if (typeof wptTestEnd === 'function') {
