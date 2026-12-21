@@ -239,7 +239,7 @@ MiniBrowser::~MiniBrowser()
     if (m_console) {
         delete m_console;
     }
-#if defined(STARFISH_SHELL_X11)
+#if defined(SHELL_HOST_POPUPS)
     closePopups();
 #endif
     LWE_CALL(Blur());
@@ -575,8 +575,8 @@ void MiniBrowser::createWebView(const InitOption& initOption)
         initOption.geometry.y, initOption.geometry.width,
         initOption.geometry.height, initOption.scaleFactor, "serif", "ko-KR",
         "Asia/Seoul");
-#if defined(STARFISH_SHELL_X11)
-    hostNewWindows(m_lwe);
+#if defined(SHELL_HOST_POPUPS)
+    hostNewWindows(m_lwe->FetchWebContainer(), false);
 #endif
 #if defined(STARFISH_SHELL_EFL)
     m_window->setFocusInHandler([this]() { m_lwe->Focus(); });
@@ -585,19 +585,21 @@ void MiniBrowser::createWebView(const InitOption& initOption)
 }
 #endif
 
-#if defined(STARFISH_SHELL_X11)
-void MiniBrowser::hostNewWindows(LWE::WebView* view)
+#if defined(SHELL_HOST_POPUPS)
+void MiniBrowser::hostNewWindows(LWE::WebContainer* container, bool isHeadless)
 {
-    view->FetchWebContainer()->RegisterOnNewWindowHandler(
-        [this](LWE::WebContainer* opener, const LWE::WindowOpenRequest& request,
-               LWE::WebContainer::NewWindowID window) {
-            return openPopup(opener, request, window);
+    container->RegisterOnNewWindowHandler(
+        [this, isHeadless](LWE::WebContainer* opener,
+                           const LWE::WindowOpenRequest& request,
+                           LWE::WebContainer::NewWindowID window) {
+            return openPopup(opener, request, window, isHeadless);
         });
 }
 
 bool MiniBrowser::openPopup(LWE::WebContainer* opener,
                             const LWE::WindowOpenRequest& request,
-                            LWE::WebContainer::NewWindowID window)
+                            LWE::WebContainer::NewWindowID window,
+                            bool isHeadless)
 {
     // The size the page asked for is in CSS pixels.
     float scaleFactor = opener->GetDevicePixelRatio();
@@ -614,18 +616,17 @@ bool MiniBrowser::openPopup(LWE::WebContainer* opener,
         }
     }
 
-    LWE::WebView* popup = nullptr;
+    Popup popup = {};
     // What the popup needs for its first load is set up inside the
     // function, which that load waits for.
     bool isAdopted = LWE::WebContainer::AdoptNewWindow(window, [&]() {
-        // A view without a parent window makes a window of its own.
-        popup = LWE::WebView::Create(nullptr, 0, 0, width, height, scaleFactor,
-                                     "serif", "ko-KR", "Asia/Seoul");
-        popup->FetchWebContainer()->RegisterOnCloseWindowHandler(
-            [this, popup](LWE::WebContainer*) { closePopup(popup); });
-        hostNewWindows(popup);
+        popup = createPopup(width, height, scaleFactor, isHeadless);
+        LWE::WebContainer* container = popup.container;
+        container->RegisterOnCloseWindowHandler(
+            [this, container](LWE::WebContainer*) { closePopup(container); });
+        hostNewWindows(container, isHeadless);
     });
-    if (!popup) {
+    if (!popup.container) {
         return false;
     }
     bool isKept = false;
@@ -638,37 +639,51 @@ bool MiniBrowser::openPopup(LWE::WebContainer* opener,
         }
     }
     if (!isKept) {
-        popup->Destroy();
+        popup.destroy();
     }
     return isAdopted;
 }
 
-void MiniBrowser::closePopup(LWE::WebView* popup)
+MiniBrowser::Popup MiniBrowser::createPopup(unsigned width, unsigned height,
+                                            float scaleFactor, bool isHeadless)
 {
+    // A view without a parent window makes a window of its own.
+    LWE::WebView* view =
+        LWE::WebView::Create(nullptr, 0, 0, width, height, scaleFactor, "serif",
+                             "ko-KR", "Asia/Seoul");
+    return { view->FetchWebContainer(), [view]() { view->Destroy(); } };
+}
+
+void MiniBrowser::closePopup(LWE::WebContainer* container)
+{
+    Popup popup;
     {
         std::lock_guard<std::mutex> lock(m_popupsMutex);
-        auto it = std::find(m_popups.begin(), m_popups.end(), popup);
+        auto it = std::find_if(
+            m_popups.begin(), m_popups.end(),
+            [container](const Popup& p) { return p.container == container; });
         // Already taken by closePopups() on the shell's thread.
         if (it == m_popups.end()) {
             return;
         }
+        popup = *it;
         m_popups.erase(it);
     }
-    popup->Destroy();
+    popup.destroy();
 }
 
 void MiniBrowser::closePopups()
 {
-    std::vector<LWE::WebView*> popups;
+    std::vector<Popup> popups;
     {
         std::lock_guard<std::mutex> lock(m_popupsMutex);
         m_isClosingPopups = true;
         popups.swap(m_popups);
     }
-    // Outside the lock: Destroy() waits for the engine's thread, which
+    // Outside the lock: destroying waits for the engine's thread, which
     // may be waiting for the lock in a handler.
-    for (LWE::WebView* popup : popups) {
-        popup->Destroy();
+    for (Popup& popup : popups) {
+        popup.destroy();
     }
 }
 #endif
