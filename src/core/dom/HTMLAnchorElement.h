@@ -46,6 +46,10 @@ public:
 
     int tabIndex() final;
     DOMTokenList* relList();
+    // Follows the link into the window its target names. False when the
+    // target is this window, or a new one the embedder does not take: the
+    // link then navigates this window.
+    bool followIntoTarget(ResourceURL* url);
 
     String* referrerPolicy();
     void setReferrerPolicy(String* policy);

@@ -94,6 +94,40 @@ void HTMLAnchorElement::setReferrerPolicy(String* policy)
     }
 }
 
+// https://html.spec.whatwg.org/multipage/links.html#following-hyperlinks-2
+bool HTMLAnchorElement::followIntoTarget(ResourceURL* url)
+{
+    String* target = document()->targetFor(
+        getAttributeOrEmpty(starfish()->staticStrings()->m_target));
+    if (target->isEmpty() || target->equalsIgnoreCase("_self") ||
+        !url->isValid()) {
+        return false;
+    }
+
+    // https://html.spec.whatwg.org/multipage/links.html#get-an-element's-noopener
+    GCVector<StringView> keywords;
+    StringUtils::tokenize(
+        getAttributeOrEmpty(starfish()->staticStrings()->m_rel), " \t\n\f\r", 5,
+        keywords);
+    bool noreferrer = false;
+    bool hasNoopener = false;
+    bool hasOpener = false;
+    for (const auto& keyword : keywords) {
+        noreferrer |= keyword.equalsIgnoreCase("noreferrer");
+        hasNoopener |= keyword.equalsIgnoreCase("noopener");
+        hasOpener |= keyword.equalsIgnoreCase("opener");
+    }
+    bool noopener = hasNoopener || noreferrer ||
+                    (!hasOpener && target->equalsIgnoreCase("_blank"));
+
+    GET_EFFECTIVE_REFERRERPOLICY();
+    ReferrerURL* referrerURL =
+        noreferrer ? new ReferrerURL(String::emptyString)
+                   : new ReferrerURL(document()->documentURI(), policy);
+    return window()->navigateTarget(target, noopener, url, referrerURL) ==
+           Window::TargetNavigation::Handled;
+}
+
 bool HTMLAnchorElement::handleDefaultEvent(Event* event)
 {
     if (HTMLElement::handleDefaultEvent(event)) {
@@ -131,7 +165,8 @@ bool HTMLAnchorElement::handleDefaultEvent(Event* event)
                             STARFISH_RELEASE_ASSERT_SHOULD_NOT_BE_HERE();
                         }
                     }
-                } else {
+                } else if (!followIntoTarget(new ResourceURL(
+                               hrefStr, document()->baseURL()->urlString()))) {
                     window()->location()->setLocation(hrefStr, rUrl, source);
                 }
             } else {

@@ -748,22 +748,8 @@ void HTMLFormElement::submit(Optional<HTMLElement*> submitter)
 
     if (formTarget->equals(String::emptyString)) {
         formTarget = target();
-        if (formTarget->equals(String::emptyString)) {
-            Node* baseElem =
-                document()->childMatchedBy(document(), [](Node* node) {
-                    if (node->isHTMLBaseElement() &&
-                        !node->asHTMLBaseElement()->target()->equals(
-                            String::emptyString)) {
-                        return true;
-                    }
-                    return false;
-                });
-
-            if (baseElem) {
-                formTarget = baseElem->asHTMLBaseElement()->target();
-            }
-        }
     }
+    formTarget = document()->targetFor(formTarget);
 
     if (!document()->contentSecurityPolicy()->allowSource(
             CSPDirectives::FormAction, url)) {
@@ -817,6 +803,38 @@ static HTMLElement* findHTMLIFrameElement(Node* root, String* targetName)
     return targetElement;
 }
 
+namespace {
+    // Where a planned submission goes: the iframe the target names, if any.
+    struct SubmissionTarget : public gc {
+        SubmissionTarget(HTMLElement* frame, String* name)
+            : name(name)
+        {
+            if (frame) {
+                this->frame = frame->asHTMLIFrameElement();
+            }
+        }
+
+        Optional<HTMLIFrameElement*> frame;
+        String* name;
+    };
+} // namespace
+
+// https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm
+// Submits into the window the target names. False when the target is this
+// window, or a new one the embedder does not take: the form then navigates
+// this window.
+bool HTMLFormElement::submitIntoTarget(String* target, ResourceURL* url)
+{
+    if (target->isEmpty() || target->equalsIgnoreCase("_self")) {
+        return false;
+    }
+    return window()->navigateTarget(
+               target, target->equalsIgnoreCase("_blank"), url,
+               new ReferrerURL(document()->documentURI(),
+                               document()->referrerPolicy())) ==
+           Window::TargetNavigation::Handled;
+}
+
 void HTMLFormElement::mutateActionUrl(ResourceURL* url,
                                       GCVector<FormDataSetItem*>* formDataSet,
                                       EncodeType enctype, String* method,
@@ -832,14 +850,14 @@ void HTMLFormElement::mutateActionUrl(ResourceURL* url,
     auto fn = [](size_t handle, void* data1, void* data2, void* data3) {
         HTMLFormElement* formElement = (HTMLFormElement*)data1;
         DocumentURL* urlToOpen = (DocumentURL*)data2;
-        HTMLIFrameElement* iframeElement = (HTMLIFrameElement*)data3;
+        auto* target = static_cast<SubmissionTarget*>(data3);
 
-        if (iframeElement) {
-            iframeElement->navigate(
+        if (target->frame) {
+            target->frame->navigate(
                 urlToOpen, HistoryManagerAction::Add,
                 new ReferrerURL(formElement->document()->documentURI(),
                                 formElement->document()->referrerPolicy()));
-        } else {
+        } else if (!formElement->submitIntoTarget(target->name, urlToOpen)) {
             formElement->document()->window()->location()->assign(
                 urlToOpen, formElement->document()->documentURI());
         }
@@ -847,10 +865,10 @@ void HTMLFormElement::mutateActionUrl(ResourceURL* url,
         formElement->clearPlannedNavigationTask();
     };
 
-    auto targetElement = findHTMLIFrameElement(document(), target);
-
     m_plannedNavigationTaskId = webView()->messageLoop()->addIdler(
-        window(), fn, this, urlToOpen, targetElement);
+        window(), fn, this, urlToOpen,
+        new SubmissionTarget(findHTMLIFrameElement(document(), target),
+                             target));
 }
 
 void HTMLFormElement::submitAsEntityBody(
@@ -871,14 +889,15 @@ void HTMLFormElement::submitAsEntityBody(
         auto fn = [](size_t handle, void* data1, void* data2, void* data3) {
             HTMLFormElement* formElement = (HTMLFormElement*)data1;
             DocumentURL* urlToOpen = (DocumentURL*)data2;
-            HTMLIFrameElement* iframeElement = (HTMLIFrameElement*)data3;
+            auto* target = static_cast<SubmissionTarget*>(data3);
 
-            if (iframeElement) {
-                iframeElement->navigate(
+            if (target->frame) {
+                target->frame->navigate(
                     urlToOpen, HistoryManagerAction::Add,
                     new ReferrerURL(formElement->document()->documentURI(),
                                     formElement->document()->referrerPolicy()));
-            } else {
+            } else if (!formElement->submitIntoTarget(target->name,
+                                                      urlToOpen)) {
                 // force open as the url does not change in method="post"
                 formElement->document()->window()->location()->assign(
                     urlToOpen,
@@ -890,10 +909,10 @@ void HTMLFormElement::submitAsEntityBody(
             formElement->clearPlannedNavigationTask();
         };
 
-        auto targetElement = findHTMLIFrameElement(document(), target);
-
         m_plannedNavigationTaskId = webView()->messageLoop()->addIdler(
-            window(), fn, this, urlToOpen, targetElement);
+            window(), fn, this, urlToOpen,
+            new SubmissionTarget(findHTMLIFrameElement(document(), target),
+                                 target));
     } else if (enctype == EncodeType::TextPlain) {
         STARFISH_UNSUPPORTED("TextPlain is not supported (%s)",
                              __PRETTY_FUNCTION__);
