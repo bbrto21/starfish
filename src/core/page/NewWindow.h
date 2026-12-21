@@ -69,13 +69,15 @@ public:
     // The embedder made a container for the window: gives the window's view
     // sized as the container asks. Empty when the window is gone or has its
     // container, or when the container renders another way than the view.
-    Optional<WebView*> adopt(uintptr_t id, StarfishRendererType type,
-                             uint32_t width, uint32_t height,
-                             const ScreenInfo& info);
+    // adopter names the embedder's call that made the container.
+    Optional<WebView*> adopt(uintptr_t id, uintptr_t adopter,
+                             StarfishRendererType type, uint32_t width,
+                             uint32_t height, const ScreenInfo& info);
     // A container can still adopt the window.
     bool isWaiting(uintptr_t id);
-    // The view of a window a container adopted, until finishAdoption().
-    Optional<WebView*> adoptedView(uintptr_t id);
+    // The view of a window a container of adopter adopted, until
+    // finishAdoption().
+    Optional<WebView*> adoptedView(uintptr_t id, uintptr_t adopter);
     // Starts the first load of an adopted window.
     void finishAdoption(uintptr_t id);
     void discard(uintptr_t id);
@@ -98,9 +100,11 @@ private:
         Optional<WebView*> view;
         Optional<ResourceURL*> url;
         ReferrerURL* referrer;
+        // The call of the embedder whose container adopted the window; 0
+        // while the window waits.
+        uintptr_t adopter;
         // open() is still running; the load starts when it returns.
         bool isOpening;
-        bool isAdopted;
         bool isAdoptionFinished;
         bool isClosing;
     };
