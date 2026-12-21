@@ -72,6 +72,11 @@ public:
     void setLocation(String* newURL, ReferrerURL* referrerURL,
                      NavigationSource source = NavigationSource::Other);
 
+    // Navigates this document's navigable for an initiator that already
+    // checked that it may request url.
+    void navigate(ResourceURL* url, ReferrerURL* referrerURL, bool force,
+                  NavigationSource source = NavigationSource::Other);
+
 private:
     void assign(ResourceURL* url, bool force = false,
                 NavigationSource source = NavigationSource::Other);
@@ -85,6 +90,9 @@ private:
     // otherwise leaves the document untouched and returns false so the
     // caller falls through to a normal navigation.
     bool tryFragmentNavigate(ResourceURL* url);
+    // Whether the navigation has to wait: the first load of a window a
+    // script opened belongs to the container that adopts it.
+    bool holdNavigation(ResourceURL* url, ReferrerURL* referrerURL);
 };
 } // namespace Starfish
 

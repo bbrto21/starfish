@@ -35,6 +35,7 @@ class PromiseObjectRef;
 
 namespace Starfish {
 
+struct WindowFeatures;
 struct WindowPostMessageOptions;
 class BrowsingContext;
 class Document;
@@ -80,6 +81,9 @@ public:
                           Optional<ScriptEngineInstance*> pendingEngine = {});
     void activatePendingNavigation(ResourceURL* url);
     void discardPendingNavigation();
+    // The view this window was made for is gone; see
+    // WebView::registerDocument().
+    void moveToWebView(WebView* view);
     virtual ~Window()
     {
     }
@@ -117,6 +121,27 @@ public:
     // https://html.spec.whatwg.org/multipage/browsers.html#dom-parent
     WindowProxy* parent();
     WindowProxy* top();
+
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-open
+    Optional<WindowProxy*> open(String* url, String* target, String* features);
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-opener
+    ScriptValue opener();
+    void setOpener(ScriptValue value);
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-close
+    void close();
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-closed
+    bool closed();
+
+    // How a link or a form with a target asks for its navigable.
+    enum class TargetNavigation {
+        // The target was navigated, or its new window was asked for.
+        Handled,
+        // The target names no window and the embedder takes no new window.
+        NoNewWindow,
+    };
+    // https://html.spec.whatwg.org/multipage/links.html#following-hyperlinks-2
+    TargetNavigation navigateTarget(String* target, bool noopener,
+                                    ResourceURL* url, ReferrerURL* referrerURL);
 
     Element* frameElement();
 
@@ -491,6 +516,14 @@ private:
            uint32_t initialWidth, uint32_t initialHeight,
            Optional<ScriptEngineInstance*> pendingEngine);
     void initializeForActiveDocument(ResourceURL* url);
+    void useWebViewWindowProxy();
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
+    // Empty when the rules end in a new top-level window.
+    Optional<BrowsingContext*> findNavigable(String* name);
+    Optional<WebView*> openNewWindow(String* target,
+                                     const WindowFeatures& features,
+                                     Optional<ResourceURL*> url,
+                                     ReferrerURL* referrerURL);
     Window();
     NodeList* ensureFrames();
 #if defined(STARFISH_ENABLE_CDP)

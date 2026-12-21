@@ -297,7 +297,11 @@ void ScriptBindingWindowInstance::initJavaScriptBinding(
 
 void ScriptBindingWindowInstance::destroy()
 {
-    if (m_ownerWindow->browsingContext()->isTopLevelBrowsingContext()) {
+    // The caches belong to the engine, which outlives a top-level window
+    // when other views run on it: Symbol.for() keys, for one, are theirs
+    // too.
+    if (m_ownerWindow->browsingContext()->isTopLevelBrowsingContext() &&
+        !m_ownerWindow->webView()->sharesScriptEngine()) {
         m_scriptContext->vmInstance()->clearCachesRelatedWithContext();
     }
 

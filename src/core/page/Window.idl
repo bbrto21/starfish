@@ -30,8 +30,8 @@ interface Window : EventTarget {
   [Replaceable] readonly attribute BarProp statusbar;
   [Replaceable] readonly attribute BarProp toolbar;
   [Unimplemented] attribute DOMString status;
-  [Unimplemented] void close();
-  [Unimplemented] readonly attribute boolean closed;
+  void close();
+  readonly attribute boolean closed;
   [Unimplemented] void stop();
   void focus();
   void blur();
@@ -43,10 +43,10 @@ interface Window : EventTarget {
   [Replaceable, CrossOrigin=Setter] readonly attribute unsigned long length;
 
   [Unforgeable, CrossOrigin=Setter] readonly attribute WindowProxy? top;
-  [Unimplemented] attribute any opener;
+  attribute any opener;
   [Replaceable, CrossOrigin=Setter] readonly attribute WindowProxy? parent;
   readonly attribute Element? frameElement;
-  [Unimplemented] WindowProxy? open(optional DOMString url = "about:blank", optional DOMString target = "_blank", [TreatNullAs=EmptyString] optional DOMString features = "");
+  [RaisesException] WindowProxy? open(optional DOMString url = "", optional DOMString target = "_blank", [TreatNullAs=EmptyString] optional DOMString features = "");
   [Unimplemented, NotEnumerable] getter object (DOMString name);
   [Unimplemented, NotEnumerable] getter Window (unsigned long index);
 

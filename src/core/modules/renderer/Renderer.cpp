@@ -610,6 +610,18 @@ void Renderer::registerCanRenderingCallback(
     m_webView->m_isActive = cb(this);
 }
 
+bool Renderer::canRendering()
+{
+    // A window no container adopted yet has nothing to draw on.
+    if (m_webView->awaitsContainer()) {
+        return false;
+    }
+    if (m_canRenderingCallback) {
+        return m_canRenderingCallback(this);
+    }
+    return true;
+}
+
 #ifdef STARFISH_ENABLE_VIRTUAL_CURSOR
 template <typename T>
 void Renderer::paintVirtualCursor(T canvas)

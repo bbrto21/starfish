@@ -23,6 +23,7 @@
 #include "binding/ScriptWrappable.h"
 #include "JavaScriptNativeHandler.h"
 #include "core/modules/message_loop/MessageLoop.h"
+#include "core/page/WebView.h"
 
 namespace Starfish {
 
@@ -45,6 +46,12 @@ String* JavaScriptNativeHandler::callNativeHandler(String* param)
 {
     STARFISH_ASSERT(param != nullptr);
     STARFISH_ASSERT(m_callback != nullptr);
+    // A window that shares its engine with this one can keep the function
+    // after the container is gone, and with the container went what the
+    // embedder's callback uses.
+    if (m_webView->isDestroyed()) {
+        return String::emptyString;
+    }
     std::string nonGCParam = param->toUTF8NonGCString();
     std::string returnValue;
     // The embedder's callback may assume it runs on the process main thread
