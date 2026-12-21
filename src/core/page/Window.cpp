@@ -597,12 +597,22 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
         context->window()->location()->navigate(urlRecord.value(), referrerURL,
                                                 false);
     }
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
     if (windowFeatures.noopener) {
+        // "If noopener is true and target is not an ASCII case-insensitive
+        // match for "_self", "_parent", or "_top", then return null."
+        if (target->equalsIgnoreCase("_self") ||
+            target->equalsIgnoreCase("_parent") ||
+            target->equalsIgnoreCase("_top")) {
+            return context->window()->window();
+        }
         return {};
     }
-    // The opener of another window becomes this one. A window is not made
-    // its own opener: without a group its WindowProxy does not outlive a
-    // navigation, so the value could not be kept.
+    // "If noopener is false, then set targetNavigable's active browsing
+    // context's opener browsing context to sourceDocument's browsing
+    // context": the opener of another window becomes this one. A window is
+    // not made its own opener: without a group its WindowProxy does not
+    // outlive a navigation, so the value could not be kept.
     if (context->isTopLevelBrowsingContext() &&
         context->webView() != webView()) {
         context->webView()->setOpener(window());
