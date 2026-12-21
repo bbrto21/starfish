@@ -43,7 +43,6 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <thread>
-#include <tuple>
 #include <unistd.h>
 #include <vector>
 
@@ -374,7 +373,7 @@ TEST_F(NewWindowTest, WithoutHandlerOpenReturnsNull)
     EXPECT_EQ(1u, m_containers.size());
     EXPECT_EQ(http("opener.html"), m_opener->GetURL());
 
-    eval("document.links[0].click()");
+    eval("document.querySelector('a').click()");
     EXPECT_TRUE(spinUntil(m_opener, "location.pathname == '/child.html'"));
 }
 
@@ -466,8 +465,8 @@ TEST_F(NewWindowTest, BlankTargetLinksAndFormsAskTheHandler)
         "<a target=_blank href=child.html>a</a>"
         "<a target=_blank rel=opener href=child.html>b</a>"
         "<form target=named action=child.html></form>");
-    eval("document.links[0].click()");
-    eval("document.links[1].click()");
+    eval("document.querySelectorAll('a')[0].click()");
+    eval("document.querySelectorAll('a')[1].click()");
     eval("document.forms[0].submit()");
     spin();
     ASSERT_EQ(3u, m_requests.size());
@@ -731,51 +730,71 @@ TEST_F(NewWindowTest, PendingWindowsAreBounded)
 // about:blank document: there is no navigation that could replace what
 // the opener writes into it, before or after adoption.
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
-class NewWindowWithoutURLTest
-    : public NewWindowTest,
-      public ::testing::WithParamInterface<std::tuple<Answer, const char*>> {};
-
-TEST_P(NewWindowWithoutURLTest, KeepsWhatTheOpenerWrote)
-{
-    Answer when = std::get<0>(GetParam());
-    std::string open = std::get<1>(GetParam());
-    answer(when);
-    serveOpener("<p>opener</p>");
-    eval("window.w = " + open +
-         ";"
-         "w.document.title = 'written';"
-         "w.document.body.innerHTML = '<p id=mark>mark</p>'");
-    EXPECT_EQ("written", eval("w.document.title"));
-    if (when == Answer::AdoptLater) {
-        spin();
-        ASSERT_EQ(1u, m_pending.size());
-        ASSERT_TRUE(adopt(m_pending[0]));
+class NewWindowWithoutURLTest : public NewWindowTest {
+protected:
+    // Opens a window with `open`, writes into it, and adopts it inside
+    // the handler or after it returned, as `when` says.
+    void openWriteAndAdopt(Answer when, const std::string& open)
+    {
+        answer(when);
+        serveOpener("<p>opener</p>");
+        eval("window.w = " + open +
+             ";"
+             "w.document.title = 'written';"
+             "w.document.body.innerHTML = '<p id=mark>mark</p>'");
+        EXPECT_EQ("written", eval("w.document.title"));
+        if (when == Answer::AdoptLater) {
+            spin();
+            ASSERT_EQ(1u, m_pending.size());
+            ASSERT_TRUE(adopt(m_pending[0]));
+        }
+        ASSERT_EQ(1u, m_adopted.size());
+        spin(1);
+        EXPECT_EQ("false", eval("String(w.closed)"));
+        EXPECT_EQ("about:blank", eval("w.location.href"));
+        EXPECT_EQ("written", eval("w.document.title"));
+        EXPECT_EQ("mark",
+                  eval("w.document.getElementById('mark').textContent"));
+        EXPECT_EQ("written", m_adopted[0]->GetTitle());
     }
-    ASSERT_EQ(1u, m_adopted.size());
-    spin(1);
-    EXPECT_EQ("false", eval("String(w.closed)"));
-    EXPECT_EQ("about:blank", eval("w.location.href"));
-    EXPECT_EQ("written", eval("w.document.title"));
-    EXPECT_EQ("mark", eval("w.document.getElementById('mark').textContent"));
-    EXPECT_EQ("written", m_adopted[0]->GetTitle());
+};
+
+TEST_F(NewWindowWithoutURLTest, NoURLAdoptedInsideHandler)
+{
+    openWriteAndAdopt(Answer::AdoptNow, "window.open()");
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    , NewWindowWithoutURLTest,
-    ::testing::Combine(::testing::Values(Answer::AdoptNow, Answer::AdoptLater),
-                       ::testing::Values("window.open()",
-                                         "window.open('about:blank')")));
+TEST_F(NewWindowWithoutURLTest, NoURLAdoptedLater)
+{
+    openWriteAndAdopt(Answer::AdoptLater, "window.open()");
+}
+
+TEST_F(NewWindowWithoutURLTest, AboutBlankAdoptedInsideHandler)
+{
+    openWriteAndAdopt(Answer::AdoptNow, "window.open('about:blank')");
+}
+
+TEST_F(NewWindowWithoutURLTest, AboutBlankAdoptedLater)
+{
+    openWriteAndAdopt(Answer::AdoptLater, "window.open('about:blank')");
+}
 
 // --- Closed windows ---
 
 // A closed window has no navigable left, but script may still hold its
 // WindowProxy, Document and functions.
-class ClosedWindowTest : public NewWindowTest,
-                         public ::testing::WithParamInterface<const char*> {
+class ClosedWindowTest : public NewWindowTest {
 protected:
-    // Opens child.html as `w`, holds pieces of it, and closes it the way
-    // the parameter names. The adopted container is destroyed by then.
-    void openAndClose()
+    // How the window is closed.
+    enum class Close {
+        ByOpener,   // the opener calls w.close()
+        BySelf,     // the window's own script calls window.close()
+        ByEmbedder, // the embedder destroys the container on its own
+    };
+
+    // Opens child.html as `w`, holds pieces of it, and closes it as `how`
+    // says. The adopted container is destroyed by then.
+    void openAndClose(Close how)
     {
         write("child.html",
               "<title>child</title><p>child</p>"
@@ -792,87 +811,126 @@ protected:
         eval(
             "window.d = w.document; window.l = w.location;"
             "window.f = w.Object; window.g = w.setTimeout;"
-            "window.n = w.navigateOpener");
+            "window.n = w.navigateOpener; window.a = d.querySelector('a')");
 
-        std::string how = GetParam();
-        if (how == "script") {
+        switch (how) {
+        case Close::ByOpener:
             eval("w.close()");
-        } else if (how == "self") {
+            break;
+        case Close::BySelf:
             eval("w.eval('window.close()')");
-        } else { // the embedder destroys the container on its own
+            break;
+        case Close::ByEmbedder:
             destroy(m_adopted[0]);
+            break;
         }
         spin();
         ASSERT_EQ(1u, m_containers.size());
         ASSERT_EQ("true", eval("String(w.closed)"));
     }
+
+    void expectSafeToTouch()
+    {
+        const char* touches[] = {
+            "w.document.body.appendChild(w.document.createElement('p'))",
+            "d.body.innerHTML = '<p>x</p>'; d.body.offsetWidth",
+            "d.body.getBoundingClientRect()",
+            "d.querySelector('p').scrollIntoView()",
+            "w.getComputedStyle(d.body).color",
+            "d.title = 'x'; d.title",
+            "w.location.href",
+            "w.postMessage('x', '*')",
+            "w.close()",
+            "w.open('child.html')",
+            "w.frames.length + w.length",
+            "w.localStorage && w.localStorage.length",
+            "new f()",
+            "g.call(w, () => {}, 0)",
+            "w.requestAnimationFrame(() => {})",
+            "new w.XMLHttpRequest().open('GET', 'next.html')",
+        };
+        for (const char* touch : touches) {
+            SCOPED_TRACE(touch);
+            eval(std::string("try { ") + touch + " } catch (e) {}");
+            spin(0.05);
+            EXPECT_EQ("alive", eval("'alive'"));
+        }
+        spin();
+        EXPECT_EQ(1u, m_containers.size());
+        EXPECT_EQ("true", eval("String(w.closed)"));
+    }
+
+    // Nothing a closed window still holds may navigate the window that
+    // held it or open a window.
+    // https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
+    void expectCannotNavigateItsOpener()
+    {
+        // Each navigation below is wrapped in try; make sure what it uses
+        // exists, so that a TypeError cannot pass for a refused navigation.
+        ASSERT_EQ("true",
+                  eval("String(a.localName == 'a' && "
+                       "d.forms.length == 1 && typeof n == 'function')"));
+        size_t requests = m_requests.size();
+        eval("window.mark = 1");
+        const char* navigations[] = {
+            "l.reload()",
+            "l.href = 'next.html'",
+            "l.replace('next.html')",
+            "l.assign('next.html')",
+            "d.forms[0].submit()",
+            "a.click()",
+            "a.target = '_blank'; a.click()",
+            "d.forms[0].target = '_blank'; d.forms[0].submit()",
+            "n()",
+            "w.open('next.html', '_self')",
+        };
+        for (const char* navigation : navigations) {
+            SCOPED_TRACE(navigation);
+            eval(std::string("try { ") + navigation + " } catch (e) {}");
+            spin();
+            EXPECT_EQ(http("opener.html"), m_opener->GetURL());
+            EXPECT_EQ("1", eval("String(window.mark)"));
+        }
+        EXPECT_EQ(requests, m_requests.size());
+        EXPECT_EQ(1u, m_containers.size());
+    }
 };
 
-TEST_P(ClosedWindowTest, IsSafeToTouch)
+TEST_F(ClosedWindowTest, ClosedByOpenerIsSafeToTouch)
 {
-    ASSERT_NO_FATAL_FAILURE(openAndClose());
-    const char* touches[] = {
-        "w.document.body.appendChild(w.document.createElement('p'))",
-        "d.body.innerHTML = '<p>x</p>'; d.body.offsetWidth",
-        "d.body.getBoundingClientRect()",
-        "d.querySelector('p').scrollIntoView()",
-        "w.getComputedStyle(d.body).color",
-        "d.title = 'x'; d.title",
-        "w.location.href",
-        "w.postMessage('x', '*')",
-        "w.close()",
-        "w.open('child.html')",
-        "w.frames.length + w.length",
-        "w.localStorage && w.localStorage.length",
-        "new f()",
-        "g.call(w, () => {}, 0)",
-        "w.requestAnimationFrame(() => {})",
-        "new w.XMLHttpRequest().open('GET', 'next.html')",
-    };
-    for (const char* touch : touches) {
-        SCOPED_TRACE(touch);
-        eval(std::string("try { ") + touch + " } catch (e) {}");
-        spin(0.05);
-        EXPECT_EQ("alive", eval("'alive'"));
-    }
-    spin();
-    EXPECT_EQ(1u, m_containers.size());
-    EXPECT_EQ("true", eval("String(w.closed)"));
+    ASSERT_NO_FATAL_FAILURE(openAndClose(Close::ByOpener));
+    expectSafeToTouch();
 }
 
-// Nothing a closed window still holds may navigate the window that held
-// it or open a window.
-// https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
-TEST_P(ClosedWindowTest, CannotNavigateItsOpener)
+TEST_F(ClosedWindowTest, ClosedBySelfIsSafeToTouch)
 {
-    ASSERT_NO_FATAL_FAILURE(openAndClose());
-    size_t requests = m_requests.size();
-    eval("window.mark = 1");
-    const char* navigations[] = {
-        "l.reload()",
-        "l.href = 'next.html'",
-        "l.replace('next.html')",
-        "l.assign('next.html')",
-        "d.forms[0].submit()",
-        "d.links[0].click()",
-        "d.links[0].target = '_blank'; d.links[0].click()",
-        "d.forms[0].target = '_blank'; d.forms[0].submit()",
-        "n()",
-        "w.open('next.html', '_self')",
-    };
-    for (const char* navigation : navigations) {
-        SCOPED_TRACE(navigation);
-        eval(std::string("try { ") + navigation + " } catch (e) {}");
-        spin();
-        EXPECT_EQ(http("opener.html"), m_opener->GetURL());
-        EXPECT_EQ("1", eval("String(window.mark)"));
-    }
-    EXPECT_EQ(requests, m_requests.size());
-    EXPECT_EQ(1u, m_containers.size());
+    ASSERT_NO_FATAL_FAILURE(openAndClose(Close::BySelf));
+    expectSafeToTouch();
 }
 
-INSTANTIATE_TEST_SUITE_P(, ClosedWindowTest,
-                         ::testing::Values("script", "self", "embedder"));
+TEST_F(ClosedWindowTest, DestroyedByEmbedderIsSafeToTouch)
+{
+    ASSERT_NO_FATAL_FAILURE(openAndClose(Close::ByEmbedder));
+    expectSafeToTouch();
+}
+
+TEST_F(ClosedWindowTest, ClosedByOpenerCannotNavigateItsOpener)
+{
+    ASSERT_NO_FATAL_FAILURE(openAndClose(Close::ByOpener));
+    expectCannotNavigateItsOpener();
+}
+
+TEST_F(ClosedWindowTest, ClosedBySelfCannotNavigateItsOpener)
+{
+    ASSERT_NO_FATAL_FAILURE(openAndClose(Close::BySelf));
+    expectCannotNavigateItsOpener();
+}
+
+TEST_F(ClosedWindowTest, DestroyedByEmbedderCannotNavigateItsOpener)
+{
+    ASSERT_NO_FATAL_FAILURE(openAndClose(Close::ByEmbedder));
+    expectCannotNavigateItsOpener();
+}
 
 // A pending window that was never adopted is just as safe to touch.
 TEST_F(NewWindowTest, DiscardedWindowIsSafeToTouch)
@@ -941,7 +999,8 @@ TEST_F(NewWindowTest, ClosedWindowCannotCallTheEmbedder)
 TEST_F(NewWindowTest, ClosedWindowsWithEmbedderFunctionsAreCollected)
 {
     const int kWindows = 100;
-    // Leaking windows cost about 1 MB each; collected ones cost nothing.
+    // A leaking round costs about 1 MB per window; a collected one reuses
+    // the memory the round before it freed.
     const size_t kAllowedGrowthKB = 20 * 1024;
     write("child.html",
           "<body><script>for (let i = 0; i < 300; i++) "
@@ -952,12 +1011,15 @@ TEST_F(NewWindowTest, ClosedWindowsWithEmbedderFunctionsAreCollected)
             "embedder", "echo", [](const std::string& value) { return value; });
     });
     serveOpener("<p>opener</p>");
-    const char* collect =
-        "for (let i = 0; i < 100; i++) new Array(100000).fill(i); undefined";
+    // Test builds expose forceGC(); a hidden view may never go idle, which
+    // is when the engine collects on its own.
+    ASSERT_EQ("function", eval("typeof forceGC"))
+        << "needs a debug build or ENABLE_TEST=1";
 
-    auto openHoldAndClose = [&](int count) {
+    // Holds every window of the round until its end, then drops them all.
+    auto openHoldAndClose = [&] {
         eval("window.held = []");
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < kWindows; i++) {
             SCOPED_TRACE(i);
             eval("window.w = window.open('child.html')");
             ASSERT_TRUE(spinUntil(m_opener, "w.ready && w.embedder"));
@@ -967,17 +1029,16 @@ TEST_F(NewWindowTest, ClosedWindowsWithEmbedderFunctionsAreCollected)
             }
             ASSERT_EQ(1u, m_containers.size());
         }
-        eval("held = null");
-        eval(collect);
+        eval("held = null; forceGC()");
         spin();
-        eval(collect);
-        spin();
+        eval("forceGC()");
     };
 
-    // Warm up caches and pools first.
-    ASSERT_NO_FATAL_FAILURE(openHoldAndClose(10));
+    // The collector does not give memory back to the system, so the
+    // first round sets the peak and the second must fit inside it.
+    ASSERT_NO_FATAL_FAILURE(openHoldAndClose());
     size_t before = residentKB();
-    ASSERT_NO_FATAL_FAILURE(openHoldAndClose(kWindows));
+    ASSERT_NO_FATAL_FAILURE(openHoldAndClose());
     size_t after = residentKB();
     EXPECT_LT(after, before + kAllowedGrowthKB)
         << "RSS grew by " << (after - before) / 1024 << " MB over " << kWindows
