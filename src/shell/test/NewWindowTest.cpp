@@ -1213,6 +1213,34 @@ TEST_F(NewWindowTest, NameOfAClosingWindowOpensANewWindow)
     EXPECT_TRUE(spinUntil(m_opener, "w2.ready"));
 }
 
+// --- The opener goes away ---
+
+// Destroying the opener destroys its waiting windows first, which runs
+// handlers of what they had under way, and those can be scripts of the
+// opener. A window they ask for then has no opener to belong to.
+TEST_F(NewWindowTest, OpenerBeingDestroyedOpensNoWindow)
+{
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.w = window.open(); window.x = new w.XMLHttpRequest();"
+        "x.onabort = x.onerror = x.onloadend = x.onreadystatechange = "
+        "() => { window.open(); };"
+        "x.open('GET', 'opener.html'); x.send()");
+    size_t asked = m_ids.size();
+    ASSERT_GE(asked, 1u);
+    destroy(m_opener);
+    EXPECT_EQ(asked, m_ids.size());
+    spin();
+    for (LWE::WebContainer::NewWindowID id : m_ids) {
+        bool ran = false;
+        EXPECT_FALSE(
+            LWE::WebContainer::AdoptNewWindow(id, [&] { ran = true; }));
+        EXPECT_FALSE(ran);
+    }
+    m_pending.clear();
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see

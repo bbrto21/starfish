@@ -313,6 +313,12 @@ public:
     {
         m_isClosing = true;
     }
+    // destroy() has started. Scripts of the view can still run until its
+    // documents are disposed.
+    bool isBeingDestroyed() const
+    {
+        return m_isBeingDestroyed;
+    }
 
     String* defaultFontName();
 
@@ -907,14 +913,15 @@ private:
                      // will be skipped.
     bool m_inIdleMode;
     bool m_didFirstRenderingAfterWakeup;
-    bool m_isOpenedByScript;
-    bool m_awaitsContainer;
-    bool m_isPopup;
-    bool m_holdsFirstLoad;
-    bool m_isClosing;
+    bool m_isOpenedByScript : 1;
+    bool m_awaitsContainer : 1;
+    bool m_isPopup : 1;
+    bool m_holdsFirstLoad : 1;
+    bool m_isClosing : 1;
     // The document is the one the window was created with. Leaving it
     // replaces its session history entry.
-    bool m_isInitialAboutBlank;
+    bool m_isInitialAboutBlank : 1;
+    bool m_isBeingDestroyed : 1;
 #if defined(STARFISH_ENABLE_CDP)
     // CDP Emulation.setScriptExecutionDisabled: when true, page scripts are
     // blocked on the current and subsequently navigated documents.

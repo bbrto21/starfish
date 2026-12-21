@@ -82,7 +82,8 @@ Optional<WebView*> NewWindowRegistry::open(Window* creator,
                                            ReferrerURL* referrer)
 {
     WebView* opener = creator->webView();
-    if (!opener->containsPublicWebViewHandler(OnNewWindow)) {
+    if (opener->isBeingDestroyed() ||
+        !opener->containsPublicWebViewHandler(OnNewWindow)) {
         return {};
     }
     if (waitingWindowCount(opener) >= maxWaitingWindowsPerOpener) {
