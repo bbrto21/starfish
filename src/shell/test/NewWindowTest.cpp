@@ -33,6 +33,7 @@
 #include <arpa/inet.h>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -44,6 +45,7 @@
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 namespace StarfishShell {
@@ -93,7 +95,39 @@ namespace {
             return m_port;
         }
 
+        // The Referer header of the last request for `path`, empty when it
+        // had none.
+        std::string referer(const std::string& path)
+        {
+            std::lock_guard<std::mutex> lock(m_lock);
+            for (const auto& entry : m_referers) {
+                if (entry.first == path) {
+                    return entry.second;
+                }
+            }
+            return "";
+        }
+
     private:
+        void remember(const std::string& path, const std::string& request)
+        {
+            std::string referer;
+            size_t start = request.find("\r\nReferer: ");
+            if (start != std::string::npos) {
+                start += strlen("\r\nReferer: ");
+                referer =
+                    request.substr(start, request.find("\r\n", start) - start);
+            }
+            std::lock_guard<std::mutex> lock(m_lock);
+            for (auto& entry : m_referers) {
+                if (entry.first == path) {
+                    entry.second = referer;
+                    return;
+                }
+            }
+            m_referers.emplace_back(path, referer);
+        }
+
         void serve()
         {
             for (;;) {
@@ -111,6 +145,7 @@ namespace {
                     start != std::string::npos && end != std::string::npos
                         ? request.substr(start + 1, end - start - 1)
                         : "/";
+                remember(path, request);
                 std::ifstream file(std::string(kDirectory) + path);
                 std::string body((std::istreambuf_iterator<char>(file)),
                                  std::istreambuf_iterator<char>());
@@ -129,6 +164,8 @@ namespace {
         int m_socket = -1;
         int m_port = 0;
         std::thread m_thread;
+        std::mutex m_lock;
+        std::vector<std::pair<std::string, std::string>> m_referers;
     };
 
     void write(const std::string& path, const std::string& html)
@@ -1398,6 +1435,36 @@ TEST_F(NewWindowTest, NoopenerWindowWaitsLikeAnyOther)
     EXPECT_FALSE(ran);
     m_pending.clear();
     EXPECT_EQ("true", m_adopted[0]->EvaluateJavaScript("String(ready)"));
+}
+
+// --- The referrer ---
+
+// The first load of a new window is requested with the referrer the
+// policy of the opener's document allows.
+TEST_F(NewWindowTest, ReferrerFollowsTheOpenersPolicy)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    write("quiet.html", "<script>window.ready = true;</script>");
+    write("strict.html",
+          "<meta name=referrer content=no-referrer><p>strict</p>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.w = window.open('child.html');"
+        "window.q = window.open('quiet.html', '', 'noreferrer')");
+    ASSERT_EQ(2u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    ASSERT_TRUE(spinUntil(m_adopted[1], "window.ready"));
+    EXPECT_EQ(http("opener.html"), m_server->referer("/child.html"));
+    EXPECT_EQ("", m_server->referer("/quiet.html"));
+
+    m_opener->LoadURL(http("strict.html"));
+    ASSERT_TRUE(spinUntil(m_opener,
+                          "document.readyState == 'complete' && "
+                          "location.pathname == '/strict.html'"));
+    eval("window.w = window.open('child.html')");
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    EXPECT_EQ("", m_server->referer("/child.html"));
 }
 
 // --- What a window keeps alive ---

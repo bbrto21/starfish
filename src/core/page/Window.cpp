@@ -573,9 +573,11 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
         target = String::createASCIIString("_blank");
     }
     WindowFeatures windowFeatures = WindowFeatures::parse(features);
-    ReferrerURL* referrerURL = windowFeatures.noreferrer
-                                   ? new ReferrerURL(String::emptyString)
-                                   : new ReferrerURL(document()->documentURI());
+    ReferrerURL* referrerURL =
+        windowFeatures.noreferrer
+            ? new ReferrerURL(String::emptyString)
+            : new ReferrerURL(document()->documentURI(),
+                              document()->referrerPolicy());
 
     Optional<BrowsingContext*> existing = findNavigable(target);
     if (!existing) {
