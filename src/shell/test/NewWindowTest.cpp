@@ -1128,6 +1128,36 @@ TEST_F(NewWindowTest, SandboxedFrameOpensNoWindow)
     EXPECT_EQ(2u, m_requests.size());
 }
 
+// --- Targets that name the window itself ---
+
+// _top, _parent and the window's own name choose the window the link is
+// in, so the link is followed exactly as one without a target.
+TEST_F(NewWindowTest, LinkTargetingItsOwnWindowIsFollowedAsWithoutTarget)
+{
+    answer(Answer::AdoptNow);
+    serveOpener(
+        "<a id=plain href='opener.html'>a</a>"
+        "<a id=top target=_top href='opener.html'>a</a>"
+        "<a id=parent target=_parent href='opener.html'>a</a>"
+        "<a id=named target=me href='opener.html'>a</a>");
+    auto reloadsOnClick = [&](const std::string& id) {
+        EXPECT_TRUE(spinUntil(m_opener, "document.getElementById('" + id +
+                                            "') && document.readyState == "
+                                            "'complete'"));
+        eval(
+            "window.name = 'me'; window.mark = 1;"
+            "document.getElementById('" +
+            id + "').click()");
+        spin();
+        return eval("String(window.mark)") != "1";
+    };
+    bool plain = reloadsOnClick("plain");
+    EXPECT_EQ(plain, reloadsOnClick("top"));
+    EXPECT_EQ(plain, reloadsOnClick("parent"));
+    EXPECT_EQ(plain, reloadsOnClick("named"));
+    EXPECT_EQ(0u, m_requests.size());
+}
+
 // --- Thread mode ---
 
 #if defined(__linux__) && !defined(STARFISH_HEADLESS)

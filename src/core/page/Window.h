@@ -137,8 +137,10 @@ public:
     enum class TargetNavigation {
         // The target was navigated, or its new window was asked for.
         Handled,
-        // The target names no window and the embedder takes no new window.
-        NoNewWindow,
+        // The target is this window, by a name that chooses it or because
+        // the embedder takes no new window: the caller navigates it as it
+        // does without a target.
+        ThisWindow,
     };
     // https://html.spec.whatwg.org/multipage/links.html#following-hyperlinks-2
     TargetNavigation navigateTarget(String* target, bool noopener,

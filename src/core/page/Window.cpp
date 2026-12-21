@@ -621,14 +621,21 @@ Window::TargetNavigation Window::navigateTarget(String* target, bool noopener,
     }
     Optional<BrowsingContext*> existing = findNavigable(target);
     if (existing) {
+        if (existing.value() == m_browsingContext) {
+            return TargetNavigation::ThisWindow;
+        }
         existing->window()->location()->navigate(url, referrerURL, true);
         return TargetNavigation::Handled;
     }
     if (!m_browsingContext->allowsNewWindows()) {
         return TargetNavigation::Handled;
     }
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
+    // An embedder that takes no new window is a user agent "configured
+    // such that in this instance it will choose currentNavigable": the
+    // link or form is not lost, it loads here.
     if (!webView()->containsPublicWebViewHandler(OnNewWindow)) {
-        return TargetNavigation::NoNewWindow;
+        return TargetNavigation::ThisWindow;
     }
     WindowFeatures features;
     features.noopener = noopener;
