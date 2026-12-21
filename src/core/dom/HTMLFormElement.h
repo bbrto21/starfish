@@ -202,6 +202,7 @@ private:
                             EncodeType enctype, String* method, String* target);
 
     void clearPlannedNavigationTask();
+    bool submitIntoTarget(String* target, ResourceURL* url);
     bool isFormAssociatedElement(Node* node);
     bool isSubmittableElement(Node* node);
 

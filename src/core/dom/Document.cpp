@@ -1731,6 +1731,29 @@ void Document::processBaseElement()
     }
 }
 
+String* Document::targetFor(String* target)
+{
+    if (target->isEmpty()) {
+        Node* base = childMatchedBy(this, [](Node* node) {
+            return node->isHTMLBaseElement() &&
+                   !node->asHTMLBaseElement()->target()->isEmpty();
+        });
+        if (base) {
+            target = base->asHTMLBaseElement()->target();
+        }
+    }
+    // Markup up to a line break in a target is what an attribute an
+    // attacker left unclosed swallowed (dangling markup); the window must
+    // not get it as its name.
+    if (target->indexOf('<') != SIZE_MAX &&
+        (target->indexOf('\t') != SIZE_MAX ||
+         target->indexOf('\n') != SIZE_MAX ||
+         target->indexOf('\r') != SIZE_MAX)) {
+        return String::createASCIIString("_blank");
+    }
+    return target;
+}
+
 void Document::updateDOMVersion()
 {
     m_domVersion++;

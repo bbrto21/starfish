@@ -411,6 +411,10 @@ public:
     void setBaseURL(ResourceURL* newURL);
     void updateBaseURL();
     void processBaseElement();
+    // The target a link or form with this target attribute value (empty
+    // when it has none) navigates.
+    // https://html.spec.whatwg.org/multipage/semantics.html#get-an-element's-target
+    String* targetFor(String* target);
 
     String* origin();
 
