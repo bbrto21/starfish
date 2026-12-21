@@ -1096,6 +1096,38 @@ TEST_F(NewWindowTest, OpenerCanCloseItsCrossOriginWindow)
     EXPECT_EQ(1u, m_containers.size());
 }
 
+// --- Sandboxed frames ---
+
+// A sandboxed frame opens no window unless its sandbox allows popups.
+// https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
+TEST_F(NewWindowTest, SandboxedFrameOpensNoWindow)
+{
+    write("child.html", "<p>child</p>");
+    answer(Answer::Refuse);
+    const char* frame =
+        "<script>parent.postMessage(String(window.open('about:blank')), '*');"
+        "</script><a target=_blank href='about:blank'>a</a>"
+        "<script>document.querySelector('a').click();"
+        "parent.postMessage('clicked', '*');</script>";
+    serveOpener(std::string("<script>window.messages = [];"
+                            "onmessage = (e) => messages.push(e.data);</script>"
+                            "<iframe sandbox='allow-scripts' srcdoc=\"") +
+                frame + "\"></iframe>");
+    ASSERT_TRUE(spinUntil(m_opener, "messages.length == 2"));
+    spin();
+    EXPECT_EQ("null,clicked", eval("messages.join()"));
+    EXPECT_EQ(0u, m_requests.size());
+
+    serveOpener(
+        std::string("<script>window.messages = [];"
+                    "onmessage = (e) => messages.push(e.data);</script>"
+                    "<iframe sandbox='allow-scripts allow-popups' srcdoc=\"") +
+        frame + "\"></iframe>");
+    ASSERT_TRUE(spinUntil(m_opener, "messages.length == 2"));
+    spin();
+    EXPECT_EQ(2u, m_requests.size());
+}
+
 // --- Thread mode ---
 
 #if defined(__linux__) && !defined(STARFISH_HEADLESS)

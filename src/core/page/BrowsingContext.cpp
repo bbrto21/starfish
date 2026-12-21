@@ -124,6 +124,7 @@ BrowsingContext::BrowsingContext(WebView* webView, HTMLIFrameElement* source,
                                      : nullptr)
     , m_sourceElement(source)
     , m_isScriptingEnabled(isScriptingEnabled)
+    , m_isSandboxedFromNewWindows(false)
     , m_isSVGImage(false)
     , m_pendingStyleSheetCount(0)
     , m_pendingRenderingCount(0)
@@ -191,6 +192,9 @@ void BrowsingContext::open(ResourceURL* url, HistoryManagerAction type,
             m_window->document()->inheritFromCreator(creator.value());
         }
     } else {
+        // A frame in a sandboxed frame is sandboxed with it.
+        m_isSandboxedFromNewWindows |=
+            parentBrowsingContext()->m_isSandboxedFromNewWindows;
         if (m_sourceElement->frame()) {
             m_window = Window::create(this, url,
                                       (uint32_t)m_sourceElement->frame()
@@ -227,11 +231,14 @@ void BrowsingContext::open(ResourceURL* url, HistoryManagerAction type,
             StringUtils::tokenize(sandbox.value(), " \t\n\f\r", 5, flags);
             inheritOrigin = false;
             bool allowScripts = false;
+            bool allowPopups = false;
             for (const auto& flag : flags) {
                 inheritOrigin |= flag.equalsIgnoreCase("allow-same-origin");
                 allowScripts |= flag.equalsIgnoreCase("allow-scripts");
+                allowPopups |= flag.equalsIgnoreCase("allow-popups");
             }
             m_isScriptingEnabled &= allowScripts;
+            m_isSandboxedFromNewWindows |= !allowPopups;
         }
         m_isScriptingEnabled &=
             parentBrowsingContext()->isScriptingEnabledIgnoringCDP();
