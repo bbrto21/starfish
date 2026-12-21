@@ -94,9 +94,11 @@ private:
     struct Entry : public gc {
         uintptr_t id;
         WebView* opener;
-        // The Window whose script asked, until the view exists.
+        // The Window whose script asked, while open() runs.
         Optional<Window*> creator;
         NewWindowRequest* request;
+        // None until a container adopts the window, when the window was
+        // opened with noopener.
         Optional<WebView*> view;
         Optional<ResourceURL*> url;
         ReferrerURL* referrer;

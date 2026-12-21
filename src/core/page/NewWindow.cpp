@@ -24,6 +24,7 @@
 #include "core/extra/Console.h"
 #include "core/modules/message_loop/MessageLoop.h"
 #include "core/modules/renderer/Renderer.h"
+#include "core/page/BrowsingContext.h"
 #include "core/page/WebView.h"
 #include "core/page/Window.h"
 
@@ -124,6 +125,15 @@ Optional<WebView*> NewWindowRegistry::open(Window* creator,
             erase(entry);
             return {};
         }
+        if (request->features.noopener) {
+            // No script can reach a window opened with noopener before
+            // its first load, which waits for a container. Its view, and
+            // the script engine a view on its own comes with, are made
+            // when the container is.
+            entry->creator = nullptr;
+            entry->isOpening = false;
+            return {};
+        }
         // Until a container adopts the window it has nothing to draw on,
         // so it looks like the opener to its scripts and renders nothing.
         Renderer* renderer = Renderer::create(
@@ -148,9 +158,13 @@ void NewWindowRegistry::createView(Entry* entry, Renderer* renderer,
         opener->timezoneID()->toUTF8NonGCString().data(), renderer,
         opener->defaultFontSize(), opener->defaultFontName(), info,
         opener->customUserAgentString(), opener->builtinPolyfillPathString());
-    view->openAsNewWindow(entry->creator.value(),
-                          entry->request->features.noopener);
+    view->openAsNewWindow(opener, entry->request->features.noopener
+                                      ? Optional<Window*>()
+                                      : entry->creator);
     view->setIsPopup(entry->request->features.popup);
+    if (!entry->request->target->equalsIgnoreCase("_blank")) {
+        view->mainBrowsingContext()->setName(entry->request->target);
+    }
     entry->view = view;
     entry->creator = nullptr;
 }
