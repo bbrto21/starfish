@@ -208,11 +208,6 @@ WindowFeatures WindowFeatures::parse(String* source)
     FeatureMap features = tokenize(source->toUTF8NonGCString());
 
     WindowFeatures result;
-    if (const std::string* rel = find(features, "rel")) {
-        // The tokenizer leaves no space in a value, so rel names one keyword.
-        result.noopener = *rel == "noopener";
-        result.noreferrer = *rel == "noreferrer";
-    }
     if (find(features, "noopener")) {
         result.noopener = takeBooleanFeature(features, "noopener");
     }
