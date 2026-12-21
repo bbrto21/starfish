@@ -1158,6 +1158,44 @@ TEST_F(NewWindowTest, LinkTargetingItsOwnWindowIsFollowedAsWithoutTarget)
     EXPECT_EQ(0u, m_requests.size());
 }
 
+// --- The window's name ---
+
+// A top-level window that no window opened loses its name when it leaves
+// for another origin: the next site must not read what the last one stored.
+// https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
+TEST_F(NewWindowTest, WindowNameIsClearedAcrossOrigins)
+{
+    write("next.html", "<p>next</p>");
+    serveOpener("<p>opener</p>");
+    eval("window.name = 'secret'");
+    m_opener->LoadURL(http("next.html"));
+    ASSERT_TRUE(spinUntil(m_opener, "location.pathname == '/next.html'"));
+    EXPECT_EQ("secret", eval("window.name"));
+
+    m_opener->LoadURL(otherOrigin("opener.html"));
+    ASSERT_TRUE(spinUntil(m_opener, "location.pathname == '/opener.html'"));
+    EXPECT_EQ("", eval("window.name"));
+}
+
+// A window that has an opener keeps its name, so that the opener still
+// finds it by that name.
+TEST_F(NewWindowTest, OpenedWindowKeepsItsNameAcrossOrigins)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('child.html', 'kid')");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    m_adopted[0]->LoadURL(otherOrigin("child.html"));
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.ready && location.port != '" +
+                                            std::to_string(m_server->port()) +
+                                            "'"));
+    EXPECT_EQ("kid", m_adopted[0]->EvaluateJavaScript("window.name"));
+    EXPECT_EQ("true", eval("String(window.open('', 'kid') === w)"));
+    EXPECT_EQ(1u, m_requests.size());
+}
+
 // --- Thread mode ---
 
 #if defined(__linux__) && !defined(STARFISH_HEADLESS)
