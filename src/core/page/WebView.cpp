@@ -1219,9 +1219,8 @@ String* WebView::defaultFontName()
     return m_initialFontFamilyDatas[1].m_familyName.string();
 }
 
-void WebView::openAsNewWindow(Window* creator, bool noopener)
+void WebView::openAsNewWindow(WebView* opener, Optional<Window*> creator)
 {
-    WebView* opener = creator->webView();
     setProxyURL(opener->proxyURL());
     setWebSecurityMode(opener->getWebSecurityMode());
 #ifdef STARFISH_ENABLE_TTS
@@ -1253,7 +1252,7 @@ void WebView::openAsNewWindow(Window* creator, bool noopener)
     // A window opened with noopener is on its own: no opener, an engine of
     // its own, and an initial document of an opaque origin.
     Optional<Document*> creatorDocument;
-    if (!noopener) {
+    if (creator) {
         joinBrowsingContextGroup(opener->ensureBrowsingContextGroup());
         m_opener = creator->window();
         creatorDocument = creator->document();

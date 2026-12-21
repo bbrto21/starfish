@@ -270,7 +270,8 @@ public:
 
     // Sets up a view the engine created for window.open(): it starts with
     // the opener's settings and the initial about:blank document.
-    void openAsNewWindow(Window* creator, bool noopener);
+    // creator: the window whose script opened it; none for noopener.
+    void openAsNewWindow(WebView* opener, Optional<Window*> creator);
     void startFirstLoad(Optional<ResourceURL*> url, ReferrerURL* referrerURL);
     // https://html.spec.whatwg.org/multipage/nav-history-apis.html#script-closable
     bool isScriptClosable();

@@ -1335,6 +1335,71 @@ TEST_F(NewWindowTest, WindowClosedWhileItIsAdopted)
     EXPECT_EQ("true", eval("String(w.closed)"));
 }
 
+// --- noopener ---
+
+// A window opened with noopener that is adopted later loads its URL on
+// its own: it has no opener, and no window can find it by the name it
+// keeps.
+TEST_F(NewWindowTest, NoopenerWindowAdoptedLater)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("null", eval("String(window.open('child.html', 'named', "
+                           "'noopener'))"));
+    ASSERT_EQ(1u, m_pending.size());
+    spin();
+    ASSERT_TRUE(adopt(m_pending[0]));
+    ASSERT_EQ(1u, m_adopted.size());
+    EXPECT_TRUE(spinUntil(m_adopted[0], "window.ready"));
+    EXPECT_EQ(http("child.html"), m_adopted[0]->GetURL());
+    EXPECT_EQ("null", m_adopted[0]->EvaluateJavaScript("String(opener)"));
+    EXPECT_EQ("named", m_adopted[0]->EvaluateJavaScript("name"));
+    EXPECT_EQ(http("opener.html"),
+              m_adopted[0]->EvaluateJavaScript("document.referrer"));
+
+    // The name finds no window of the opener's, so it asks for another.
+    eval("window.open('child.html', 'named')");
+    EXPECT_EQ(2u, m_requests.size());
+}
+
+// Such a window waits like any other: it can be discarded, it outlives a
+// navigation of its opener, and it goes with its opener's container.
+TEST_F(NewWindowTest, NoopenerWindowWaitsLikeAnyOther)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    write("next.html", "<p>next</p>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.open('child.html', '', 'noopener');"
+        "window.open('child.html', '', 'noopener');"
+        "window.open('child.html', '', 'noopener')");
+    ASSERT_EQ(3u, m_pending.size());
+    LWE::WebContainer::NewWindowID discarded = m_pending[0];
+    LWE::WebContainer::NewWindowID kept = m_pending[1];
+    LWE::WebContainer::NewWindowID left = m_pending[2];
+
+    LWE::WebContainer::DiscardNewWindow(discarded);
+    bool ran = false;
+    EXPECT_FALSE(
+        LWE::WebContainer::AdoptNewWindow(discarded, [&] { ran = true; }));
+    EXPECT_FALSE(ran);
+
+    m_opener->LoadURL(http("next.html"));
+    ASSERT_TRUE(spinUntil(m_opener, "location.pathname == '/next.html'"));
+    ASSERT_TRUE(adopt(kept));
+    ASSERT_EQ(1u, m_adopted.size());
+    EXPECT_TRUE(spinUntil(m_adopted[0], "window.ready"));
+    EXPECT_EQ("null", m_adopted[0]->EvaluateJavaScript("String(opener)"));
+
+    destroy(m_opener);
+    EXPECT_FALSE(LWE::WebContainer::AdoptNewWindow(left, [&] { ran = true; }));
+    EXPECT_FALSE(ran);
+    m_pending.clear();
+    EXPECT_EQ("true", m_adopted[0]->EvaluateJavaScript("String(ready)"));
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see

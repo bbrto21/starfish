@@ -541,12 +541,8 @@ Optional<WebView*> Window::openNewWindow(String* target,
     if (url && matchesAboutBlank(url.value())) {
         url = nullptr;
     }
-    Optional<WebView*> view = NewWindowRegistry::from(starfish())
-                                  ->open(this, request, url, referrerURL);
-    if (view && !target->equalsIgnoreCase("_blank")) {
-        view->mainBrowsingContext()->setName(target);
-    }
-    return view;
+    return NewWindowRegistry::from(starfish())
+        ->open(this, request, url, referrerURL);
 }
 
 Optional<WindowProxy*> Window::open(String* url, String* target,
