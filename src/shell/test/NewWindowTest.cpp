@@ -1213,6 +1213,82 @@ TEST_F(NewWindowTest, NameOfAClosingWindowOpensANewWindow)
     EXPECT_TRUE(spinUntil(m_opener, "w2.ready"));
 }
 
+// --- What a window keeps alive ---
+
+// Test builds expose forceGC(); see
+// ClosedWindowsWithEmbedderFunctionsAreCollected.
+class NewWindowMemoryTest : public NewWindowTest {
+protected:
+    void collect(LWE::WebContainer* container)
+    {
+        for (int i = 0; i < 3; i++) {
+            spin(0.2);
+            container->EvaluateJavaScript("forceGC()");
+        }
+    }
+};
+
+// A window does not keep the page of an opener that was closed.
+TEST_F(NewWindowMemoryTest, WindowDoesNotKeepItsDestroyedOpener)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener(
+        "<body><script>for (let i = 0; i < 50; i++) "
+        "document.body.appendChild(document.createElement('div'));"
+        "</script></body>");
+    ASSERT_EQ("function", eval("typeof forceGC"))
+        << "needs a debug build or ENABLE_TEST=1";
+    eval("window.w = window.open('child.html')");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    LWE::WebContainer* popup = m_adopted[0];
+    popup->EvaluateJavaScript("window.weak = new WeakRef(opener.document); 0");
+    ASSERT_EQ("true", popup->EvaluateJavaScript("String(!!weak.deref())"));
+
+    destroy(m_opener);
+    collect(popup);
+    EXPECT_EQ("false", popup->EvaluateJavaScript("String(!!weak.deref())"));
+}
+
+// Pages an opener leaves while its window stays open are collected.
+TEST_F(NewWindowMemoryTest, WindowDoesNotKeepPagesItsOpenerLeft)
+{
+    write("child.html",
+          "<script>window.ready = true; window.weak = [];"
+          "</script>");
+    for (int i = 0; i < 6; i++) {
+        write("page" + std::to_string(i) + ".html",
+              "<body><script>for (let i = 0; i < 50; i++) "
+              "document.body.appendChild(document.createElement('div'));"
+              "window.page = " +
+                  std::to_string(i) + ";</script></body>");
+    }
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    ASSERT_EQ("function", eval("typeof forceGC"))
+        << "needs a debug build or ENABLE_TEST=1";
+    eval("window.open('child.html')");
+    ASSERT_EQ(1u, m_adopted.size());
+    LWE::WebContainer* popup = m_adopted[0];
+    ASSERT_TRUE(spinUntil(popup, "window.ready"));
+
+    for (int i = 0; i < 6; i++) {
+        SCOPED_TRACE(i);
+        m_opener->LoadURL(http("page" + std::to_string(i) + ".html"));
+        ASSERT_TRUE(
+            spinUntil(m_opener, "window.page === " + std::to_string(i)));
+        ASSERT_EQ("true", popup->EvaluateJavaScript(
+                              "weak.push(new WeakRef(opener.document));"
+                              "String(opener.page === " +
+                              std::to_string(i) + ")"));
+    }
+    collect(popup);
+    // The last page is the one the opener shows.
+    EXPECT_EQ("5", popup->EvaluateJavaScript(
+                       "weak.flatMap((r, i) => r.deref() ? [i] : []).join()"));
+}
+
 // --- Thread mode ---
 
 #if defined(__linux__) && !defined(STARFISH_HEADLESS)
