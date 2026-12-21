@@ -136,15 +136,6 @@ namespace {
         std::ofstream(std::string(kDirectory) + path) << html;
     }
 
-    // Resident memory of this process, in KB.
-    size_t residentKB()
-    {
-        std::ifstream statm("/proc/self/statm");
-        size_t size = 0, resident = 0;
-        statm >> size >> resident;
-        return resident * (sysconf(_SC_PAGESIZE) / 1024);
-    }
-
     // What the handler was asked. The request is valid only during the
     // handler, so the test keeps a copy.
     struct Request {
@@ -990,20 +981,16 @@ TEST_F(NewWindowTest, ClosedWindowCannotCallTheEmbedder)
     EXPECT_EQ(1, calls);
 }
 
-// Closed windows the opener held, then dropped, are collected also when
-// the embedder exposed functions to them. A destroyed container whose
-// exposed functions still pointed at it kept every later window alive
-// in a chain (about 1 MB per window). That chain shows only in release
-// builds, where freed memory is reused at once, so a debug run of this
-// test passes either way.
+// Windows the page opened and closed are collected once script drops
+// them, also while it still holds another closed window, and also when the
+// embedder exposed functions to them. A destroyed container whose exposed
+// functions still pointed at it kept every later window alive in a chain
+// behind the one held. The chain shows only in release builds, where
+// freed memory is reused at once.
 TEST_F(NewWindowTest, ClosedWindowsWithEmbedderFunctionsAreCollected)
 {
-    const int kWindows = 100;
-    // A leaking round costs about 1 MB per window; a collected one reuses
-    // the memory the round before it freed.
-    const size_t kAllowedGrowthKB = 20 * 1024;
     write("child.html",
-          "<body><script>for (let i = 0; i < 300; i++) "
+          "<body><script>for (let i = 0; i < 50; i++) "
           "document.body.appendChild(document.createElement('div'));"
           "window.ready = true;</script></body>");
     answer(Answer::AdoptNow, [](LWE::WebContainer* created) {
@@ -1016,33 +1003,31 @@ TEST_F(NewWindowTest, ClosedWindowsWithEmbedderFunctionsAreCollected)
     ASSERT_EQ("function", eval("typeof forceGC"))
         << "needs a debug build or ENABLE_TEST=1";
 
-    // Holds every window of the round until its end, then drops them all.
-    auto openHoldAndClose = [&] {
-        eval("window.held = []");
-        for (int i = 0; i < kWindows; i++) {
-            SCOPED_TRACE(i);
-            eval("window.w = window.open('child.html')");
-            ASSERT_TRUE(spinUntil(m_opener, "w.ready && w.embedder"));
-            eval("held.push(w); w.close(); w = null");
-            for (int t = 0; t < 50 && m_containers.size() > 1; t++) {
-                spin(0.02);
-            }
-            ASSERT_EQ(1u, m_containers.size());
+    auto openAndClose = [&](const std::string& keep) {
+        eval("window.w = window.open('child.html')");
+        ASSERT_TRUE(spinUntil(m_opener, "w.ready && w.embedder"));
+        eval(keep + "; w.close(); w = null");
+        for (int t = 0; t < 50 && m_containers.size() > 1; t++) {
+            spin(0.02);
         }
-        eval("held = null; forceGC()");
-        spin();
-        eval("forceGC()");
+        ASSERT_EQ(1u, m_containers.size());
     };
 
-    // The collector does not give memory back to the system, so the
-    // first round sets the peak and the second must fit inside it.
-    ASSERT_NO_FATAL_FAILURE(openHoldAndClose());
-    size_t before = residentKB();
-    ASSERT_NO_FATAL_FAILURE(openHoldAndClose());
-    size_t after = residentKB();
-    EXPECT_LT(after, before + kAllowedGrowthKB)
-        << "RSS grew by " << (after - before) / 1024 << " MB over " << kWindows
-        << " windows";
+    // The page keeps the first window it closes, and only that one.
+    ASSERT_NO_FATAL_FAILURE(openAndClose("window.first = w"));
+    eval("window.weak = []");
+    for (int i = 0; i < 10; i++) {
+        SCOPED_TRACE(i);
+        ASSERT_NO_FATAL_FAILURE(
+            openAndClose("weak.push(new WeakRef(w.document))"));
+    }
+    spin();
+    eval("forceGC()");
+    spin();
+    eval("forceGC()");
+    // The indices of the windows still alive.
+    EXPECT_EQ("", eval("weak.flatMap((r, i) => r.deref() ? [i] : []).join()"));
+    EXPECT_EQ("true", eval("String(first.closed)"));
 }
 
 // --- Thread mode ---
