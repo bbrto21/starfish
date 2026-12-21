@@ -67,6 +67,11 @@
 #define SHELL_ENABLE_BROWSER
 #endif
 
+// The shells that show the windows pages open.
+#if defined(STARFISH_SHELL_X11)
+#define SHELL_HOST_POPUPS
+#endif
+
 #if defined(STARFISH_TIZEN)
 #define SHELL_TIZEN
 #endif

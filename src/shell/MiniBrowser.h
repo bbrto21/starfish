@@ -22,6 +22,7 @@
 
 #include <string>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <vector>
 
@@ -175,14 +176,21 @@ private:
 #if defined(SHELL_HOST_WEBVIEW)
     void createWebView(const InitOption& initOption);
 #endif
-#if defined(STARFISH_SHELL_X11)
-    // Shows the windows pages of the view open, each in a view with a
-    // native window of its own.
-    void hostNewWindows(LWE::WebView* view);
+#if defined(SHELL_HOST_POPUPS)
+    // A window a page opened, shown by the shell.
+    struct Popup {
+        LWE::WebContainer* container;
+        std::function<void()> destroy;
+    };
+    // Shows the windows pages of the container open: each in a view with
+    // a native window of its own, or headless when the opener is.
+    void hostNewWindows(LWE::WebContainer* container, bool isHeadless);
     bool openPopup(LWE::WebContainer* opener,
                    const LWE::WindowOpenRequest& request,
-                   LWE::WebContainer::NewWindowID window);
-    void closePopup(LWE::WebView* popup);
+                   LWE::WebContainer::NewWindowID window, bool isHeadless);
+    Popup createPopup(unsigned width, unsigned height, float scaleFactor,
+                      bool isHeadless);
+    void closePopup(LWE::WebContainer* container);
     // Closes every popup and opens no more.
     void closePopups();
 #endif
@@ -204,11 +212,11 @@ private:
     // Set instead of m_lwe when started with --headless.
     LWE::WebContainer* m_headlessLwe = nullptr;
 #endif
-#if defined(STARFISH_SHELL_X11)
+#if defined(SHELL_HOST_POPUPS)
     // In thread mode the handlers that open and close popups run on the
     // engine's thread, while the shell closes them on its own.
     std::mutex m_popupsMutex;
-    std::vector<LWE::WebView*> m_popups;
+    std::vector<Popup> m_popups;
     bool m_isClosingPopups = false;
 #endif
     Console* m_console = nullptr;
