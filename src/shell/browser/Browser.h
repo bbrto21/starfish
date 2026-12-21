@@ -193,6 +193,12 @@ private:
     // The input method is on while the focused view wants text input.
     void updateInputMethod();
     void updateHistoryState(TabModel::TabId tab);
+    // newTab(), for a page that loads `url` by itself when `loadsURL` is
+    // false.
+    TabModel::TabId createTab(const std::string& url, bool loadsURL);
+    // Shows the window a page opened, which is to load `url`, in a new tab.
+    void adoptNewWindow(LWE::WebContainer::NewWindowID window,
+                        const std::string& url);
     // True when the key is one of the keyboard commands, which the page
     // then does not see.
     bool handleCommandKey(LWE::KeyValue key, bool isPressed,
