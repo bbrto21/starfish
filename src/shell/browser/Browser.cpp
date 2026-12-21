@@ -464,7 +464,13 @@ void Browser::adoptNewWindow(LWE::WebContainer::NewWindowID window,
     bool isAdopted = LWE::WebContainer::AdoptNewWindow(window, [&]() {
         tab = createTab(url.empty() ? "about:blank" : url, false);
     });
-    if (!isAdopted && tab != TabModel::kNoTab) {
+    if (isAdopted) {
+        return;
+    }
+    // Without a tab the window would wait for good, and count against
+    // the windows its opener may have waiting.
+    LWE::WebContainer::DiscardNewWindow(window);
+    if (tab != TabModel::kNoTab) {
         closeTab(tab);
     }
 }
