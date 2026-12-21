@@ -146,6 +146,10 @@ namespace {
                         ? request.substr(start + 1, end - start - 1)
                         : "/";
                 remember(path, request);
+                // A response that is still under way a while later.
+                if (path.find("slow") != std::string::npos) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+                }
                 std::ifstream file(std::string(kDirectory) + path);
                 std::string body((std::istreambuf_iterator<char>(file)),
                                  std::istreambuf_iterator<char>());
@@ -1276,6 +1280,65 @@ TEST_F(NewWindowTest, OpenerBeingDestroyedOpensNoWindow)
         EXPECT_FALSE(ran);
     }
     m_pending.clear();
+}
+
+// The handler may destroy the opener. The window it was asked for goes
+// with it.
+TEST_F(NewWindowTest, OpenerDestroyedInsideHandlerOpensNoWindow)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    m_opener->RegisterOnNewWindowHandler(
+        [this](LWE::WebContainer*, const LWE::WindowOpenRequest&,
+               LWE::WebContainer::NewWindowID id) {
+            m_ids.push_back(id);
+            destroy(m_opener);
+            return true;
+        });
+    spin(0.1);
+    serveOpener(
+        "<script>setTimeout(() => { window.opened = "
+        "window.open('child.html'); window.after = 1; }, 300);"
+        "</script>");
+    for (int i = 0; i < 100 && m_opener; i++) {
+        spin(0.02);
+    }
+    ASSERT_FALSE(m_opener);
+    spin();
+    ASSERT_EQ(1u, m_ids.size());
+    bool ran = false;
+    EXPECT_FALSE(
+        LWE::WebContainer::AdoptNewWindow(m_ids[0], [&] { ran = true; }));
+    EXPECT_FALSE(ran);
+}
+
+// A window that is destroyed leaves its documents to the windows that
+// share its engine. What those documents had under way must not reach a
+// view that is gone.
+TEST_F(NewWindowTest, WindowDestroyedWithLoadsUnderWay)
+{
+    write("child.html", "<body><script>window.ready = true;</script></body>");
+    write("slow.html", "<p>slow</p>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('child.html')");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    eval(
+        "w.eval(`"
+        "const x = new XMLHttpRequest(); x.open('GET', 'slow.html');"
+        "x.onload = x.onerror = () => { document.title = 'x'; }; x.send();"
+        "fetch('slow.html?f').then(() => { document.title = 'f'; });"
+        "document.body.innerHTML = '<img src=slow.png><iframe "
+        "src=slow.html?i></iframe><link rel=stylesheet href=slow.css>';"
+        "const s = document.createElement('script'); s.src = 'slow.js';"
+        "document.body.appendChild(s);"
+        "`)");
+    spin(0.2);
+    destroy(m_adopted[0]);
+    // Longer than the server holds a slow response back.
+    spin(1.5);
+    EXPECT_EQ("alive", eval("'alive'"));
+    EXPECT_EQ("true", eval("String(w.closed)"));
 }
 
 // --- Adopting ---
