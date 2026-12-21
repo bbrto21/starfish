@@ -73,6 +73,7 @@
 #include "platform/event/PlatformKeyEventData.h"
 #include "platform/loader/ResourceLoader.h"
 #include "core/dom/Document.h"
+#include "core/dom/WebOrigin.h"
 #include "core/dom/ExecutionContext.h"
 #include "core/storage/Storage.h"
 #include "core/storage/StorageNamespace.h"
@@ -1561,7 +1562,23 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
     // The target name belongs to the navigable, not to a document.
     String* name = String::emptyString;
     if (mainBrowsingContext()) {
-        name = mainBrowsingContext()->name();
+        // https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
+        // A document of another origin must not read the name the last one
+        // left, so the name goes with the origin. A window that still has
+        // its opener keeps it: the opener finds the window by that name.
+        // The first load of a new window keeps the name it was opened
+        // with: no document stored anything there yet. The spec compares
+        // with the origin of the initial about:blank instead, which is
+        // opaque for noopener; browsers and WPT
+        // (html/browsers/windows/clear-window-name.https.html) keep it.
+        WebOrigin* nextOrigin =
+            pending ? pending.value()->context->document()->webOrigin()
+                    : WebOrigin::createDocumentOrigin(url);
+        if (m_isInitialAboutBlank || (m_isOpenedByScript && opener()) ||
+            mainBrowsingContext()->document()->webOrigin()->isSameOrigin(
+                nextOrigin)) {
+            name = mainBrowsingContext()->name();
+        }
         mainBrowsingContext()->dispose();
     }
 
