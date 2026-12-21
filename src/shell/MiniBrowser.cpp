@@ -27,6 +27,7 @@
 #include "APIReplayer.h"
 #endif
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -238,6 +239,11 @@ MiniBrowser::~MiniBrowser()
     if (m_console) {
         delete m_console;
     }
+#if defined(STARFISH_SHELL_X11)
+    while (!m_popups.empty()) {
+        closePopup(m_popups.back());
+    }
+#endif
     LWE_CALL(Blur());
     LWE_CALL(Destroy());
 
@@ -571,10 +577,63 @@ void MiniBrowser::createWebView(const InitOption& initOption)
         initOption.geometry.y, initOption.geometry.width,
         initOption.geometry.height, initOption.scaleFactor, "serif", "ko-KR",
         "Asia/Seoul");
+#if defined(STARFISH_SHELL_X11)
+    hostNewWindows(m_lwe);
+#endif
 #if defined(STARFISH_SHELL_EFL)
     m_window->setFocusInHandler([this]() { m_lwe->Focus(); });
     m_window->addAutoFitChild(m_lwe->Unwrap());
 #endif
+}
+#endif
+
+#if defined(STARFISH_SHELL_X11)
+void MiniBrowser::hostNewWindows(LWE::WebView* view)
+{
+    view->FetchWebContainer()->RegisterOnNewWindowHandler(
+        [this](LWE::WebContainer* opener, const LWE::WindowOpenRequest& request,
+               LWE::WebContainer::NewWindowID window) {
+            return openPopup(opener, request, window);
+        });
+}
+
+bool MiniBrowser::openPopup(LWE::WebContainer* opener,
+                            const LWE::WindowOpenRequest& request,
+                            LWE::WebContainer::NewWindowID window)
+{
+    // The size the page asked for is in CSS pixels.
+    float scaleFactor = opener->GetDevicePixelRatio();
+    int cssWidth = 0, cssHeight = 0;
+    unsigned width =
+        request.GetWidth(cssWidth) ? cssWidth * scaleFactor : opener->Width();
+    unsigned height = request.GetHeight(cssHeight) ? cssHeight * scaleFactor
+                                                   : opener->Height();
+
+    LWE::WebView* popup = nullptr;
+    // What the popup needs for its first load is set up inside the
+    // function, which that load waits for.
+    bool isAdopted = LWE::WebContainer::AdoptNewWindow(window, [&]() {
+        // A view without a parent window makes a window of its own.
+        popup = LWE::WebView::Create(nullptr, 0, 0, width, height, scaleFactor,
+                                     "serif", "ko-KR", "Asia/Seoul");
+        popup->FetchWebContainer()->RegisterOnCloseWindowHandler(
+            [this, popup](LWE::WebContainer*) { closePopup(popup); });
+        hostNewWindows(popup);
+    });
+    if (!popup) {
+        return false;
+    }
+    m_popups.push_back(popup);
+    if (!isAdopted) {
+        closePopup(popup);
+    }
+    return isAdopted;
+}
+
+void MiniBrowser::closePopup(LWE::WebView* popup)
+{
+    m_popups.erase(std::find(m_popups.begin(), m_popups.end(), popup));
+    popup->Destroy();
 }
 #endif
 
