@@ -300,6 +300,10 @@ the engine's `wptTestEnd()` hook (which quits when `HIDE_WINDOW` is set):
     WPTR DETAIL <subtest name>: <failure message>   (diagnostic, after a FAIL)
     WPTR DONE status=<0=OK|1=ERROR|2=TIMEOUT|3=PRECONDITION_FAILED> count=<n>
 
+A window the test opened (one with a `window.opener`) loads the reporter
+too when its page includes the harness; there the reporter does nothing, so
+only the test's own window reports and ends the run.
+
 For a crashtest (URL carries the `__starfish_crashtest=1` query marker that
 `wpt_runner.py --mode crashtest` appends), it instead waits for `load` and for
 the root element's `test-wait` and `reftest-wait` classes to be gone (if
