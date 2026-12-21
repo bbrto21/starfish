@@ -675,13 +675,19 @@ void Window::setOpener(ScriptValue value)
     }
 }
 
-void Window::close()
+void Window::close(Document* caller)
 {
     // Only a top-level window closes, and a script only closes one that a
     // script opened or that has nothing to go back to.
     if (m_browsingContext->isDisposed() ||
         !m_browsingContext->isTopLevelBrowsingContext() ||
         !webView()->isScriptClosable()) {
+        return;
+    }
+    // close() is callable across origins, so that an opener can close what
+    // it opened wherever that went. Any other window of another origin,
+    // such as one this window opened, must not be able to close this one.
+    if (!isFamiliarWith(caller->browsingContext(), m_browsingContext)) {
         return;
     }
     webView()->close();

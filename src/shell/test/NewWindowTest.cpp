@@ -202,6 +202,7 @@ protected:
         m_window = nullptr;
         LWE::LWE::Finalize();
         m_server.reset();
+        m_otherServer.reset();
     }
 
     LWE::WebContainer* create(const LWE::WebContainer::WebContainerArguments&
@@ -294,6 +295,16 @@ protected:
                path;
     }
 
+    // The same files as http(), served from another origin.
+    std::string otherOrigin(const std::string& path)
+    {
+        if (!m_otherServer) {
+            m_otherServer.reset(new LoopbackServer());
+        }
+        return "http://127.0.0.1:" + std::to_string(m_otherServer->port()) +
+               "/" + path;
+    }
+
     // Loads `path`, served with `html`, into the opener and waits for it.
     void serveOpener(const std::string& html)
     {
@@ -336,6 +347,7 @@ protected:
 
     Window* m_window = nullptr;
     std::unique_ptr<LoopbackServer> m_server;
+    std::unique_ptr<LoopbackServer> m_otherServer;
     LWE::WebContainer* m_opener = nullptr;
     // Every container alive, the opener first.
     std::vector<LWE::WebContainer*> m_containers;
@@ -1028,6 +1040,60 @@ TEST_F(NewWindowTest, ClosedWindowsWithEmbedderFunctionsAreCollected)
     // The indices of the windows still alive.
     EXPECT_EQ("", eval("weak.flatMap((r, i) => r.deref() ? [i] : []).join()"));
     EXPECT_EQ("true", eval("String(first.closed)"));
+}
+
+// --- Closing another window ---
+
+// close() acts only for a caller that is familiar with the window: a window
+// that left for another origin cannot close the one that opened it.
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-close
+TEST_F(NewWindowTest, CrossOriginWindowCannotCloseItsOpener)
+{
+    write("child.html",
+          "<script>try { opener.close(); } catch (e) {}"
+          "window.done = true;</script>");
+    bool closeAsked = false;
+    m_opener->RegisterOnCloseWindowHandler(
+        [&](LWE::WebContainer*) { closeAsked = true; });
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('" + otherOrigin("child.html") + "')");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.done"));
+    spin();
+    EXPECT_FALSE(closeAsked);
+    EXPECT_EQ("false", eval("String(window.closed)"));
+}
+
+TEST_F(NewWindowTest, SameOriginWindowCanCloseItsOpener)
+{
+    write("child.html", "<script>opener.close(); window.done = true;</script>");
+    bool closeAsked = false;
+    m_opener->RegisterOnCloseWindowHandler(
+        [&](LWE::WebContainer*) { closeAsked = true; });
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('child.html')");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.done"));
+    spin();
+    EXPECT_TRUE(closeAsked);
+}
+
+// The opener stays familiar with a window it opened, whatever origin that
+// window went to.
+TEST_F(NewWindowTest, OpenerCanCloseItsCrossOriginWindow)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('" + otherOrigin("child.html") + "')");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.ready"));
+    eval("w.close()");
+    EXPECT_EQ("true", eval("String(w.closed)"));
+    spin();
+    EXPECT_EQ(1u, m_containers.size());
 }
 
 // --- Thread mode ---
