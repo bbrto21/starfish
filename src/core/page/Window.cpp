@@ -580,6 +580,9 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
 
     Optional<BrowsingContext*> existing = findNavigable(target);
     if (!existing) {
+        if (!m_browsingContext->allowsNewWindows()) {
+            return {};
+        }
         Optional<WebView*> view =
             openNewWindow(target, windowFeatures, urlRecord, referrerURL);
         if (!view || windowFeatures.noopener) {
@@ -619,6 +622,9 @@ Window::TargetNavigation Window::navigateTarget(String* target, bool noopener,
     Optional<BrowsingContext*> existing = findNavigable(target);
     if (existing) {
         existing->window()->location()->navigate(url, referrerURL, true);
+        return TargetNavigation::Handled;
+    }
+    if (!m_browsingContext->allowsNewWindows()) {
         return TargetNavigation::Handled;
     }
     if (!webView()->containsPublicWebViewHandler(OnNewWindow)) {
