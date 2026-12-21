@@ -1243,6 +1243,25 @@ TEST_F(NewWindowTest, OpenerBeingDestroyedOpensNoWindow)
 
 // --- Adopting ---
 
+// Adopting inside the handler accepts the window, whatever the handler
+// returns afterwards: its container exists by then.
+TEST_F(NewWindowTest, AdoptInsideHandlerWinsOverRefusing)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    m_opener->RegisterOnNewWindowHandler(
+        [this](LWE::WebContainer*, const LWE::WindowOpenRequest&,
+               LWE::WebContainer::NewWindowID id) {
+            EXPECT_TRUE(adopt(id));
+            return false;
+        });
+    spin(0.1);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("[object Window]",
+              eval("window.w = window.open('child.html'); String(w)"));
+    ASSERT_EQ(1u, m_adopted.size());
+    EXPECT_TRUE(spinUntil(m_opener, "w.ready"));
+}
+
 // create may adopt another window before it makes its own container.
 TEST_F(NewWindowTest, AdoptInsideCreateOfAnotherAdoption)
 {

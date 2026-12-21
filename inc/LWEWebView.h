@@ -695,8 +695,9 @@ public:
 
     // Function set for windows opened by pages
 
-    // Names a window the engine created for a page. An id is never used
-    // again, so a call for a window that is gone does nothing.
+    // Names a window the engine created for a page. An id is not used
+    // again while the engine stays loaded, so a call for a window that is
+    // gone does nothing.
     typedef uintptr_t NewWindowID;
 
     // Called on the LWE thread, while the page's script waits, when a page
@@ -709,6 +710,10 @@ public:
     // load until AdoptNewWindow gives it a container, inside the handler
     // or later. Until then it counts against a per-container limit; over
     // the limit window.open() returns null without asking.
+    // A window adopted inside the handler is accepted whatever the handler
+    // returns. The handler must not wait for a call of AdoptNewWindow on
+    // another thread: that call needs the LWE thread, which the handler
+    // holds.
     void RegisterOnNewWindowHandler(
         const std::function<bool(WebContainer* opener,
                                  const WindowOpenRequest& request,
@@ -719,12 +724,14 @@ public:
     // kind. The container takes its size and device pixel ratio from the
     // Create arguments, and keeps the opener's default font, locale and
     // timezone. The window's first load starts after `create` returns, so
-    // handlers registered inside it see that load.
+    // handlers registered inside it see that load. `create` must not load
+    // anything into the container itself: the window already has the
+    // document its opener may hold, and a load replaces it.
     // Returns false without calling `create` when the window is gone or
     // already has a container. Returns false as well when the window goes
-    // away while `create` runs (the container made is then an ordinary
-    // empty one), and when `create` made no container, which leaves the
-    // window waiting. Callable from any thread.
+    // away or another call adopts it while `create` runs (the container
+    // made is then an ordinary empty one), and when `create` made no
+    // container, which leaves the window waiting. Callable from any thread.
     static bool AdoptNewWindow(NewWindowID window,
                                const std::function<void()>& create);
 
