@@ -1374,6 +1374,22 @@ TEST_F(NewWindowTest, WindowClosedWhileItIsAdopted)
 
 // --- noopener ---
 
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+// "If noopener is true and target is not an ASCII case-insensitive match
+// for "_self", "_parent", or "_top", then return null."
+TEST_F(NewWindowTest, NoopenerOnTheCurrentWindowReturnsIt)
+{
+    answer(Answer::Refuse);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("true", eval("String(window.open('', '_self', 'noopener') "
+                           "=== window)"));
+    EXPECT_EQ("true", eval("String(window.open('', '_top', 'noopener') "
+                           "=== window)"));
+    EXPECT_EQ("true", eval("String(window.open('', '_parent', 'noopener') "
+                           "=== window)"));
+    EXPECT_EQ(0u, m_requests.size());
+}
+
 // The window features have no rel: that is an attribute of links.
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#concept-window-open-features-tokenize
 TEST_F(NewWindowTest, RelIsNotAWindowFeature)
