@@ -109,7 +109,7 @@ static ValueRef* closeFunction(ExecutionStateRef* state, ValueRef* thisValue,
                                bool isNewExpression)
 {
     GENERATE_WINDOW();
-    window->close();
+    window->close(fetchResponsibleDocument(state));
     return ValueRef::createUndefined();
 }
 

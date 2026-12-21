@@ -128,7 +128,8 @@ public:
     ScriptValue opener();
     void setOpener(ScriptValue value);
     // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-close
-    void close();
+    // caller: the document of the script that asked.
+    void close(Document* caller);
     // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-window-closed
     bool closed();
 
