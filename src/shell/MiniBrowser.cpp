@@ -240,9 +240,7 @@ MiniBrowser::~MiniBrowser()
         delete m_console;
     }
 #if defined(STARFISH_SHELL_X11)
-    while (!m_popups.empty()) {
-        closePopup(m_popups.back());
-    }
+    closePopups();
 #endif
     LWE_CALL(Blur());
     LWE_CALL(Destroy());
@@ -609,6 +607,13 @@ bool MiniBrowser::openPopup(LWE::WebContainer* opener,
     unsigned height = request.GetHeight(cssHeight) ? cssHeight * scaleFactor
                                                    : opener->Height();
 
+    {
+        std::lock_guard<std::mutex> lock(m_popupsMutex);
+        if (m_isClosingPopups) {
+            return false;
+        }
+    }
+
     LWE::WebView* popup = nullptr;
     // What the popup needs for its first load is set up inside the
     // function, which that load waits for.
@@ -623,17 +628,48 @@ bool MiniBrowser::openPopup(LWE::WebContainer* opener,
     if (!popup) {
         return false;
     }
-    m_popups.push_back(popup);
-    if (!isAdopted) {
-        closePopup(popup);
+    bool isKept = false;
+    if (isAdopted) {
+        std::lock_guard<std::mutex> lock(m_popupsMutex);
+        // The shell may have started to close its popups meanwhile.
+        if (!m_isClosingPopups) {
+            m_popups.push_back(popup);
+            isKept = true;
+        }
+    }
+    if (!isKept) {
+        popup->Destroy();
     }
     return isAdopted;
 }
 
 void MiniBrowser::closePopup(LWE::WebView* popup)
 {
-    m_popups.erase(std::find(m_popups.begin(), m_popups.end(), popup));
+    {
+        std::lock_guard<std::mutex> lock(m_popupsMutex);
+        auto it = std::find(m_popups.begin(), m_popups.end(), popup);
+        // Already taken by closePopups() on the shell's thread.
+        if (it == m_popups.end()) {
+            return;
+        }
+        m_popups.erase(it);
+    }
     popup->Destroy();
+}
+
+void MiniBrowser::closePopups()
+{
+    std::vector<LWE::WebView*> popups;
+    {
+        std::lock_guard<std::mutex> lock(m_popupsMutex);
+        m_isClosingPopups = true;
+        popups.swap(m_popups);
+    }
+    // Outside the lock: Destroy() waits for the engine's thread, which
+    // may be waiting for the lock in a handler.
+    for (LWE::WebView* popup : popups) {
+        popup->Destroy();
+    }
 }
 #endif
 

@@ -22,6 +22,7 @@
 
 #include <string>
 #include <cstdint>
+#include <mutex>
 #include <vector>
 
 #include "ShellConfig.h"
@@ -182,6 +183,8 @@ private:
                    const LWE::WindowOpenRequest& request,
                    LWE::WebContainer::NewWindowID window);
     void closePopup(LWE::WebView* popup);
+    // Closes every popup and opens no more.
+    void closePopups();
 #endif
 #if defined(SHELL_CAN_REPLAY_API)
     void startReplayIfRequested();
@@ -202,7 +205,11 @@ private:
     LWE::WebContainer* m_headlessLwe = nullptr;
 #endif
 #if defined(STARFISH_SHELL_X11)
+    // In thread mode the handlers that open and close popups run on the
+    // engine's thread, while the shell closes them on its own.
+    std::mutex m_popupsMutex;
     std::vector<LWE::WebView*> m_popups;
+    bool m_isClosingPopups = false;
 #endif
     Console* m_console = nullptr;
 };
