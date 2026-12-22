@@ -404,6 +404,7 @@ WebView::WebView(Starfish* starfish, const char* locale, const char* timezoneID,
     , m_isInitialAboutBlank(false)
     , m_isBeingDestroyed(false)
     , m_isDestroyed(false)
+    , m_hasCloseHandler(false)
     , m_rootStackingContext(nullptr)
 #ifdef STARFISH_ENABLE_TTS
     , m_tts(new TTS(this))
@@ -1368,8 +1369,11 @@ void WebView::close()
         m_starfish->newWindowRegistry()->close(this)) {
         return;
     }
-    // The window is closing from now on, although only its embedder can
-    // close it.
+    // Only the embedder can close the window. Without a handler it stays, and
+    // must not look closed to a script for a while.
+    if (!m_hasCloseHandler) {
+        return;
+    }
     m_isClosing = true;
     askEmbedderToClose();
 }
@@ -1386,16 +1390,12 @@ void WebView::askEmbedderToClose()
             if (view->mainBrowsingContext()->isDisposed()) {
                 return;
             }
-            if (view->containsPublicWebViewHandler(OnCloseWindow)) {
-                // https://html.spec.whatwg.org/multipage/document-sequences.html#close-a-top-level-traversable
-                view->mainBrowsingContext()->fireBeforeUnloadEvents();
-                if (view->isDestroyed()) {
-                    return;
-                }
-                view->callPublicWebViewHandler(OnCloseWindow, nullptr, true);
-            } else {
-                view->m_isClosing = false;
+            // https://html.spec.whatwg.org/multipage/document-sequences.html#close-a-top-level-traversable
+            view->mainBrowsingContext()->fireBeforeUnloadEvents();
+            if (view->isDestroyed()) {
+                return;
             }
+            view->callPublicWebViewHandler(OnCloseWindow, nullptr, true);
         },
         this);
 }
@@ -1598,9 +1598,8 @@ bool WebView::commitPendingNavigation(Resource* resource)
     if (pending->observer && !pending->observer.value()->canCommit()) {
         return false;
     }
-    // A window that is about to close must not run another document. Without
-    // a handler nothing closes it, so it goes on.
-    if (m_isClosing && containsPublicWebViewHandler(OnCloseWindow)) {
+    // A window that is about to close must not run another document.
+    if (m_isClosing) {
         return false;
     }
     if (pending->observer) {
