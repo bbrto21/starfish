@@ -88,6 +88,7 @@ http://web-platform.test:8000/html/browsers/the-window-object/window-opener-unco
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/opener-setter.window.html
 # [auto-fail:TIMEOUT] http://web-platform.test:8000/html/browsers/windows/nested-browsing-contexts/name-attribute.window.html
 http://web-platform.test:8000/html/browsers/windows/opener-string.window.html
+# [known-fail:TIMEOUT_IN_DEBUG_BUILD] http://web-platform.test:8000/html/semantics/links/following-hyperlinks/activation-behavior.window.html
 http://web-platform.test:8000/html/semantics/links/following-hyperlinks/active-document.window.html
 # [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/htmlanchorelement_noopener.html
 http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/rel-attribute-clearing.html

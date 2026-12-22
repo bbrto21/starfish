@@ -334,6 +334,11 @@ bool HTMLHyperlinkContainer::followIntoTarget(ResourceURL* url,
 
 void HTMLHyperlinkContainer::followHyperlink(String* href)
 {
+    // https://html.spec.whatwg.org/multipage/links.html#cannot-navigate
+    if (!document()->isFullyActive() ||
+        (!isHTMLAnchorElement() && !isConnected())) {
+        return;
+    }
     GET_EFFECTIVE_REFERRERPOLICY();
     // https://html.spec.whatwg.org/multipage/links.html#link-type-noreferrer
     ReferrerURL* rUrl =
