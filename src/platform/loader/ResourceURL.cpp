@@ -855,6 +855,11 @@ void ResourceURL::parseURLString(String* baseURL, String* url)
         m_isValid = false;
         return;
     }
+    if ((isHTTPFamilyURL() || isWSURL() || isWSSURL()) &&
+        hasForbiddenHostCodePoint()) {
+        m_isValid = false;
+        return;
+    }
     if (m_hostEnd == m_portEnd) {
         return;
     }
@@ -890,6 +895,37 @@ void ResourceURL::parseURLString(String* baseURL, String* url)
     builder.appendSubString(m_urlString, m_portEnd, m_urlString->length());
     m_urlString = builder.finalize();
     resolvePositions();
+}
+
+// https://url.spec.whatwg.org/#concept-host-parser
+// The host of a special URL must have no forbidden domain code point once it
+// is percent-decoded. The URL was percent-encoded before it got here, so an
+// encoded tab or newline can be one that the parser should have stripped from
+// the input, and is let through.
+bool ResourceURL::hasForbiddenHostCodePoint()
+{
+    size_t start =
+        m_passwordEnd == m_usernameStart ? m_passwordEnd : m_passwordEnd + 1;
+    for (size_t i = start; i < m_hostEnd; ++i) {
+        if (m_urlString->charAt(i) != '%') {
+            continue;
+        }
+        if (i + 2 >= m_hostEnd ||
+            !isHexadecimalDigit(m_urlString->charAt(i + 1)) ||
+            !isHexadecimalDigit(m_urlString->charAt(i + 2))) {
+            return true;
+        }
+        char c = static_cast<char>(
+            std::stoi(m_urlString->substring(i + 1, 2)->toUTF8NonGCString(),
+                      nullptr, 16));
+        if (c == '\t' || c == '\n' || c == '\r') {
+            continue;
+        }
+        if ((c >= 0 && c <= ' ') || strchr("#%/:<>?@[\\]^|\x7F", c)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool ResourceURL::isValidPort()
@@ -1188,7 +1224,9 @@ ResourceURL* ResourceURL::setHost(String* newHost)
         newHost->find(":") == SIZE_MAX ? m_hostEnd : m_portEnd;
     builder.appendString(m_urlString->substring(
         restPartStart, m_urlString->length() - restPartStart));
-    return new ResourceURL(builder.finalize());
+    // A host that does not parse leaves the URL as it was.
+    auto* changed = new ResourceURL(builder.finalize());
+    return changed->isValid() ? changed : this;
 }
 
 String* ResourceURL::hostname()
@@ -1214,7 +1252,9 @@ ResourceURL* ResourceURL::setHostname(String* newHostname)
     size_t restPartStart = m_hostEnd != m_portEnd ? m_hostEnd : m_portEnd;
     builder.appendString(m_urlString->substring(
         restPartStart, m_urlString->length() - restPartStart));
-    return new ResourceURL(builder.finalize());
+    // A host that does not parse leaves the URL as it was.
+    auto* changed = new ResourceURL(builder.finalize());
+    return changed->isValid() ? changed : this;
 }
 
 String* ResourceURL::port()
