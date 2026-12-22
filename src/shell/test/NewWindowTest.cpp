@@ -1950,6 +1950,34 @@ TEST_F(NewWindowTest, NoreferrerLinkInItsOwnWindowSendsNoReferrer)
     }
 }
 
+// A link that only changes the query is a link like any other.
+TEST_F(NewWindowTest, QueryLinkKeepsItsRelAndTarget)
+{
+    for (bool noreferrer : { false, true }) {
+        SCOPED_TRACE(noreferrer);
+        serveOpener(std::string("<a href='?next'") +
+                    (noreferrer ? " rel=noreferrer" : "") + ">next</a>");
+        eval("document.querySelector('a').click()");
+        ASSERT_TRUE(spinUntil(
+            m_opener,
+            "location.search == '?next' && document.readyState == 'complete'"));
+        EXPECT_EQ(noreferrer ? "" : http("opener.html"),
+                  m_server->referer("/opener.html"));
+        EXPECT_EQ(noreferrer ? "" : http("opener.html"),
+                  eval("document.referrer"));
+        // serveOpener() waits for the path this page has too.
+        m_opener->LoadURL("about:blank");
+        ASSERT_TRUE(spinUntil(m_opener, "location.protocol == 'about:'"));
+    }
+    answer(Answer::Refuse);
+    serveOpener("<a href='?next' target=_blank>next</a>");
+    eval("document.querySelector('a').click()");
+    spin();
+    ASSERT_EQ(1u, m_requests.size());
+    EXPECT_EQ(http("opener.html?next"), m_requests[0].url);
+    EXPECT_EQ("", eval("location.search"));
+}
+
 // An input with a scheme needs no base URL, which these pages cannot give.
 TEST_F(NewWindowTest, URLWithSchemeIsValidWithoutABase)
 {
