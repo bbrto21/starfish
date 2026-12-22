@@ -46,7 +46,7 @@ interface Window : EventTarget {
   attribute any opener;
   [Replaceable, CrossOrigin=Setter] readonly attribute WindowProxy? parent;
   readonly attribute Element? frameElement;
-  [RaisesException] WindowProxy? open(optional DOMString url = "", optional DOMString target = "_blank", [TreatNullAs=EmptyString] optional DOMString features = "");
+  [RaisesException, CallWith=ResponsibleDocument] WindowProxy? open(optional DOMString url = "", optional DOMString target = "_blank", [TreatNullAs=EmptyString] optional DOMString features = "");
   [Unimplemented, NotEnumerable] getter object (DOMString name);
   [Unimplemented, NotEnumerable] getter Window (unsigned long index);
 

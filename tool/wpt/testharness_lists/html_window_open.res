@@ -57,7 +57,7 @@ http://web-platform.test:8000/html/browsers/windows/browsing-context-names/choos
 http://web-platform.test:8000/html/browsers/windows/browsing-context-names/choose-default-002.html
 http://web-platform.test:8000/html/browsers/windows/browsing-context-names/choose-existing-001.html
 http://web-platform.test:8000/html/browsers/windows/browsing-context-names/duplicate-name-order.html
-# [auto-fail:TIMEOUT] https://web-platform.test:8443/html/browsers/windows/clear-window-name.https.html
+https://web-platform.test:8443/html/browsers/windows/clear-window-name.https.html
 # [known-fail:USER_ACTIVATION_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/windows/consume-user-activation/window-open-multi-global.html
 # [known-fail:USER_ACTIVATION_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/windows/consume-user-activation/window-open.html
 http://web-platform.test:8000/html/browsers/windows/dangling-markup-window-name.html

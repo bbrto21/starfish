@@ -574,8 +574,8 @@ Optional<WebView*> Window::openNewWindow(String* target,
         ->open(this, request, url, referrerURL);
 }
 
-Optional<WindowProxy*> Window::open(String* url, String* target,
-                                    String* features)
+Optional<WindowProxy*> Window::open(Document* source, String* url,
+                                    String* target, String* features)
 {
     // The window of a document that is no longer active, such as a closed
     // window another window still holds, opens nothing.
@@ -589,17 +589,21 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
         return {};
     }
 
-    // The URL is resolved against this window's document, which is the
-    // caller's for all but a call made on another window.
+    // source is the document of the script that calls, which is another one
+    // when the call is made on another window: the URL is resolved against it
+    // and it is the referrer. The target is looked up from this window, and a
+    // new window gets this one as its opener, although the steps take the
+    // source document there too: iframe.contentWindow.open(url, "_self") is
+    // meant for the frame.
     Optional<ResourceURL*> urlRecord;
     if (!url->isEmpty()) {
-        auto* parsed = new ResourceURL(url, document()->baseURL()->urlString());
+        auto* parsed = new ResourceURL(url, source->baseURL()->urlString());
         if (!parsed->isValid()) {
             throw new DOMException(executionContext(),
                                    DOMException::Code::SYNTAX_ERR);
         }
         if (parsed->isFileURL() &&
-            !executionContext()->allowLocalFileAccess(parsed)) {
+            !source->executionContext()->allowLocalFileAccess(parsed)) {
             return {};
         }
         urlRecord = parsed;
@@ -611,8 +615,7 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
     ReferrerURL* referrerURL =
         windowFeatures.noreferrer
             ? new ReferrerURL(String::emptyString)
-            : new ReferrerURL(document()->documentURI(),
-                              document()->referrerPolicy());
+            : new ReferrerURL(source->documentURI(), source->referrerPolicy());
 
     Optional<BrowsingContext*> existing = findNavigable(target);
     if (!existing) {

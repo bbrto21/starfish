@@ -3,7 +3,10 @@
 
 interface Location {
 
-  [Unforgeable, CrossOrigin=Getter] stringifier attribute DOMString href;
+  // [Custom=Setter]: the setter needs the entry document, which the generator
+  // passes to operations only. LocationCustomBinding.cpp has it, also for the
+  // location attributes that forward to it.
+  [Unforgeable, CrossOrigin=Getter, Custom=Setter] stringifier attribute DOMString href;
   [Unforgeable, CrossOrigin] readonly attribute DOMString origin;
   [Unforgeable, CrossOrigin] attribute DOMString protocol;
   [Unforgeable, CrossOrigin] attribute DOMString host;
@@ -13,8 +16,8 @@ interface Location {
   [Unforgeable, CrossOrigin] attribute DOMString search;
   [Unforgeable, CrossOrigin] attribute DOMString hash;
 
-  [Unforgeable, CrossOrigin] void assign(DOMString url);
-  [Unforgeable] void replace(DOMString url);
+  [Unforgeable, CrossOrigin, RaisesException, Custom] void assign(DOMString url);
+  [Unforgeable, RaisesException, Custom] void replace(DOMString url);
   [Unforgeable, CrossOrigin] void reload();
 
   [Unimplemented, Unforgeable, SameObject] readonly attribute DOMStringList ancestorOrigins;
