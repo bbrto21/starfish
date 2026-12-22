@@ -1391,7 +1391,8 @@ section are supported.
 |  | attribute | parent | Returns parent window. |
 |  | attribute | frameElement | Returns the Element for the browsing context container. Returns null if there isn’t one, and in cross-origin situations. |
 |  | attribute | document | Returns the document associated with window. |
-|  | attribute | name | Gets/sets the name of the window. A top-level window loses its name when it navigates to another origin, unless a script opened it and its opener is still there. The first load of a window `open()` created keeps the name. |
+|  | attribute | name | Gets/sets the name of the window. A top-level window loses its name when it navigates to another origin, unless a script opened it and its opener is still there. The first load of a window `open()` created keeps the name. A window that is gone has the empty name. |
+|  | attribute | opener | The window whose `open()` made this one or targeted it last, frames included; `null` without one, after `noopener`, or once either window is gone. Setting `null` drops it, any other value replaces the property. |
 |  | attribute | location | Return this Window object's Location object. |
 |  | attribute | history | Return the object implementing the History interface for this Window object's associated Document. |
 |  | attribute | localStorage | Returns the `Storage` object for the origin's persistent storage area. |
