@@ -248,8 +248,9 @@ void NewWindowRegistry::startFirstLoad(Entry* entry)
     } else {
         view->startFirstLoad(entry->url, entry->referrer);
     }
-    if (entry->isCloseRequested) {
-        // The embedder registered its handlers by now.
+    // The embedder registered its handlers by now.
+    if (entry->isCloseRequested && view->hasCloseHandler()) {
+        view->setIsClosing();
         view->askEmbedderToClose();
     }
 }
@@ -277,7 +278,9 @@ bool NewWindowRegistry::close(WebView* view)
         // The embedder is still setting the container up, and may not
         // have said yet what closes it. It is asked once it is done.
         entry.value()->isCloseRequested = true;
-        view->setIsClosing();
+        if (view->hasCloseHandler()) {
+            view->setIsClosing();
+        }
         return true;
     }
     destroyLater(entry.value());

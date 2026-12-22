@@ -1458,6 +1458,33 @@ TEST_F(NewWindowTest, CloseHandlerCanLoadAnotherPage)
     EXPECT_EQ(1, asked);
 }
 
+// Nothing closes the window of an embedder without a close handler, so its
+// page never sees it closed.
+TEST_F(NewWindowTest, CloseWithoutHandlerLeavesTheWindowOpen)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    write("next.html", "<p>next</p>");
+    m_opener->RegisterOnNewWindowHandler(
+        [this](LWE::WebContainer*, const LWE::WindowOpenRequest&,
+               LWE::WebContainer::NewWindowID id) {
+            return LWE::WebContainer::AdoptNewWindow(
+                id, [this] { m_adopted.push_back(create()); });
+        });
+    spin(0.1);
+    serveOpener("<p>opener</p>");
+    EXPECT_EQ("false", eval("window.close(); String(window.closed)"));
+    EXPECT_EQ("false", eval("window.w = window.open('child.html', 'kid');"
+                            "w.close(); String(w.closed)"));
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    EXPECT_EQ("false", eval("w.close(); String(w.closed)"));
+    // Its name still chooses it, and it can still navigate.
+    EXPECT_EQ("true", eval("String(window.open('next.html', 'kid') === w)"));
+    EXPECT_TRUE(spinUntil(m_opener, "w.location.pathname == '/next.html'"));
+    EXPECT_EQ("false", eval("String(w.closed)"));
+    EXPECT_EQ("false", eval("String(window.closed)"));
+    EXPECT_EQ(2u, m_containers.size());
+}
+
 // --- Destroyed by a page that is about to leave ---
 
 // A beforeunload handler that calls the embedder can end with the container
@@ -1807,7 +1834,6 @@ TEST_F(NewWindowTest, WindowClosedWhileItIsAdopted)
         destroyOnClose(created);
     }));
     m_pending.clear();
-    EXPECT_EQ("true", eval("String(w.closed)"));
     for (int i = 0; i < 100 && m_containers.size() > 1; i++) {
         spin(0.02);
     }

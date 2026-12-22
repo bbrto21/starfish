@@ -1710,6 +1710,7 @@ void WebContainerImpl::RegisterOnCloseWindowHandler(
                 Starfish::OnCloseWindow,
                 [cb, this](void* param) -> void { cb(this); });
         });
+    m_webView->setHasCloseHandler();
 }
 
 bool WebContainer::AdoptNewWindow(uintptr_t window,
