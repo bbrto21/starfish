@@ -5,10 +5,10 @@ http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_p
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_unload.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/closed-after-close.html
 # [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/creating_browsing_context_test_01.html
-# [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-innerwidth-innerheight.html
+http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-innerwidth-innerheight.html
 # [vacuous-pass:SCREENX_SCREENY_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-screenx-screeny.html
 # [vacuous-pass:SCREENX_SCREENY_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-top-left.html
-# [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-width-height.html
+http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-width-height.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-non-integer-height.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-non-integer-innerheight.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-non-integer-innerwidth.html

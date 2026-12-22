@@ -195,10 +195,16 @@ namespace {
         return value ? parseInteger(*value) : Optional<int>();
     }
 
+    // https://drafts.csswg.org/cssom-view/#set-up-browsing-context-features
+    // Zero, which an invalid value is read as, asks for no size. A size that
+    // is too small is clamped to one the window can have.
     Optional<int> sizeFeature(const FeatureMap& features, const char* name)
     {
         Optional<int> size = integerFeature(features, name);
-        return size && size.value() > 0 ? size : Optional<int>();
+        if (!size || !size.value()) {
+            return {};
+        }
+        return std::max(size.value(), 1);
     }
 
 } // namespace
