@@ -403,6 +403,7 @@ WebView::WebView(Starfish* starfish, const char* locale, const char* timezoneID,
     , m_isClosing(false)
     , m_isInitialAboutBlank(false)
     , m_isBeingDestroyed(false)
+    , m_isDestroyed(false)
     , m_rootStackingContext(nullptr)
 #ifdef STARFISH_ENABLE_TTS
     , m_tts(new TTS(this))
@@ -1010,8 +1011,18 @@ void WebView::destroy()
     // alive. This object is typed for the collector, so what its fields
     // still held would be marked through it: the freed buffers of its
     // members, which later allocations reuse, would pin whatever those came
-    // to hold. An empty object pins nothing, and reads as destroyed.
+    // to hold. An empty object pins nothing.
+    // The script that had the embedder destroy the view can still go on, so
+    // what most of the DOM asks a view for stays. None of it holds a page.
+    Starfish* starfish = m_starfish;
+    MessageLoop* messageLoop = m_messageLoop;
+    Timer* timer = m_timer;
     memset(static_cast<void*>(this), 0, sizeof(WebView));
+    m_starfish = starfish;
+    m_messageLoop = messageLoop;
+    m_timer = timer;
+    m_isBeingDestroyed = true;
+    m_isDestroyed = true;
 
     clearStack<ELABORATE_CLEAR_STACK_SIZE>();
 }

@@ -309,10 +309,10 @@ public:
     {
         return m_isInitialAboutBlank;
     }
-    // destroy() leaves the object empty: see the comment there.
+    // destroy() leaves the object almost empty: see the comment there.
     bool isDestroyed() const
     {
-        return !m_starfish;
+        return m_isDestroyed;
     }
     bool isClosing() const
     {
@@ -329,8 +329,8 @@ public:
     }
     // Asks the embedder, which owns the container, to close it.
     void askEmbedderToClose();
-    // destroy() has started. Scripts of the view can still run until its
-    // documents are disposed.
+    // destroy() has started, and may be done. Scripts of the view can still
+    // run until its documents are disposed.
     bool isBeingDestroyed() const
     {
         return m_isBeingDestroyed;
@@ -938,6 +938,7 @@ private:
     // replaces its session history entry.
     bool m_isInitialAboutBlank : 1;
     bool m_isBeingDestroyed : 1;
+    bool m_isDestroyed : 1;
 #if defined(STARFISH_ENABLE_CDP)
     // CDP Emulation.setScriptExecutionDisabled: when true, page scripts are
     // blocked on the current and subsequently navigated documents.

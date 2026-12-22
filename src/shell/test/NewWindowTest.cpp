@@ -1458,6 +1458,28 @@ TEST_F(NewWindowTest, DestroyedInBeforeUnloadOfClose)
     EXPECT_EQ(0, asked);
 }
 
+// Lets the pages of the opener destroy its container: embedder.exit('').
+#define ALLOW_EXIT()                                                          \
+    m_opener->AddJavaScriptInterface("embedder", "exit",                      \
+                                     [this](const std::string&) {             \
+                                         if (m_opener) {                      \
+                                             destroy(m_opener);               \
+                                         }                                    \
+                                         return std::string();                \
+                                     })
+
+// The script that had the container destroyed goes on.
+TEST_F(NewWindowTest, ScriptGoesOnAfterItsContainerIsDestroyed)
+{
+    ALLOW_EXIT();
+    serveOpener("<p>opener</p>");
+    eval(
+        "setTimeout(() => { embedder.exit(''); setTimeout(() => {}, 0); }, "
+        "0)");
+    spin();
+    EXPECT_FALSE(m_opener);
+}
+
 // --- The opener goes away ---
 
 // Destroying the opener destroys its waiting windows first, which runs
