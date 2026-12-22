@@ -111,6 +111,10 @@ private:
         bool isClosing;
         // A script closed the window while its container was being set up.
         bool isCloseRequested;
+        // url is a javascript: URL the opener gave, so it runs in the initial
+        // document. One that another script set as the location meanwhile
+        // must not: that script need not have the origin of the document.
+        bool isScriptURLOfOpener;
     };
 
     Optional<Entry*> find(uintptr_t id);

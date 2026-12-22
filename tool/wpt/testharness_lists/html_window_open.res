@@ -80,9 +80,9 @@ http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-fe
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-is-popup-condition.html?single-1
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-is-popup-condition.html?single-2
 http://web-platform.test:8000/html/browsers/the-window-object/window-open-defaults.window.html
-# [known-fail:JAVASCRIPT_URL_IN_NEW_WINDOW] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?_parent
-# [known-fail:JAVASCRIPT_URL_IN_NEW_WINDOW] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?_self
-# [known-fail:JAVASCRIPT_URL_IN_NEW_WINDOW] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?_top
+http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?_parent
+http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?_self
+http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?_top
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?indexed
 http://web-platform.test:8000/html/browsers/the-window-object/window-opener-unconfigurable.window.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/opener-setter.window.html

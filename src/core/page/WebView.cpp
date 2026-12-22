@@ -33,6 +33,7 @@
 #include "core/page/BrowsingContextGroup.h"
 #include "core/page/Location.h"
 #include "core/page/NewWindow.h"
+#include "core/csp/ContentSecurityPolicy.h"
 #include "core/page/Window.h"
 #include "binding/WindowProxy.h"
 #include "core/dom/builder/html/HTMLDocumentBuilder.h"
@@ -1275,6 +1276,67 @@ void WebView::startFirstLoad(Optional<ResourceURL*> url,
         mainBrowsingContext()->window()->location()->navigate(
             url.value(), referrerURL, true);
     }
+}
+
+// https://url.spec.whatwg.org/#string-percent-decode
+static String* percentDecode(String* source)
+{
+    std::string input = source->toUTF8NonGCString();
+    std::string output;
+    for (size_t i = 0; i < input.size(); i++) {
+        if (input[i] == '%' && i + 2 < input.size() &&
+            isxdigit(static_cast<unsigned char>(input[i + 1])) &&
+            isxdigit(static_cast<unsigned char>(input[i + 2]))) {
+            output += static_cast<char>(
+                std::stoi(input.substr(i + 1, 2), nullptr, 16));
+            i += 2;
+        } else {
+            output += input[i];
+        }
+    }
+    return String::fromUTF8(output.data(), output.size());
+}
+
+// https://html.spec.whatwg.org/multipage/browsing-the-web.html#evaluate-a-javascript:-url
+void WebView::runScriptURLAsFirstLoad(ResourceURL* url)
+{
+    m_holdsFirstLoad = false;
+    // A navigation is a task: the script that opened the window goes on
+    // first, and what it stores in the window is there for this one.
+    messageLoop()->addIdler(
+        mainBrowsingContext()->window(),
+        [](size_t, void* data0, void* data1) {
+            auto* window = static_cast<Window*>(data0);
+            auto* url = static_cast<ResourceURL*>(data1);
+            Document* document = window->document();
+            if (window->browsingContext()->isDisposed() ||
+                !document->contentSecurityPolicy()->allowInlineEventHandler(
+                    url->urlString())) {
+                return;
+            }
+            String* source = url->urlString();
+            size_t start = strlen("javascript:");
+            bool isEvaluated = false;
+            ScriptValue value =
+                evaluateString(window->scriptBindingInstance(),
+                               percentDecode(source->substring(
+                                   start, source->length() - start)),
+                               String::emptyString, &isEvaluated);
+            if (!isEvaluated || !value->isString() ||
+                window->browsingContext()->isDisposed()) {
+                return;
+            }
+            // A string is the source of the document to show. It is written
+            // into the one there is, which keeps its URL and origin as the
+            // new document of the spec would.
+            document->open(document, String::emptyString, String::emptyString);
+            GCVector<String*> text;
+            text.push_back(
+                toBrowserString(window->scriptBindingInstance(), value));
+            document->write(document, text);
+            document->close();
+        },
+        mainBrowsingContext()->window(), url);
 }
 
 bool WebView::isScriptClosable()
