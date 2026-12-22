@@ -70,6 +70,17 @@ public:
 
     String* hash();
     void setHash(String* hash);
+
+protected:
+    // What activating the link does. href is the attribute's value.
+    void followHyperlink(String* href);
+
+private:
+    // Follows the link into the window its target names. False when the
+    // target is this window, or a new one the embedder does not take: the
+    // link then navigates this window.
+    bool followIntoTarget(ResourceURL* url, ReferrerURL* referrerURL);
+    bool hasRelKeyword(const char* keyword);
 };
 } // namespace Starfish
 #endif

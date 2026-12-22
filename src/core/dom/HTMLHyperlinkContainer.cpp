@@ -20,7 +20,11 @@
 #include "StarfishConfig.h"
 #include "Starfish.h"
 #include "core/dom/Document.h"
+#include "core/dom/DOMException.h"
 #include "core/dom/HTMLHyperlinkContainer.h"
+#include "core/page/Location.h"
+#include "core/page/WebView.h"
+#include "core/page/Window.h"
 
 namespace Starfish {
 String* HTMLHyperlinkContainer::href()
@@ -293,5 +297,79 @@ void HTMLHyperlinkContainer::setHash(String* hash)
         hrefAttr.getValue()->trim(), document()->baseURL()->baseURI());
     resourceURL = resourceURL->setHash(hash);
     setAttribute(starfish()->staticStrings()->m_href, resourceURL->href());
+}
+
+bool HTMLHyperlinkContainer::hasRelKeyword(const char* keyword)
+{
+    GCVector<StringView> keywords;
+    StringUtils::tokenize(
+        getAttributeOrEmpty(starfish()->staticStrings()->m_rel), " \t\n\f\r", 5,
+        keywords);
+    for (const auto& each : keywords) {
+        if (each.equalsIgnoreCase(keyword, strlen(keyword))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// https://html.spec.whatwg.org/multipage/links.html#following-hyperlinks-2
+bool HTMLHyperlinkContainer::followIntoTarget(ResourceURL* url,
+                                              ReferrerURL* referrerURL)
+{
+    String* target = document()->targetFor(
+        getAttributeOrEmpty(starfish()->staticStrings()->m_target));
+    if (target->isEmpty() || target->equalsIgnoreCase("_self") ||
+        !url->isValid()) {
+        return false;
+    }
+
+    // https://html.spec.whatwg.org/multipage/links.html#get-an-element's-noopener
+    bool noopener =
+        hasRelKeyword("noopener") || hasRelKeyword("noreferrer") ||
+        (!hasRelKeyword("opener") && target->equalsIgnoreCase("_blank"));
+    return window()->navigateTarget(target, noopener, url, referrerURL) ==
+           Window::TargetNavigation::Handled;
+}
+
+void HTMLHyperlinkContainer::followHyperlink(String* href)
+{
+    GET_EFFECTIVE_REFERRERPOLICY();
+    // https://html.spec.whatwg.org/multipage/links.html#link-type-noreferrer
+    ReferrerURL* rUrl =
+        hasRelKeyword("noreferrer")
+            ? new ReferrerURL(String::emptyString)
+            : new ReferrerURL(document()->documentURI(), policy);
+    String* hrefStr = href->trim();
+    const auto source = Location::NavigationSource::AnchorClick;
+    if (hrefStr->length()) {
+        if (hrefStr->startsWith("#")) {
+            window()->location()->setHash(hrefStr);
+        } else if (hrefStr->startsWith("javascript:", false)) {
+            String* ret2 = toBrowserString(
+                window()->scriptBindingInstance(),
+                evaluateString(window()->scriptBindingInstance(),
+                               hrefStr->substring(11, hrefStr->length() - 11)));
+            if (!ret2->equalsIgnoreCase("undefined")) {
+                try {
+                    GCVector<String*> value0;
+                    value0.push_back(ret2);
+                    document()->write(document(), value0);
+                } catch (DOMException* e) {
+                    // TODO: should throw the exception into onError
+                    // event handler
+                    STARFISH_RELEASE_ASSERT_SHOULD_NOT_BE_HERE();
+                }
+            }
+        } else if (!followIntoTarget(
+                       new ResourceURL(hrefStr,
+                                       document()->baseURL()->urlString()),
+                       rUrl)) {
+            window()->location()->setLocation(hrefStr, rUrl, source);
+        }
+    } else {
+        window()->location()->setLocation(
+            document()->documentURI()->urlString(), rUrl, source);
+    }
 }
 } // namespace Starfish
