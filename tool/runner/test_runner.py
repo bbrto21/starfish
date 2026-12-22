@@ -408,8 +408,10 @@ def wpt_serve_testharness_canvas():
 
 def wpt_serve_testharness_html():
     _wpt_serve_run_groups([
-        (("html_*.res",), (_WPT_HTML_MODULE_MICROTASKS_LIST,), 8, DEFAULT_TEST_TIMEOUT),
+        (("html_*.res",), (_WPT_HTML_MODULE_MICROTASKS_LIST,
+                           _WPT_WINDOW_OPEN_LIST), 8, DEFAULT_TEST_TIMEOUT),
         _WPT_HTML_MODULE_MICROTASKS_GROUP,
+        _WPT_WINDOW_OPEN_GROUP,
     ])
 
 
@@ -456,6 +458,11 @@ _WPT_WEBAUDIO_GROUP = (("webaudio_*.res",), (), 2, DEFAULT_TEST_TIMEOUT)
 _WPT_WEBSTORAGE_LIST = "webstorage.res"
 _WPT_WEBSTORAGE_GROUP = ((_WPT_WEBSTORAGE_LIST,), (), 8, 180)
 
+# Every window is a client of the X server, which refuses more than 256 of
+# them. A single page of this list holds up to 95 windows open at once.
+_WPT_WINDOW_OPEN_LIST = "html_window_open.res"
+_WPT_WINDOW_OPEN_GROUP = ((_WPT_WINDOW_OPEN_LIST,), (), 2, DEFAULT_TEST_TIMEOUT)
+
 
 def wpt_serve_testharness_webaudio():
     _wpt_serve_run_groups([_WPT_WEBAUDIO_GROUP])
@@ -501,10 +508,12 @@ def wpt_serve_testharness():
     _wpt_serve_run_groups([
         ((), ("worker.res", "serviceworker.res", "webrtc.res",
               "webaudio_*.res", _WPT_HTML_MODULE_MICROTASKS_LIST,
+              _WPT_WINDOW_OPEN_LIST,
               _WPT_WEBSTORAGE_LIST), 8, DEFAULT_TEST_TIMEOUT),
         _WPT_HTML_MODULE_MICROTASKS_GROUP,
         _WPT_WEBAUDIO_GROUP,
         _WPT_WEBSTORAGE_GROUP,
+        _WPT_WINDOW_OPEN_GROUP,
     ])
 
 
