@@ -111,7 +111,6 @@ public:
     Optional<HTTPCache*> httpCache();
 #endif
 
-    // Created by the first window.open() that reaches an embedder.
     // https://html.spec.whatwg.org/multipage/webappapis.html#termination-nesting-level
     unsigned terminationNestingLevel() const
     {
@@ -126,6 +125,7 @@ public:
         m_terminationNestingLevel--;
     }
 
+    // Created by the first window.open() that reaches an embedder.
     Optional<NewWindowRegistry*> newWindowRegistry()
     {
         return m_newWindowRegistry;
