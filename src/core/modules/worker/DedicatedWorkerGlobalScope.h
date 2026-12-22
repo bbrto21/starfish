@@ -28,6 +28,7 @@ namespace Starfish {
 
 class WorkerHost;
 class WorkerObjectProxy;
+class BroadcastChannelRegistry;
 
 class DedicatedWorkerGlobalScope final : public WorkerGlobalScope {
 public:
@@ -61,6 +62,16 @@ public:
 
     DEFINE_GETTER(WorkerObjectProxy*, workerObjectProxy);
 
+#if !defined(STARFISH_WEBWORKER_HOST)
+    // Created by the first BroadcastChannel of this worker or the workers
+    // it owns.
+    BroadcastChannelRegistry* ensureBroadcastChannels();
+    Optional<BroadcastChannelRegistry*> broadcastChannels()
+    {
+        return m_broadcastChannels;
+    }
+#endif
+
 #define VIRTUAL
 #define OVERRIDE
     DECLARE_EVENT_LISTENER(message);
@@ -70,6 +81,7 @@ public:
 
 private:
     WorkerObjectProxy* m_workerObjectProxy;
+    Optional<BroadcastChannelRegistry*> m_broadcastChannels;
     String* m_name;
     bool m_wasTerminated;
 };

@@ -34,6 +34,7 @@ class Profiler;
 class StorageNamespace;
 class CounterStyle;
 class NewWindowRegistry;
+class BroadcastChannelRegistry;
 
 #if defined(STARFISH_ENABLE_HTTPCACHE)
 class HTTPCache;
@@ -135,6 +136,15 @@ public:
         m_newWindowRegistry = registry;
     }
 
+#if defined(STARFISH_WEBWORKER_NOT_HOST)
+    // Created by the first BroadcastChannel of a document or its workers.
+    BroadcastChannelRegistry* ensureBroadcastChannels();
+    Optional<BroadcastChannelRegistry*> broadcastChannels()
+    {
+        return m_broadcastChannels;
+    }
+#endif
+
     size_t webViewInstanceCount()
     {
         return m_webViewInstanceCount;
@@ -196,6 +206,7 @@ protected:
     StorageNamespace* m_localStorageNamespace = nullptr;
     GCVector<const CounterStyle*> m_counterStyles;
     Optional<NewWindowRegistry*> m_newWindowRegistry;
+    Optional<BroadcastChannelRegistry*> m_broadcastChannels;
     unsigned m_terminationNestingLevel{ 0 };
 
 #ifdef STARFISH_ENABLE_HTTPCACHE

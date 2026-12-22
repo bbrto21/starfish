@@ -100,7 +100,9 @@ SET (STARFISH_WORKER_EXPOSED_INTERFACE_SRC)
 SET (EXCLUDE_INTERFACE_NAME
     "Navigator" "EventSource" "FormData"  "CSS" "Worker"
     # Matched only by "implements WindowOrWorkerGlobalScope", a host has no window
-    "Window")
+    "Window"
+    # It cannot reach other processes, see BroadcastChannel.idl
+    "BroadcastChannel")
 
 FOREACH (IDL_FILE ${STARFISH_IDL})
     FILE (READ ${IDL_FILE} IDL_STRING)
