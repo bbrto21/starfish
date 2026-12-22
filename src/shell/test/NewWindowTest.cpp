@@ -1789,6 +1789,19 @@ TEST_F(NewWindowTest, NoreferrerLinkInItsOwnWindowSendsNoReferrer)
     }
 }
 
+// An input with a scheme needs no base URL, which these pages cannot give.
+TEST_F(NewWindowTest, URLWithSchemeIsValidWithoutABase)
+{
+    m_opener->LoadData("<p>data</p>");
+    ASSERT_TRUE(spinUntil(m_opener, "location.protocol == 'data:'"));
+    EXPECT_EQ("done", eval("try { location.href = 'tel:123'; 'done' } "
+                           "catch (e) { e.name }"));
+    m_opener->LoadData("<p>data</p>");
+    ASSERT_TRUE(spinUntil(m_opener, "location.protocol == 'data:'"));
+    EXPECT_EQ("SyntaxError", eval("try { location.href = 'next.html'; 'done' } "
+                                  "catch (e) { e.name }"));
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see

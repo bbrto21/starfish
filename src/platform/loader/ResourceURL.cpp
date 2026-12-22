@@ -398,6 +398,24 @@ void ResourceURL::fillGCDescriptor(GC_word* desc)
     GC_set_bit(desc, GC_WORD_OFFSET(ResourceURL, m_baseURL));
 }
 
+// https://url.spec.whatwg.org/#scheme-start-state
+static bool startsWithScheme(String* url)
+{
+    for (size_t i = 0; i < url->length(); i++) {
+        char32_t c = url->charAt(i);
+        if (c == ':') {
+            return i > 0;
+        }
+        bool isAlpha = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        bool isOther =
+            (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.';
+        if (!isAlpha && !(isOther && i > 0)) {
+            return false;
+        }
+    }
+    return false;
+}
+
 bool ResourceURL::isValidURL(String* url)
 {
     STARFISH_ASSERT(url != nullptr);
@@ -693,7 +711,8 @@ void ResourceURL::parseURLString(String* baseURL, String* url)
     // An input with a scheme ignores the base, and a fragment-only input is
     // the one relative input an opaque-path base (data:, about:, blob:, ...)
     // accepts. https://url.spec.whatwg.org/#no-scheme-state
-    bool needsHierarchicalBase = !isAbsolute && !url->startsWith("#");
+    bool needsHierarchicalBase =
+        !isAbsolute && !url->startsWith("#") && !startsWithScheme(url);
 
     if (baseURL->equals(String::emptyString)) {
         if (!isAbsolute) {
