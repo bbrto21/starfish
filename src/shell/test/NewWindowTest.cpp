@@ -439,6 +439,50 @@ TEST_F(NewWindowTest, WithoutHandlerOpenReturnsNull)
     EXPECT_TRUE(spinUntil(m_opener, "location.pathname == '/child.html'"));
 }
 
+// Targets that name a window the page already has need no handler.
+TEST_F(NewWindowTest, WithoutHandlerLinksFindTheWindowTheirTargetNames)
+{
+    write("child.html", "<p>child</p>");
+    struct {
+        const char* from; // the window the link is in
+        const char* target;
+        const char* navigated;
+    } cases[] = {
+        { "window", "kid", "frames[0]" },
+        { "window", "_top", "window" },
+        { "window", "nobody", "window" },
+        { "window", "_blank", "window" },
+        { "frames[0]", "_top", "window" },
+        { "frames[0]", "_parent", "window" },
+        { "frames[0]", "kid", "frames[0]" },
+        { "frames[0]", "nobody", "frames[0]" },
+    };
+    for (const char* tag : { "a", "area" }) {
+        for (const auto& each : cases) {
+            SCOPED_TRACE(std::string(tag) + " in " + each.from + " target " +
+                         each.target);
+            std::string link =
+                std::string("<") + tag +
+                " id=link href=child.html target=" + each.target + "></" + tag +
+                ">";
+            write("frame.html", link);
+            serveOpener("<iframe name=kid src=frame.html></iframe>" + link);
+            eval(std::string(each.from) +
+                 ".document.getElementById('link').click()");
+            EXPECT_TRUE(spinUntil(m_opener,
+                                  std::string(each.navigated) +
+                                      ".location.pathname == '/child.html'",
+                                  3));
+            EXPECT_EQ(std::string(each.navigated) == "window" ? "/child.html"
+                                                              : "/opener.html",
+                      eval("location.pathname"));
+            m_opener->LoadURL("about:blank");
+            ASSERT_TRUE(spinUntil(m_opener, "location.protocol == 'about:'"));
+        }
+    }
+    EXPECT_EQ(1u, m_containers.size());
+}
+
 TEST_F(NewWindowTest, RefusingHandlerMakesOpenReturnNull)
 {
     answer(Answer::Refuse);
@@ -1976,6 +2020,40 @@ TEST_F(NewWindowTest, QueryLinkKeepsItsRelAndTarget)
     ASSERT_EQ(1u, m_requests.size());
     EXPECT_EQ(http("opener.html?next"), m_requests[0].url);
     EXPECT_EQ("", eval("location.search"));
+}
+
+// An <area> is followed as an <a> is.
+TEST_F(NewWindowTest, AreaKeepsItsRelAndTarget)
+{
+    write("next.html", "<p>next</p>");
+    for (const char* href : { "next.html", "?next" }) {
+        for (bool noreferrer : { false, true }) {
+            SCOPED_TRACE(std::string(href) + (noreferrer ? " no" : ""));
+            serveOpener(std::string("<map><area href='") + href + "'" +
+                        (noreferrer ? " rel=noreferrer" : "") + "></map>");
+            eval("document.querySelector('area').click()");
+            ASSERT_TRUE(spinUntil(
+                m_opener, std::string("location.href.endsWith('") + href +
+                              "') && document.readyState == 'complete'"));
+            EXPECT_EQ(noreferrer ? "" : http("opener.html"),
+                      eval("document.referrer"));
+            m_opener->LoadURL("about:blank");
+            ASSERT_TRUE(spinUntil(m_opener, "location.protocol == 'about:'"));
+        }
+    }
+
+    answer(Answer::Refuse);
+    serveOpener(
+        "<map><area target=_blank href=next.html>"
+        "<area target=_blank rel=opener href=next.html></map>");
+    eval("document.querySelectorAll('area').forEach((area) => area.click())");
+    spin();
+    ASSERT_EQ(2u, m_requests.size());
+    EXPECT_EQ(http("next.html"), m_requests[0].url);
+    EXPECT_EQ("_blank", m_requests[0].name);
+    EXPECT_TRUE(m_requests[0].noopener);
+    EXPECT_FALSE(m_requests[1].noopener);
+    EXPECT_EQ("/opener.html", eval("location.pathname"));
 }
 
 // An input with a scheme needs no base URL, which these pages cannot give.
