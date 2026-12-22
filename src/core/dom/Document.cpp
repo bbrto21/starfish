@@ -314,6 +314,13 @@ Location* Document::location()
 
 String* Document::referrer()
 {
+    // A URL with a local scheme is no referrer. An empty referrer, as for
+    // noreferrer, is also held as about:blank.
+    // https://w3c.github.io/webappsec-referrer-policy/#strip-url
+    ResourceURL url(executionContext()->referrer());
+    if (url.isAboutURL() || url.isBlobURL() || url.isDataURL()) {
+        return String::emptyString;
+    }
     return executionContext()->referrer();
 }
 

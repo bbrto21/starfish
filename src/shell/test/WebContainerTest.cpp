@@ -549,6 +549,27 @@ TEST_F(WebContainerTest, LoadData)
         [](LWE::WebContainer*, const std::string&) {});
 }
 
+// The page has a data: URL, which cannot be the base of a relative one.
+TEST_F(WebContainerTest, LoadedDataCanReferToItsOwnSVGElements)
+{
+    lwe->RegisterOnPageLoadedHandler(
+        [](LWE::WebContainer*, const std::string&) {
+            window->appLoop()->stop();
+        });
+    lwe->LoadData(
+        "<svg width='100' height='100'>"
+        "<symbol id='icon'><rect width='40' height='30'/></symbol>"
+        "<use href='#icon'/></svg>");
+    window->appLoop()->start(1);
+    // Nothing of a <use> that finds no element has a size.
+    EXPECT_EQ("true",
+              lwe->EvaluateJavaScript("String(document.querySelector('use')"
+                                      ".getBoundingClientRect().width >= 40)"));
+
+    lwe->RegisterOnPageLoadedHandler(
+        [](LWE::WebContainer*, const std::string&) {});
+}
+
 TEST_F(WebContainerTest, GetURL)
 {
     std::string onloadUrl;
