@@ -101,6 +101,9 @@ public:
 
     void pause();
     void resume();
+    // Fires beforeunload at the windows of this context and of the ones nested
+    // in it. The page stays if what was to replace it does not arrive.
+    void fireBeforeUnloadEvents();
     // Fires pagehide and unload at the windows of this context and of the ones
     // nested in it, once. dispose() does it too; a caller that has to tear
     // something down before dispose() does it first, while script still sees

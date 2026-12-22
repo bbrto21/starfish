@@ -735,6 +735,22 @@ void BrowsingContext::onIdle()
     iterateChildContext([](BrowsingContext* ctx) { ctx->onIdle(); });
 }
 
+// https://html.spec.whatwg.org/multipage/browsing-the-web.html#checking-if-unloading-is-user-canceled
+void BrowsingContext::fireBeforeUnloadEvents()
+{
+    if (!m_window || m_disposed || document()->isUnloading()) {
+        return;
+    }
+    Document* leavingDocument = document();
+    leavingDocument->setIsUnloading(true);
+    starfish()->increaseTerminationNestingLevel();
+    m_window->dispatchBeforeUnloadEvent();
+    starfish()->decreaseTerminationNestingLevel();
+    leavingDocument->setIsUnloading(false);
+    iterateChildContext(
+        [](BrowsingContext* ctx) { ctx->fireBeforeUnloadEvents(); });
+}
+
 // https://html.spec.whatwg.org/multipage/document-lifecycle.html#unload-a-document-and-its-descendants
 void BrowsingContext::fireUnloadEvents()
 {
@@ -747,11 +763,13 @@ void BrowsingContext::fireUnloadEvents()
     // cannot navigate this document either.
     Document* unloadedDocument = document();
     unloadedDocument->setIsUnloading(true);
+    unloadedDocument->setIgnoresOpensDuringUnload(true);
     starfish()->increaseTerminationNestingLevel();
     iterateChildContext([](BrowsingContext* ctx) { ctx->fireUnloadEvents(); });
     m_window->dispatchUnloadEvents();
     starfish()->decreaseTerminationNestingLevel();
     unloadedDocument->setIsUnloading(false);
+    unloadedDocument->setIgnoresOpensDuringUnload(false);
 }
 
 void BrowsingContext::dispose()

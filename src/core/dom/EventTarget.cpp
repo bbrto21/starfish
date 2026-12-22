@@ -25,6 +25,9 @@
 #include "core/dom/EventListenerOptions.h"
 #include "core/dom/EventTarget.h"
 #include "core/dom/ErrorEvent.h"
+#if defined(STARFISH_WEBWORKER_NOT_HOST)
+#include "core/page/BeforeUnloadEvent.h"
+#endif
 #include "core/page/WebBase.h"
 #include "core/modules/message_loop/MessageLoop.h"
 #include "core/csp/ContentSecurityPolicy.h"
@@ -133,6 +136,28 @@ ScriptValue EventListener::call(Event* event)
                                                 listenerFunc);
             }
         }
+
+#if defined(STARFISH_WEBWORKER_NOT_HOST)
+        if (isAttribute() && event->type()->equals("beforeunload")) {
+            // OnBeforeUnloadEventHandlerNonNull returns a DOMString?: null
+            // and undefined ask for nothing, and anything else is a string,
+            // which only a BeforeUnloadEvent takes.
+            if (event->isBeforeUnloadEvent() && !value->isUndefinedOrNull()) {
+                bool isConverted = false;
+                String* text = toBrowserString(event->scriptBindingInstance(),
+                                               value, &isConverted);
+                BeforeUnloadEvent* beforeUnloadEvent =
+                    event->asBeforeUnloadEvent();
+                if (isConverted) {
+                    event->preventDefault();
+                    if (beforeUnloadEvent->returnValue()->isEmpty()) {
+                        beforeUnloadEvent->setReturnValue(text);
+                    }
+                }
+            }
+            return listenerFunc;
+        }
+#endif
 
         if (isAttribute() && isBooleanScriptValue(value) &&
             scriptValueAsBoolean(value) == specialErrorHandling) {

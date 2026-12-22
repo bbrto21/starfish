@@ -678,6 +678,8 @@ public:
     QualifiedName m_oninvalid;
     QualifiedName m_error;
     QualifiedName m_onerror;
+    QualifiedName m_beforeunload;
+    QualifiedName m_onbeforeunload;
     QualifiedName m_unload;
     QualifiedName m_onunload;
     QualifiedName m_pageshow;

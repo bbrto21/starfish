@@ -103,6 +103,7 @@ public:
 
     ExecutionContext* executionContext() const override;
 
+    void dispatchBeforeUnloadEvent();
     void dispatchUnloadEvents();
     void dispose();
 
@@ -485,7 +486,7 @@ public:
     // https://html.spec.whatwg.org/multipage/webappapis.html#windoweventhandlers
     // DECLARE_EVENT_LISTENER(afterprint);
     // DECLARE_EVENT_LISTENER(beforeprint);
-    // DECLARE_EVENT_LISTENER(beforeunload);
+    DECLARE_EVENT_LISTENER(beforeunload);
 #if defined(STARFISH_WEBWORKER_NOT_HOST)
     DECLARE_EVENT_LISTENER(hashchange);
 #endif

@@ -53,6 +53,7 @@
 #include "core/page/History.h"
 #include "core/page/NewWindow.h"
 #include "core/page/Navigator.h"
+#include "core/page/BeforeUnloadEvent.h"
 #include "core/page/PageTransitionEvent.h"
 #include "core/page/Location.h"
 #include "core/page/Screen.h"
@@ -283,6 +284,16 @@ void Window::unregisterAudioContext(AudioContext* context)
 }
 
 #endif
+
+// https://html.spec.whatwg.org/multipage/browsing-the-web.html#steps-to-fire-beforeunload
+void Window::dispatchBeforeUnloadEvent()
+{
+    // Whether the event was canceled does not matter: only a page with sticky
+    // activation may prompt, which is not tracked, so none ever does.
+    dispatchEventByUA(new BeforeUnloadEvent(
+        m_document->executionContext(),
+        starfish()->staticStrings()->m_beforeunload.localName()));
+}
 
 // https://html.spec.whatwg.org/multipage/document-lifecycle.html#unload-a-document
 void Window::dispatchUnloadEvents()
@@ -1589,6 +1600,7 @@ DEFINE_EVENT_LISTENER(Window, message);
 DEFINE_EVENT_LISTENER(Window, messageerror);
 DEFINE_EVENT_LISTENER(Window, rejectionhandled);
 DEFINE_EVENT_LISTENER(Window, unhandledrejection);
+DEFINE_EVENT_LISTENER(Window, beforeunload);
 DEFINE_EVENT_LISTENER(Window, unload);
 DEFINE_EVENT_LISTENER(Window, pageshow);
 DEFINE_EVENT_LISTENER(Window, pagehide);

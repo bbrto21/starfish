@@ -339,9 +339,12 @@ void HTMLIFrameElement::navigate(ResourceURL* url, HistoryManagerAction type,
             name = m_browsingContext->name();
         }
         bool wasConnected = isConnected();
+        if (m_browsingContext && !url->isJavascriptURL()) {
+            m_browsingContext->fireBeforeUnloadEvents();
+        }
         unloadSrc();
         if (wasConnected && !isConnected()) {
-            // An unload handler removed this element.
+            // A handler of the page that goes away removed this element.
             return;
         }
         unmarkContentDocumentDisabled();

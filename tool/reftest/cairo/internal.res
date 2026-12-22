@@ -1316,6 +1316,7 @@ tests/assertion/event/pointer-capture-lifecycle.html
 tests/assertion/event/promise-rejection-events.html
 tests/assertion/event/page-transition-events.html
 tests/assertion/event/unload-events.html
+tests/assertion/event/beforeunload-event.html
 tests/assertion/dom/DOMRect01.html
 tests/assertion/dom/details-toggle-across-iframes.html
 tests/assertion/document/document-fonts-ready.html
