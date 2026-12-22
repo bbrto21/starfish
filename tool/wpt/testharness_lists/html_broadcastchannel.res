@@ -8,7 +8,7 @@ http://web-platform.test:8000/webmessaging/broadcastchannel/basics.any.html
 http://web-platform.test:8000/webmessaging/broadcastchannel/basics.any.worker.html
 http://web-platform.test:8000/webmessaging/broadcastchannel/blobs.html
 http://web-platform.test:8000/webmessaging/broadcastchannel/cross-origin.html
-# [known-fail:WINDOW_OPEN_UNIMPLEMENTED] https://web-platform.test:8443/webmessaging/broadcastchannel/cross-partition.https.tentative.html
+# [auto-fail:TIMEOUT] https://web-platform.test:8443/webmessaging/broadcastchannel/cross-partition.https.tentative.html
 http://web-platform.test:8000/webmessaging/broadcastchannel/detached-iframe.html
 http://web-platform.test:8000/webmessaging/broadcastchannel/interface.any.html
 http://web-platform.test:8000/webmessaging/broadcastchannel/interface.any.worker.html
