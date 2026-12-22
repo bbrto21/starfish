@@ -1410,6 +1410,7 @@ void WebView::loadHTMLDocument(String* filePath, bool allowPending)
 {
     STARFISH_ASSERT(filePath != nullptr);
 
+    keepOpen();
     String* resolvedPath = resolvePath(filePath);
     ResourceURL* url = new ResourceURL(resolvedPath);
     ReferrerURL* rUrl = new ReferrerURL(String::emptyString);
