@@ -322,6 +322,17 @@ public:
     {
         m_isClosing = true;
     }
+    // The embedder registered an OnCloseWindow handler, or its registration
+    // is on its way through the message loop: something can close the window.
+    bool hasCloseHandler() const
+    {
+        return m_hasCloseHandler;
+    }
+    // Callable from any thread, once the registration is posted.
+    void setHasCloseHandler()
+    {
+        m_hasCloseHandler = true;
+    }
     // The embedder goes on using the window: it shows another page in it.
     void keepOpen()
     {
@@ -939,6 +950,7 @@ private:
     bool m_isInitialAboutBlank : 1;
     bool m_isBeingDestroyed : 1;
     bool m_isDestroyed : 1;
+    std::atomic<bool> m_hasCloseHandler;
 #if defined(STARFISH_ENABLE_CDP)
     // CDP Emulation.setScriptExecutionDisabled: when true, page scripts are
     // blocked on the current and subsequently navigated documents.
