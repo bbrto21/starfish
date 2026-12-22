@@ -21,6 +21,7 @@
 #include "Starfish.h"
 #include "core/page/BrowsingContext.h"
 #include "core/dom/Document.h"
+#include "core/dom/ExecutionContext.h"
 #include "core/dom/parser/HTMLParserIdioms.h"
 #include "core/dom/svg/SVGElement.h"
 #include "core/dom/svg/SVGSVGElement.h"
@@ -581,7 +582,7 @@ static Optional<Element*> getElementByURLAndRegisterUsageToDocument(
     // MockHTMLIFrameElement. At this case, we can find baseURI at its
     // referrerURL.
     ResourceURL url(str, e->document()->baseURL()->isDataURL()
-                             ? e->document()->referrer()
+                             ? e->executionContext()->referrer()
                              : e->document()->baseURI());
     auto id = url.lookupFragmentId();
     if (id.length()) {
@@ -671,7 +672,8 @@ Optional<SVGElement*> SVGElement::findHrefTarget(String* href)
     // MockHTMLIFrameElement. At this case, we can find baseURI at its
     // referrerURL.
     if (document()->baseURL()->isDataURL()) {
-        targetElementURL = new ResourceURL(href, document()->referrer());
+        targetElementURL =
+            new ResourceURL(href, executionContext()->referrer());
     } else {
         if (href->startsWith("#")) {
             targetElementURL = document()->baseURL()->setHash(href);
