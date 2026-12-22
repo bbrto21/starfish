@@ -643,6 +643,38 @@ TEST_F(NewWindowTest, URLForAnotherWindowIsRelativeToCaller)
     }
 }
 
+// A javascript: URL runs in the initial document, once the script that opened
+// the window is done, and a string it results in becomes the page.
+// https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate-to-a-javascript:-url
+TEST_F(NewWindowTest, ScriptURLRunsInInitialDocument)
+{
+    serveOpener("<p>opener</p>");
+    for (Answer when : { Answer::AdoptNow, Answer::AdoptLater }) {
+        answer(when);
+        eval("window.ran = undefined");
+        EXPECT_EQ("undefined",
+                  eval("window.w = window.open("
+                       "'javascript:opener.ran = this.mark; void(0)');"
+                       "w.mark = 'kept'; String(window.ran)"));
+        eval(
+            "window.v = window.open('javascript:"
+            "%22<title>made</title><p id=made>%22 + 1 + %22</p>%22')");
+        if (when == Answer::AdoptLater) {
+            spin();
+            EXPECT_EQ("undefined", eval("String(window.ran)"));
+            ASSERT_EQ(2u, m_pending.size());
+            ASSERT_TRUE(adopt(m_pending[0]));
+            ASSERT_TRUE(adopt(m_pending[0]));
+        }
+        ASSERT_TRUE(spinUntil(m_opener, "window.ran"));
+        EXPECT_EQ("kept", eval("window.ran"));
+        EXPECT_EQ("kept", eval("w.mark"));
+        ASSERT_TRUE(spinUntil(m_opener, "v.document.getElementById('made')"));
+        EXPECT_EQ("made", eval("v.document.title"));
+        EXPECT_EQ("about:blank", eval("v.location.href"));
+    }
+}
+
 // create can make the container with other arguments; the adopted window
 // takes their size, and keeps the opener's locale and time zone.
 TEST_F(NewWindowTest, AdoptedWindowTakesSizeAndKeepsOpenersLocale)
