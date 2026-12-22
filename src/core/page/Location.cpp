@@ -420,9 +420,10 @@ void Location::navigate(ResourceURL* url, ReferrerURL* referrerURL, bool force,
     // https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
     // A document that is not fully active navigates nothing. With a closed
     // window that scripts of another window still hold, the request would
-    // otherwise reach the view its objects were handed to.
+    // otherwise reach the view its objects were handed to. Neither does a
+    // document that is being unloaded (its unload counter is not zero).
     if (document()->browsingContext()->isDisposed() ||
-        holdNavigation(url, referrerURL)) {
+        document()->isUnloading() || holdNavigation(url, referrerURL)) {
         return;
     }
 #if defined(STARFISH_ENABLE_CDP)
@@ -467,7 +468,7 @@ void Location::replace(String* url)
         ReferrerURL* referrerURL = new ReferrerURL(
             document()->documentURI(), document()->referrerPolicy());
         if (document()->browsingContext()->isDisposed() ||
-            holdNavigation(r, referrerURL)) {
+            document()->isUnloading() || holdNavigation(r, referrerURL)) {
             return;
         }
         navigateImpl(document()->browsingContext(), r, referrerURL,

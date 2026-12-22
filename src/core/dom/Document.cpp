@@ -1051,14 +1051,6 @@ void Document::dispose()
         m_resourceLoader->decreasePendingResourceCountWhileDocumentOpening();
     }
 
-    HTMLElement* body = this->body();
-    if (body) {
-        String* eventType =
-            window()->starfish()->staticStrings()->m_unload.localName();
-        Event* e = new Event(executionContext(), eventType);
-        EventTarget::dispatchEventByUA(body, e);
-    }
-
     size_t discardedScripts =
         m_parserModuleScripts.size() + m_dynamicModuleScripts.size();
     m_parserModuleScripts.clear();

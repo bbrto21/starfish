@@ -749,6 +749,18 @@ public:
         m_pageShowing = pageShowing;
     }
 
+    // https://html.spec.whatwg.org/multipage/document-lifecycle.html#unload-counter
+    // The unload counter and the ignore-opens-during-unload counter are raised
+    // over the same steps, so one flag stands for both.
+    bool isUnloading() const
+    {
+        return m_ignoreOpensDuringUnloadCounter;
+    }
+    void setIsUnloading(bool isUnloading)
+    {
+        m_ignoreOpensDuringUnloadCounter = isUnloading;
+    }
+
     String* contentLanguage()
     {
         return m_contentLanguage;
