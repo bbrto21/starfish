@@ -26,7 +26,7 @@ http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-fe
 # [auto-fail:TIMEOUT] http://web-platform.test:8000/html/browsers/the-window-object/open-close/open_fires_resize.tentative.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open_initial_size.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/script-closable.html
-# [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-invalid-url.html
+http://web-platform.test:8000/html/browsers/the-window-object/window-open-invalid-url.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noreferrer.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-popup-behavior.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-windowfeatures-values.html

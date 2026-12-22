@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+if (typeof testEnd !== "function") {
+    window.testEnd = () => console.log("done");
+}
+
+function thrownBy(callback) {
+    try {
+        callback();
+    } catch (error) {
+        return error.name;
+    }
+    return null;
+}
+
+for (const host of ["a\0b", "a b", "a<b", "a>b", "a^b", "a|b", "a\x7Fb", "a%",
+                    "a%zz", "a%00b", "a%20b", "a%2Fb", "a%40b", "a%25b"]) {
+    for (const scheme of ["http", "https", "ws", "wss"]) {
+        const url = scheme + "://" + host + "/";
+        console.assert(thrownBy(() => window.open(url)) === "SyntaxError",
+            "window.open() must throw for " + escape(url));
+        console.assert(thrownBy(() => location.assign(url)) === "SyntaxError",
+            "location.assign() must throw for " + escape(url));
+    }
+    const url = new URL("http://example.com/");
+    url.hostname = host;
+    console.assert(url.hostname === "example.com",
+        "hostname setter must ignore " + escape(host));
+    url.host = host + ":81";
+    console.assert(url.host === "example.com",
+        "host setter must ignore " + escape(host));
+}
+
+// The same characters are fine outside the host, and so is an IPv6 address.
+for (const url of ["http://example.com/a%20b?c%7Cd#e%5Ef",
+                   "http://u%20v:p%7Cq@example.com/", "http://[::1]:8080/",
+                   "http://a-b_c.example/", "data:text/html,a%20b"]) {
+    const opened = thrownBy(() => { const w = window.open(url); if (w) w.close(); });
+    console.assert(opened === null, "window.open() must accept " + url);
+}
+testEnd();
+</script>

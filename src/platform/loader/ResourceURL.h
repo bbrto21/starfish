@@ -238,6 +238,7 @@ public:
 protected:
     void resolvePositions();
     void parseURLString(String* baseURL, String* url);
+    bool hasForbiddenHostCodePoint();
     bool isValidPort();
     ResourceURL* withCredentials(String* newUsername, String* newPassword);
 
