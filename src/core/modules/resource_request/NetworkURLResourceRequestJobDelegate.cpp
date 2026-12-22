@@ -1096,6 +1096,11 @@ size_t NetworkURLResourceRequestJobDelegate::curlWriteCallback(void* ptr,
 
                             request->changeReadyState(ReadyState::Loading,
                                                       true);
+                            // A handler aborted or re-opened the request;
+                            // what is left here belongs to the old fetch.
+                            if (nwd != request->m_activeNetworkURLWorkerData) {
+                                return;
+                            }
                             request->changeProgress(ProgressState::Progress,
                                                     true);
 

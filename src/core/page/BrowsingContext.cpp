@@ -735,6 +735,12 @@ void BrowsingContext::onIdle()
     iterateChildContext([](BrowsingContext* ctx) { ctx->onIdle(); });
 }
 
+// A frame that was taken out of its document is not disposed with the view.
+bool BrowsingContext::isGone() const
+{
+    return m_disposed || m_webView->isDestroyed();
+}
+
 // https://html.spec.whatwg.org/multipage/browsing-the-web.html#checking-if-unloading-is-user-canceled
 void BrowsingContext::fireBeforeUnloadEvents()
 {
@@ -748,7 +754,7 @@ void BrowsingContext::fireBeforeUnloadEvents()
     m_window->dispatchBeforeUnloadEvent();
     instance->decreaseTerminationNestingLevel();
     leavingDocument->setIsUnloading(false);
-    if (m_disposed) {
+    if (isGone()) {
         // A handler had the embedder destroy the container, or removed the
         // iframe of this context.
         return;
@@ -770,10 +776,13 @@ void BrowsingContext::fireUnloadEvents()
     Document* unloadedDocument = document();
     unloadedDocument->setIsUnloading(true);
     unloadedDocument->setIgnoresOpensDuringUnload(true);
-    starfish()->increaseTerminationNestingLevel();
+    Starfish* instance = starfish();
+    instance->increaseTerminationNestingLevel();
     iterateChildContext([](BrowsingContext* ctx) { ctx->fireUnloadEvents(); });
-    m_window->dispatchUnloadEvents();
-    starfish()->decreaseTerminationNestingLevel();
+    if (!isGone()) {
+        m_window->dispatchUnloadEvents();
+    }
+    instance->decreaseTerminationNestingLevel();
     unloadedDocument->setIsUnloading(false);
     unloadedDocument->setIgnoresOpensDuringUnload(false);
 }
@@ -781,8 +790,9 @@ void BrowsingContext::fireUnloadEvents()
 void BrowsingContext::dispose()
 {
     fireUnloadEvents();
-    if (m_disposed) {
-        // A handler removed or navigated the iframe of this context.
+    if (isGone()) {
+        // A handler removed or navigated the iframe of this context, or had
+        // the embedder destroy the container.
         return;
     }
     m_disposed = true;

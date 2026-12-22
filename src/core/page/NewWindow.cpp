@@ -303,6 +303,10 @@ void NewWindowRegistry::destroyLater(Entry* entry)
                 entry->view.value()
                     ->mainBrowsingContext()
                     ->fireBeforeUnloadEvents();
+            }
+            // The handlers can have the opener destroyed, and the window
+            // goes with it.
+            if (entry->view) {
                 entry->view.value()->destroy();
             }
         },
