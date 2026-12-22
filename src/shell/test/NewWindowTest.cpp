@@ -1468,6 +1468,92 @@ TEST_F(NewWindowTest, DestroyedInBeforeUnloadOfClose)
                                          return std::string();                \
                                      })
 
+TEST_F(NewWindowTest, DestroyedInUnloadOfANavigation)
+{
+    write("next.html", "<p>next</p>");
+    for (const char* event : { "pagehide", "unload" }) {
+        for (const char* page : { "next.html", "about:blank" }) {
+            for (const char* target : { "window", "frames[0]" }) {
+                SCOPED_TRACE(std::string(event) + " " + page + " " + target);
+                if (!m_opener) {
+                    m_opener = create();
+                }
+                ALLOW_EXIT();
+                serveOpener(
+                    std::string("<iframe srcdoc='<p>1</p>'></iframe>"
+                                "<iframe srcdoc='<p>2</p>'></iframe>"
+                                "<script>onload = () => { ") +
+                    target + ".addEventListener('" + event +
+                    "', () => { embedder.exit(''); }); };</script>");
+                m_opener->LoadURL(page[0] == 'n' ? http(page) : page);
+                for (int i = 0; i < 100 && m_opener; i++) {
+                    spin(0.02);
+                }
+                spin(0.2);
+                EXPECT_FALSE(m_opener);
+            }
+        }
+    }
+}
+
+TEST_F(NewWindowTest, DestroyedInUnloadOfAFrame)
+{
+    write("next.html", "<p>next</p>");
+    for (const char* event : { "beforeunload", "pagehide", "unload" }) {
+        for (const char* leave :
+             { "f.src = 'next.html'", "f.srcdoc = '<p>next</p>'",
+               "frames[0].location = 'next.html'", "f.remove()",
+               "document.body.textContent = ''" }) {
+            if (event[0] == 'b' && strstr(leave, "f.src") != leave &&
+                strstr(leave, "frames") != leave) {
+                // Removing a frame does not ask its page.
+                continue;
+            }
+            SCOPED_TRACE(std::string(event) + " " + leave);
+            if (!m_opener) {
+                m_opener = create();
+            }
+            ALLOW_EXIT();
+            write("frame.html", "<p>frame</p>");
+            serveOpener("<div><iframe src=frame.html></iframe></div>");
+            eval(std::string("f = document.querySelector('iframe');"
+                             "frames[0].addEventListener('") +
+                 event +
+                 "', () => { embedder.exit(''); });"
+                 "setTimeout(() => { " +
+                 leave + "; }, 0)");
+            for (int i = 0; i < 100 && m_opener; i++) {
+                spin(0.02);
+            }
+            spin(0.2);
+            EXPECT_FALSE(m_opener);
+        }
+    }
+}
+
+// A window no container adopted yet goes away with its opener, also when its
+// own page has the opener destroyed.
+TEST_F(NewWindowTest, OpenerDestroyedInUnloadOfAWaitingWindow)
+{
+    for (const char* event : { "beforeunload", "pagehide", "unload" }) {
+        SCOPED_TRACE(event);
+        if (!m_opener) {
+            m_opener = create();
+        }
+        ALLOW_EXIT();
+        answer(Answer::AdoptLater);
+        serveOpener("<p>opener</p>");
+        eval(std::string("w = window.open(); w.addEventListener('") + event +
+             "', () => { embedder.exit(''); }); w.close()");
+        for (int i = 0; i < 100 && m_opener; i++) {
+            spin(0.02);
+        }
+        spin(0.2);
+        EXPECT_FALSE(m_opener);
+        m_pending.clear();
+    }
+}
+
 // The script that had the container destroyed goes on.
 TEST_F(NewWindowTest, ScriptGoesOnAfterItsContainerIsDestroyed)
 {
@@ -2098,6 +2184,43 @@ namespace {
         alarm(0);
     }
 
+    // The page has the embedder destroy its container on the engine thread,
+    // while a navigation the embedder thread asked for unloads it, or while
+    // the embedder thread waits for its own Destroy().
+    void destroyInUnloadInThreadMode(bool navigate)
+    {
+        alarm(60);
+        mkdir(kDirectory, 0700);
+        LWE::LWE::Initialize(kDirectory,
+                             LWE::InitializeOption::PreferSeparateThread);
+        Window* window = Window::create();
+        window->setInitHint(HINT_VISIBLE, 0);
+        window->init("Starfish", 800, 600);
+        LWE::WebContainer* container = LWE::WebContainer::CreateGL(
+            getWebContainerArgs(), getRendererConfig(window));
+        ASSERT_TRUE(container);
+        std::atomic<int> exits{ 0 };
+        container->AddJavaScriptInterface("embedder", "exit",
+                                          [&](const std::string&) {
+                                              exits++;
+                                              container->Destroy();
+                                              return std::string();
+                                          });
+        container->LoadData(
+            "<script>onunload = () => { embedder.exit(''); };</script>");
+        window->appLoop()->start(1);
+        if (navigate) {
+            container->LoadURL("about:blank");
+        } else {
+            container->Destroy();
+        }
+        window->appLoop()->start(0.5);
+        EXPECT_EQ(1, exits.load());
+        delete window;
+        LWE::LWE::Finalize();
+        alarm(0);
+    }
+
 } // namespace
 
 #define EXPECT_PASSES_IN_OWN_PROCESS(statement)              \
@@ -2138,6 +2261,11 @@ TEST(NewWindowThreadModeDeathTest, DiscardedWindowCannotBeAdopted)
 TEST(NewWindowThreadModeDeathTest, OpenerDestroyedWhilePending)
 {
     EXPECT_PASSES_IN_OWN_PROCESS(pendingWindowGoesInThreadMode(false));
+}
+
+TEST(NewWindowThreadModeDeathTest, DestroyedInUnloadOfANavigation)
+{
+    EXPECT_PASSES_IN_OWN_PROCESS(destroyInUnloadInThreadMode(true));
 }
 #endif
 

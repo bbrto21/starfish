@@ -870,6 +870,10 @@ bool WebView::cancelAudioDecodesForWindow(Window* window)
 void WebView::destroy()
 {
     STARFISH_LOG_INFO("WebView::destroy");
+    if (m_isBeingDestroyed) {
+        // An unload handler below asked for it again.
+        return;
+    }
     // Scripts of this view can still run below, as handlers of what the
     // windows destroyed with it had under way. They open no window.
     m_isBeingDestroyed = true;
@@ -1599,10 +1603,16 @@ bool WebView::commitPendingNavigation(Resource* resource)
     if (m_isClosing && containsPublicWebViewHandler(OnCloseWindow)) {
         return false;
     }
-    m_pendingNavigation = nullptr;
     if (pending->observer) {
         pending->observer.value()->willCommit();
     }
+    // The navigation stays pending until the page is unloaded, so that a
+    // handler that has the container destroyed cancels it too.
+    mainBrowsingContext()->fireUnloadEvents();
+    if (m_pendingNavigation.valueOrNull() != pending) {
+        return false;
+    }
+    m_pendingNavigation = nullptr;
     replaceDocument(pending->url, pending->historyAction, pending->referrer,
                     pending, resource);
     if (pending->observer && mainBrowsingContext() == pending->context) {
@@ -1645,6 +1655,9 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
 {
     if (mainBrowsingContext()) {
         mainBrowsingContext()->fireUnloadEvents();
+        if (isDestroyed()) {
+            return;
+        }
     }
 
     clearBlobURLStore();

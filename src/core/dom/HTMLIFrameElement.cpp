@@ -364,8 +364,10 @@ void HTMLIFrameElement::navigate(ResourceURL* url, HistoryManagerAction type,
             m_browsingContext->fireBeforeUnloadEvents();
         }
         unloadSrc();
-        if (wasConnected && !isConnected()) {
-            // A handler of the page that goes away removed this element.
+        if ((wasConnected && !isConnected()) ||
+            document()->browsingContext()->isGone()) {
+            // A handler of the page that goes away removed this element, or
+            // the page it is in went away too.
             return;
         }
         unmarkContentDocumentDisabled();
