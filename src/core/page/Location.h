@@ -65,8 +65,7 @@ public:
     void setPort(String* newPort);
     void setProtocol(String* newProtocol);
     void setPathname(String* newPath, bool needRemovingDots = true);
-    void setSearch(String* search,
-                   NavigationSource source = NavigationSource::Other);
+    void setSearch(String* search);
     void setHash(String* search);
 
     void dispose()
