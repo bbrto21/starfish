@@ -199,6 +199,11 @@ void HTMLIFrameElement::didNodeRemovedFromDocumentTree()
 {
     HTMLElement::didNodeRemovedFromDocumentTree();
     unloadSrc();
+    if (m_browsingContext) {
+        // An unload handler inserted the element again. What is left belongs
+        // to the browsing context that made.
+        return;
+    }
     // The browsing context is discarded with the element's removal, so
     // contentWindow is null from here on (a re-inserted iframe gets a new
     // browsing context and a new WindowProxy). Keeping the proxy would keep

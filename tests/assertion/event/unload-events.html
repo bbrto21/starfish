@@ -108,11 +108,28 @@ async function testHandlerReinsertsFrame() {
     frame.remove();
 }
 
+async function testHandlerReinsertsRemovedFrame() {
+    const frame = await loadFrame("<p>old</p>");
+    frame.contentWindow.onunload = () => document.body.append(frame);
+    frame.remove();
+    await wait(100);
+    console.assert(frame.isConnected === (frame.contentWindow !== null),
+        "a frame has a window while it is inserted");
+    console.assert(window.length === (frame.isConnected ? 1 : 0),
+        "frames: " + window.length);
+    if (frame.isConnected) {
+        console.assert(window[0] === frame.contentWindow, "window[0]");
+    }
+    frame.remove();
+    console.assert(frame.contentWindow === null && window.length === 0, "removed");
+}
+
 window.onload = async () => {
     await testOrderAndTarget();
     await testNavigationIsIgnored();
     await testHandlerRemovesFrame();
     await testHandlerReinsertsFrame();
+    await testHandlerReinsertsRemovedFrame();
     testEnd();
 };
 </script>
