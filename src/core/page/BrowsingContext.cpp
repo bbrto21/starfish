@@ -743,10 +743,16 @@ void BrowsingContext::fireBeforeUnloadEvents()
     }
     Document* leavingDocument = document();
     leavingDocument->setIsUnloading(true);
-    starfish()->increaseTerminationNestingLevel();
+    Starfish* instance = starfish();
+    instance->increaseTerminationNestingLevel();
     m_window->dispatchBeforeUnloadEvent();
-    starfish()->decreaseTerminationNestingLevel();
+    instance->decreaseTerminationNestingLevel();
     leavingDocument->setIsUnloading(false);
+    if (m_disposed) {
+        // A handler had the embedder destroy the container, or removed the
+        // iframe of this context.
+        return;
+    }
     iterateChildContext(
         [](BrowsingContext* ctx) { ctx->fireBeforeUnloadEvents(); });
 }
