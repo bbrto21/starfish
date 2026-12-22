@@ -453,7 +453,7 @@ TEST_F(NewWindowTest, RequestCarriesTargetAndFeatures)
         "window.open('child.html', 'c1', "
         "'popup,left=10,top=20,width=300,height=200')");
     eval("window.open()");
-    eval("window.open('', '', 'width=abc')");
+    eval("window.open('', '', 'width=abc,height=-200')");
     ASSERT_EQ(3u, m_requests.size());
 
     const Request& full = m_requests[0];
@@ -479,7 +479,10 @@ TEST_F(NewWindowTest, RequestCarriesTargetAndFeatures)
     EXPECT_FALSE(bare.hasWidth);
     EXPECT_FALSE(bare.hasHeight);
 
+    // An invalid size is none, a negative one the smallest there is.
     EXPECT_FALSE(m_requests[2].hasWidth);
+    EXPECT_TRUE(m_requests[2].hasHeight);
+    EXPECT_EQ(1, m_requests[2].height);
 }
 
 // noopener and noreferrer are removed from the features before the popup
