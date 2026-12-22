@@ -30,8 +30,8 @@ http://web-platform.test:8000/html/browsers/the-window-object/window-open-invali
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noreferrer.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-popup-behavior.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-windowfeatures-values.html
-# [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse-in-nested-browsing-contexts.tentative.html
-# [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse.tentative.html
+# [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse-in-nested-browsing-contexts.tentative.html
+# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse.tentative.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-noopener.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-scoped-to-browsing-context-group.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/no-proactive-swap-when-other-contexts-in-group.html
@@ -68,7 +68,7 @@ http://web-platform.test:8000/html/browsers/windows/noreferrer-null-opener.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/windows/noreferrer-window-name.html
 http://web-platform.test:8000/html/browsers/windows/targeting-cross-origin-nested-browsing-contexts.html
 http://web-platform.test:8000/html/browsers/windows/targeting-with-embedded-null-in-target.html
-# [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/BarProp.window.html
+# [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/BarProp.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/close-method.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/closed-attribute.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/name-attribute.window.html
