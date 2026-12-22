@@ -94,8 +94,23 @@ void HTMLAnchorElement::setReferrerPolicy(String* policy)
     }
 }
 
+bool HTMLAnchorElement::hasRelKeyword(const char* keyword)
+{
+    GCVector<StringView> keywords;
+    StringUtils::tokenize(
+        getAttributeOrEmpty(starfish()->staticStrings()->m_rel), " \t\n\f\r", 5,
+        keywords);
+    for (const auto& each : keywords) {
+        if (each.equalsIgnoreCase(keyword, strlen(keyword))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // https://html.spec.whatwg.org/multipage/links.html#following-hyperlinks-2
-bool HTMLAnchorElement::followIntoTarget(ResourceURL* url)
+bool HTMLAnchorElement::followIntoTarget(ResourceURL* url,
+                                         ReferrerURL* referrerURL)
 {
     String* target = document()->targetFor(
         getAttributeOrEmpty(starfish()->staticStrings()->m_target));
@@ -105,25 +120,9 @@ bool HTMLAnchorElement::followIntoTarget(ResourceURL* url)
     }
 
     // https://html.spec.whatwg.org/multipage/links.html#get-an-element's-noopener
-    GCVector<StringView> keywords;
-    StringUtils::tokenize(
-        getAttributeOrEmpty(starfish()->staticStrings()->m_rel), " \t\n\f\r", 5,
-        keywords);
-    bool noreferrer = false;
-    bool hasNoopener = false;
-    bool hasOpener = false;
-    for (const auto& keyword : keywords) {
-        noreferrer |= keyword.equalsIgnoreCase("noreferrer");
-        hasNoopener |= keyword.equalsIgnoreCase("noopener");
-        hasOpener |= keyword.equalsIgnoreCase("opener");
-    }
-    bool noopener = hasNoopener || noreferrer ||
-                    (!hasOpener && target->equalsIgnoreCase("_blank"));
-
-    GET_EFFECTIVE_REFERRERPOLICY();
-    ReferrerURL* referrerURL =
-        noreferrer ? new ReferrerURL(String::emptyString)
-                   : new ReferrerURL(document()->documentURI(), policy);
+    bool noopener =
+        hasRelKeyword("noopener") || hasRelKeyword("noreferrer") ||
+        (!hasRelKeyword("opener") && target->equalsIgnoreCase("_blank"));
     return window()->navigateTarget(target, noopener, url, referrerURL) ==
            Window::TargetNavigation::Handled;
 }
@@ -133,14 +132,16 @@ bool HTMLAnchorElement::handleDefaultEvent(Event* event)
     if (HTMLElement::handleDefaultEvent(event)) {
         return true;
     }
-    // TODO : Apply noreferrer
     if (event->type()->equals("click")) {
         const auto& href = starfish()->staticStrings()->m_href;
         Optional<String*> hrefAttr = getAttribute(href);
         if (hrefAttr.hasValue()) {
             GET_EFFECTIVE_REFERRERPOLICY();
+            // https://html.spec.whatwg.org/multipage/links.html#link-type-noreferrer
             ReferrerURL* rUrl =
-                new ReferrerURL(document()->documentURI(), policy);
+                hasRelKeyword("noreferrer")
+                    ? new ReferrerURL(String::emptyString)
+                    : new ReferrerURL(document()->documentURI(), policy);
             String* hrefStr = hrefAttr.getValue()->trim();
             const auto source = Location::NavigationSource::AnchorClick;
             if (hrefStr->length()) {
@@ -165,8 +166,10 @@ bool HTMLAnchorElement::handleDefaultEvent(Event* event)
                             STARFISH_RELEASE_ASSERT_SHOULD_NOT_BE_HERE();
                         }
                     }
-                } else if (!followIntoTarget(new ResourceURL(
-                               hrefStr, document()->baseURL()->urlString()))) {
+                } else if (!followIntoTarget(
+                               new ResourceURL(
+                                   hrefStr, document()->baseURL()->urlString()),
+                               rUrl)) {
                     window()->location()->setLocation(hrefStr, rUrl, source);
                 }
             } else {

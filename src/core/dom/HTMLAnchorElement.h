@@ -49,7 +49,8 @@ public:
     // Follows the link into the window its target names. False when the
     // target is this window, or a new one the embedder does not take: the
     // link then navigates this window.
-    bool followIntoTarget(ResourceURL* url);
+    bool followIntoTarget(ResourceURL* url, ReferrerURL* referrerURL);
+    bool hasRelKeyword(const char* keyword);
 
     String* referrerPolicy();
     void setReferrerPolicy(String* policy);

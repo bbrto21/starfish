@@ -1765,6 +1765,30 @@ TEST_F(NewWindowTest, ReferrerFollowsTheOpenersPolicy)
     EXPECT_EQ("", m_server->referer("/child.html"));
 }
 
+// A link that stays in its own window goes another way than one that finds
+// a window by its target.
+TEST_F(NewWindowTest, NoreferrerLinkInItsOwnWindowSendsNoReferrer)
+{
+    write("next.html", "<p>next</p>");
+    for (const char* target : { "", "_self", "_top", "own" }) {
+        for (bool noreferrer : { false, true }) {
+            SCOPED_TRACE(std::string(target) + (noreferrer ? " no" : ""));
+            serveOpener(std::string("<a href=next.html target='") + target +
+                        (noreferrer ? "' rel='noopener NoReferrer'" : "'") +
+                        ">next</a>");
+            eval(
+                "window.name = 'own';"
+                "document.querySelector('a').click()");
+            ASSERT_TRUE(
+                spinUntil(m_opener, "location.pathname == '/next.html'"));
+            EXPECT_EQ(noreferrer ? "" : http("opener.html"),
+                      m_server->referer("/next.html"));
+            EXPECT_EQ(noreferrer ? "" : http("opener.html"),
+                      eval("document.referrer"));
+        }
+    }
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see
