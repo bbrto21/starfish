@@ -160,7 +160,11 @@ String* ExecutionContext::urlString()
 
 String* ExecutionContext::referrer()
 {
-    if (!m_referrer) {
+    // A URL with a local scheme is no referrer. An empty referrer, as for
+    // noreferrer, is also held as about:blank.
+    // https://w3c.github.io/webappsec-referrer-policy/#strip-url
+    if (!m_referrer || m_referrer->isAboutURL() || m_referrer->isBlobURL() ||
+        m_referrer->isDataURL()) {
         return String::emptyString;
     }
     return m_referrer->urlString();
