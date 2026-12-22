@@ -1576,6 +1576,11 @@ bool WebView::commitPendingNavigation(Resource* resource)
     if (pending->observer && !pending->observer.value()->canCommit()) {
         return false;
     }
+    // A window that is about to close must not run another document. Without
+    // a handler nothing closes it, so it goes on.
+    if (m_isClosing && containsPublicWebViewHandler(OnCloseWindow)) {
+        return false;
+    }
     m_pendingNavigation = nullptr;
     if (pending->observer) {
         pending->observer.value()->willCommit();
