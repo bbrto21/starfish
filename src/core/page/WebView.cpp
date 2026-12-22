@@ -1593,7 +1593,7 @@ bool WebView::commitPendingNavigation(Resource* resource)
     if (pending->observer && !pending->observer.value()->canCommit()) {
         return false;
     }
-    // A window that is about to close must not run another document.
+    // The window was closed after the navigation started.
     if (m_isClosing) {
         return false;
     }
@@ -1619,6 +1619,13 @@ void WebView::navigateCrossDocument(ResourceURL* url, HistoryManagerAction type,
                                     ReferrerURL* referrerURL,
                                     Optional<NavigationObserver*> observer)
 {
+    // A window that is about to close must not run another document.
+    if (m_isClosing) {
+        if (observer) {
+            observer.value()->didCancel();
+        }
+        return;
+    }
     if (canStageNavigation(url)) {
         auto* pending = new PendingNavigation;
         pending->context = BrowsingContext::create(this);

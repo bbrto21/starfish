@@ -1485,6 +1485,39 @@ TEST_F(NewWindowTest, CloseWithoutHandlerLeavesTheWindowOpen)
     EXPECT_EQ(2u, m_containers.size());
 }
 
+// An embedder that was asked to close the window and does nothing leaves it
+// closing: its page sees it closed and navigates nowhere, until the embedder
+// loads something.
+TEST_F(NewWindowTest, WindowWhoseCloseWasIgnoredStaysClosing)
+{
+    write("next.html", "<p>next</p>");
+    int asked = 0;
+    m_opener->RegisterOnCloseWindowHandler(
+        [&asked](LWE::WebContainer*) { asked++; });
+    serveOpener("<a href=next.html>a</a>");
+    eval("window.close()");
+    spin();
+    EXPECT_EQ(1, asked);
+    for (const char* leave :
+         { "location.href = 'next.html'", "location.href = 'about:blank'",
+           "document.querySelector('a').click()", "history.back()",
+           "location.reload()" }) {
+        SCOPED_TRACE(leave);
+        eval(std::string("window.mark = 1;") + leave);
+        spin(0.3);
+        EXPECT_EQ("/opener.html,1,true",
+                  eval("[location.pathname, window.mark, window.closed]"
+                       ".join()"));
+    }
+    eval("window.close()");
+    spin();
+    EXPECT_EQ(1, asked);
+
+    m_opener->LoadURL(http("next.html"));
+    ASSERT_TRUE(spinUntil(m_opener, "location.pathname == '/next.html'"));
+    EXPECT_EQ("false", eval("String(window.closed)"));
+}
+
 // --- Destroyed by a page that is about to leave ---
 
 // A beforeunload handler that calls the embedder can end with the container
