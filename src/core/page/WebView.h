@@ -322,6 +322,11 @@ public:
     {
         m_isClosing = true;
     }
+    // The embedder goes on using the window: it shows another page in it.
+    void keepOpen()
+    {
+        m_isClosing = false;
+    }
     // Asks the embedder, which owns the container, to close it.
     void askEmbedderToClose();
     // destroy() has started. Scripts of the view can still run until its

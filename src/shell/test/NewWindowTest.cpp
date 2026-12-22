@@ -1389,6 +1389,28 @@ TEST_F(NewWindowTest, NameOfAClosingWindowOpensANewWindow)
     EXPECT_TRUE(spinUntil(m_opener, "w2.ready"));
 }
 
+// --- An embedder that keeps the container ---
+
+// The embedder may answer window.close() by showing another page instead of
+// destroying the container.
+TEST_F(NewWindowTest, CloseHandlerCanLoadAnotherPage)
+{
+    write("home.html", "<p>home</p>");
+    int asked = 0;
+    m_opener->RegisterOnCloseWindowHandler(
+        [this, &asked](LWE::WebContainer* container) {
+            asked++;
+            container->LoadURL(http("home.html"));
+        });
+    serveOpener("<p>opener</p>");
+    eval("window.close()");
+    ASSERT_TRUE(spinUntil(m_opener, "location.pathname == '/home.html'"));
+    EXPECT_EQ("false", eval("String(window.closed)"));
+    EXPECT_EQ(1, asked);
+}
+
+}
+
 // --- The opener goes away ---
 
 // Destroying the opener destroys its waiting windows first, which runs
