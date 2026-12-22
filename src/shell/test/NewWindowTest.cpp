@@ -1799,6 +1799,42 @@ TEST_F(NewWindowMemoryTest, WindowDoesNotKeepPagesItsOpenerLeft)
                        "weak.flatMap((r, i) => r.deref() ? [i] : []).join()"));
 }
 
+// A message to a document that goes away before it arrives takes its copy
+// of a Blob, which lives outside of the GC heap, with it.
+TEST_F(NewWindowMemoryTest, UndeliveredBroadcastFreesItsBlob)
+{
+    auto residentMB = [] {
+        size_t total = 0, resident = 0;
+        std::ifstream("/proc/self/statm") >> total >> resident;
+        return resident * sysconf(_SC_PAGESIZE) / (1024 * 1024);
+    };
+    serveOpener("<body></body>");
+    ASSERT_EQ("function", eval("typeof forceGC"))
+        << "needs a debug build or ENABLE_TEST=1";
+    eval(
+        "window.blob = new Blob([new Uint8Array(4 << 20).fill(1)]);"
+        "window.sender = new BroadcastChannel('blob');"
+        "window.send = () => {"
+        "  const frame = document.createElement('iframe');"
+        "  document.body.append(frame);"
+        "  new frame.contentWindow.BroadcastChannel('blob')"
+        "    .onmessage = () => {};"
+        "  sender.postMessage(blob);"
+        "  frame.remove(); }");
+    auto sendAndCollect = [&](int times) {
+        for (int i = 0; i < times; i++) {
+            eval("send()");
+            spin(0.02);
+            eval("forceGC()");
+        }
+    };
+    sendAndCollect(5);
+    size_t before = residentMB();
+    // 200 MB of copies.
+    sendAndCollect(50);
+    EXPECT_LT(residentMB(), before + 60);
+}
+
 // --- Thread mode ---
 
 #if defined(__linux__) && !defined(STARFISH_HEADLESS)

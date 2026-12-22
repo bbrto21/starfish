@@ -225,14 +225,29 @@ GCVector<BroadcastChannel*> BroadcastChannelRegistry::openChannels(
 }
 
 namespace {
-    // One serialized copy, shared by the channels of a heap.
+    // One serialized copy, shared by the channels of a heap. A receiver whose
+    // document goes away takes its task with it. The collector frees the copy
+    // then, which can own memory outside of its heap (a Blob).
     struct Delivery : public gc {
         Delivery(SerializeWithTransferResult* record, size_t receivers)
             : record(record)
             , remaining(receivers)
         {
+            GC_REGISTER_FINALIZER_NO_ORDER(
+                this,
+                [](void* delivery, void*) {
+                    static_cast<Delivery*>(delivery)->freeRecord();
+                },
+                nullptr, nullptr, nullptr);
         }
-        SerializeWithTransferResult* record;
+        void freeRecord()
+        {
+            if (record) {
+                delete record.value();
+                record = nullptr;
+            }
+        }
+        Optional<SerializeWithTransferResult*> record;
         size_t remaining;
     };
 } // namespace
@@ -271,10 +286,10 @@ void BroadcastChannelRegistry::post(BroadcastChannel* source,
                 auto* delivery = static_cast<Delivery*>(data1);
                 Optional<MessageEvent*> event;
                 if (!channel->isClosed() && channel->isEligibleForMessaging()) {
-                    event = channel->createEvent(delivery->record);
+                    event = channel->createEvent(delivery->record.value());
                 }
                 if (!--delivery->remaining) {
-                    delete delivery->record;
+                    delivery->freeRecord();
                 }
                 if (event) {
                     channel->dispatchEventByUA(event.value());
