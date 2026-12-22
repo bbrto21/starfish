@@ -1160,6 +1160,31 @@ TEST_F(NewWindowTest, ClosedWindowsWithEmbedderFunctionsAreCollected)
     EXPECT_EQ("true", eval("String(first.closed)"));
 }
 
+// --- Errors of another origin's window ---
+
+// A script may navigate a window of another origin. An error it gets for
+// that must be its own: through the constructor of an object of the other
+// window it could run code there.
+TEST_F(NewWindowTest, InvalidURLErrorBelongsToTheCaller)
+{
+    write("child.html", "<p>child</p>");
+    serveOpener("<iframe src='" + otherOrigin("child.html") + "'></iframe>");
+    ASSERT_TRUE(spinUntil(m_opener,
+                          "(() => { try { return !frames[0].document } "
+                          "catch (e) { return true } })()"));
+    for (const char* navigate :
+         { "frames[0].location = 'http://a%zz/'",
+           "frames[0].location.href = 'http://a%zz/'",
+           "frames[0].location.replace('http://a%zz/')" }) {
+        SCOPED_TRACE(navigate);
+        EXPECT_EQ("SyntaxError,true,true",
+                  eval(std::string("try { ") + navigate +
+                       "; 'no error' } catch (e) { [e.name, "
+                       "e instanceof DOMException, "
+                       "e.constructor.constructor === Function].join() }"));
+    }
+}
+
 // --- Closing another window ---
 
 // close() acts only for a caller that is familiar with the window: a window

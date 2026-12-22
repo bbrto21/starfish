@@ -82,7 +82,7 @@ public:
                   NavigationSource source = NavigationSource::Other);
 
 private:
-    ResourceURL* resolve(Document* entry, String* url);
+    ResourceURL* resolve(Document* entry, Document* incumbent, String* url);
     void assign(ResourceURL* url, bool force = false,
                 NavigationSource source = NavigationSource::Other);
     void assign(ResourceURL* url, ReferrerURL* referrerURL, bool force = false,

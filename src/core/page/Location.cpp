@@ -135,11 +135,15 @@ bool Location::tryFragmentNavigate(ResourceURL* url)
 // "Let url be the result of encoding-parsing a URL given the given value,
 // relative to the entry settings object. If url is failure, then throw a
 // "SyntaxError" DOMException."
-ResourceURL* Location::resolve(Document* entry, String* url)
+// The exception is made for the script that navigates, also where the
+// specification takes the realm of this location: that can be of another
+// origin, whose objects must not reach the script.
+ResourceURL* Location::resolve(Document* entry, Document* incumbent,
+                               String* url)
 {
     auto* resolved = new ResourceURL(url, entry->baseURL()->urlString());
     if (!resolved->isValid()) {
-        throw new DOMException(document()->executionContext(),
+        throw new DOMException(incumbent->executionContext(),
                                DOMException::Code::SYNTAX_ERR);
     }
     return resolved;
@@ -149,7 +153,7 @@ ResourceURL* Location::resolve(Document* entry, String* url)
 // "Let sourceDocument be the incumbent global object's associated Document."
 void Location::setHref(Document* entry, Document* incumbent, String* url)
 {
-    ResourceURL* target = resolve(entry, url);
+    ResourceURL* target = resolve(entry, incumbent, url);
     if (tryFragmentNavigate(target)) {
         return;
     }
@@ -470,7 +474,7 @@ void Location::replace(Document* entry, Document* incumbent, String* url)
         setHash(url);
         return;
     }
-    ResourceURL* r = resolve(entry, url);
+    ResourceURL* r = resolve(entry, incumbent, url);
     if (tryFragmentNavigate(r)) {
         return;
     }
