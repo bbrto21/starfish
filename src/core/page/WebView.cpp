@@ -1310,6 +1310,8 @@ void WebView::askEmbedderToClose()
                 return;
             }
             if (view->containsPublicWebViewHandler(OnCloseWindow)) {
+                // https://html.spec.whatwg.org/multipage/document-sequences.html#close-a-top-level-traversable
+                view->mainBrowsingContext()->fireBeforeUnloadEvents();
                 view->callPublicWebViewHandler(OnCloseWindow, nullptr, true);
             } else {
                 view->m_isClosing = false;
@@ -1384,6 +1386,9 @@ void WebView::navigate(ResourceURL* url, HistoryManagerAction type,
         url->getUrlPathString()->equals(referrerURL->getUrlPathString())) {
         navigateSameDocument(url, type, referrerURL);
     } else {
+        if (mainBrowsingContext() && !url->isJavascriptURL()) {
+            mainBrowsingContext()->fireBeforeUnloadEvents();
+        }
         navigateCrossDocument(url, type, referrerURL, observer);
     }
 }

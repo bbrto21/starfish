@@ -1,4 +1,4 @@
-# [known-fail:CLOSE_FIRES_NO_UNLOAD_EVENTS] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_beforeunload.html
+http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_beforeunload.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_noopener_beforeunload.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_pagehide.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_script_defer.html

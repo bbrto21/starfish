@@ -5,7 +5,8 @@
 interface WindowEventHandlers {
   [Unimplemented] attribute EventHandler onafterprint;
   [Unimplemented] attribute EventHandler onbeforeprint;
-  [Unimplemented] attribute OnBeforeUnloadEventHandler onbeforeunload;
+  // FIXME: onbeforeunload should be type of OnBeforeUnloadEventHandler
+  attribute EventHandler onbeforeunload;
   [STARFISH_WEBWORKER_NOT_HOST] attribute EventHandler onhashchange;
   [Unimplemented] attribute EventHandler onlanguagechange;
   attribute EventHandler onmessage;
