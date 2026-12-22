@@ -88,3 +88,11 @@ http://web-platform.test:8000/html/browsers/the-window-object/window-opener-unco
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/opener-setter.window.html
 # [auto-fail:TIMEOUT] http://web-platform.test:8000/html/browsers/windows/nested-browsing-contexts/name-attribute.window.html
 http://web-platform.test:8000/html/browsers/windows/opener-string.window.html
+http://web-platform.test:8000/html/semantics/links/following-hyperlinks/active-document.window.html
+# [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/htmlanchorelement_noopener.html
+http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/rel-attribute-clearing.html
+# [auto-fail:TIMEOUT] http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/rel-opener-prevents-browsing-context-group-change.tentative.html
+http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/target_blank_implicit_noopener.html
+http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/target_blank_implicit_noopener_base.html
+# [known-fail:USER_ACTIVATION_UNIMPLEMENTED] http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/target_blank_useractivation.html
+# [known-fail:USER_ACTIVATION_UNIMPLEMENTED] http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/target_blank_useractivation_multi_globals.html

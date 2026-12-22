@@ -62,10 +62,7 @@
 #include "core/layout/Frame.h"
 #include "core/layout/FrameBlockBox.h"
 #include "core/modules/canvas/Path.h"
-#include "core/page/Location.h"
 #include "core/page/Window.h"
-#include "core/page/WebView.h"
-#include "core/dom/DOMException.h"
 
 namespace Starfish {
 
@@ -136,37 +133,7 @@ bool HTMLAreaElement::handleDefaultEvent(Event* event)
         const auto& href = starfish()->staticStrings()->m_href;
         Optional<String*> hrefAttr = getAttribute(href);
         if (hrefAttr.hasValue()) {
-            GET_EFFECTIVE_REFERRERPOLICY();
-            ReferrerURL* rUrl =
-                new ReferrerURL(document()->documentURI(), policy);
-            String* hrefStr = hrefAttr.getValue()->trim();
-            if (hrefStr->length()) {
-                if (hrefStr->startsWith("#")) {
-                    window()->location()->setHash(hrefStr);
-                } else if (hrefStr->startsWith("javascript:", false)) {
-                    String* ret2 = toBrowserString(
-                        window()->scriptBindingInstance(),
-                        evaluateString(
-                            window()->scriptBindingInstance(),
-                            hrefStr->substring(11, hrefStr->length() - 11)));
-                    if (!ret2->equalsIgnoreCase("undefined")) {
-                        try {
-                            GCVector<String*> value0;
-                            value0.push_back(ret2);
-                            document()->write(document(), value0);
-                        } catch (DOMException* e) {
-                            // TODO: should throw the exception into onError
-                            // event handler
-                            STARFISH_RELEASE_ASSERT_SHOULD_NOT_BE_HERE();
-                        }
-                    }
-                } else {
-                    window()->location()->setLocation(hrefStr, rUrl);
-                }
-            } else {
-                window()->location()->setLocation(
-                    document()->documentURI()->urlString(), rUrl);
-            }
+            followHyperlink(hrefAttr.getValue());
             return true;
         }
     }
