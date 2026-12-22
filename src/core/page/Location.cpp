@@ -195,10 +195,10 @@ void Location::setPathname(String* newPath, bool needRemovingDots)
     assign(newUrl);
 }
 
-void Location::setSearch(String* search, NavigationSource source)
+void Location::setSearch(String* search)
 {
     ResourceURL* newUrl = url()->setSearch(search);
-    assign(newUrl, false, source);
+    assign(newUrl, false);
 }
 
 void Location::setHash(String* search)
