@@ -32,8 +32,11 @@
 #include "APIRecorder.h"
 #include "core/modules/renderer/GLRenderTargetCallbacks.h"
 
+#include <algorithm>
 #include <assert.h>
 #include <iostream>
+#include <mutex>
+#include <vector>
 
 #if defined(NDEBUG)
 #define LWE_ASSERT(assertion) ((void)0)
@@ -56,6 +59,47 @@ T* toImpl(void* ptr)
 {
     return static_cast<T*>(ptr);
 }
+
+// Destroying an instance unloads its page, whose handlers can have the embedder
+// destroy it again through a JavaScript interface. Only the first Destroy() may
+// release the instance.
+class DestroyScope {
+public:
+    explicit DestroyScope(void* instance)
+        : m_instance(instance)
+    {
+        std::lock_guard<std::mutex> lock(s_lock);
+        m_isFirst = std::find(s_instances.begin(), s_instances.end(),
+                              instance) == s_instances.end();
+        if (m_isFirst) {
+            s_instances.push_back(instance);
+        }
+    }
+    ~DestroyScope()
+    {
+        if (m_isFirst) {
+            std::lock_guard<std::mutex> lock(s_lock);
+            s_instances.erase(
+                std::find(s_instances.begin(), s_instances.end(), m_instance));
+        }
+    }
+    DestroyScope(const DestroyScope&) = delete;
+    DestroyScope& operator=(const DestroyScope&) = delete;
+
+    bool isFirst() const
+    {
+        return m_isFirst;
+    }
+
+private:
+    static std::mutex s_lock;
+    static std::vector<void*> s_instances;
+    void* m_instance;
+    bool m_isFirst;
+};
+
+std::mutex DestroyScope::s_lock;
+std::vector<void*> DestroyScope::s_instances;
 
 void LWE::SetVersionPreference(bool preferUpdatedVersion)
 {
@@ -1402,7 +1446,13 @@ void WebContainer::ClearHistory()
 
 void WebContainer::Destroy()
 {
-    toImpl<LWEDelegate::WebContainer>(m_delegate.get())->Destroy();
+    {
+        DestroyScope scope(this);
+        if (!scope.isFirst()) {
+            return;
+        }
+        toImpl<LWEDelegate::WebContainer>(m_delegate.get())->Destroy();
+    }
     m_delegate = nullptr;
     delete this;
 }
@@ -2210,7 +2260,13 @@ void WebView::ClearHistory()
 
 void WebView::Destroy()
 {
-    toImpl<LWEDelegate::WebView>(m_delegate.get())->Destroy();
+    {
+        DestroyScope scope(this);
+        if (!scope.isFirst()) {
+            return;
+        }
+        toImpl<LWEDelegate::WebView>(m_delegate.get())->Destroy();
+    }
     m_delegate = nullptr;
     delete this;
 }
