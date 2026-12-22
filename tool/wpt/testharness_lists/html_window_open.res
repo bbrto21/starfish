@@ -71,7 +71,7 @@ http://web-platform.test:8000/html/browsers/windows/targeting-with-embedded-null
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/BarProp.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/close-method.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/closed-attribute.window.html
-# [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/name-attribute.window.html
+http://web-platform.test:8000/html/browsers/the-window-object/name-attribute.window.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/noopener-noreferrer-BarProp.window.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/noopener-noreferrer-sizing.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/no_window_open_when_term_nesting_level_nonzero.window.html
