@@ -582,22 +582,9 @@ public:
             m_builder.document()->setContentLanguage(contentLanguage);
         }
 
-        if (!(m_resource->resourceRequest()->lastLocation() == "")) {
+        if (auto redirected = m_resource->resourceRequest()->redirectedURL()) {
             // Change documentURI and last history when request was redirected.
-            ResourceURL* newURL = nullptr;
-            auto newURLString = String::createASCIIString(
-                m_resource->resourceRequest()->lastLocation().data(),
-                m_resource->resourceRequest()->lastLocation().size());
-
-            if (ResourceURL::isValidURL(newURLString) == false) {
-                auto baseURLString = String::createASCIIString(
-                    m_resource->resourceRequest()->lastEffectiveURL().data(),
-                    m_resource->resourceRequest()->lastEffectiveURL().size());
-                newURL = new ResourceURL(newURLString, baseURLString);
-            } else {
-                newURL = new ResourceURL(newURLString);
-            }
-
+            ResourceURL* newURL = redirected.value();
             m_builder.document()->setDocumentURI(newURL);
             m_builder.document()->setBaseURL(newURL);
             m_builder.document()->setWebOrigin(

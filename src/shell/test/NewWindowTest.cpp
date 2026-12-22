@@ -150,6 +150,19 @@ namespace {
                 if (path.find("slow") != std::string::npos) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(700));
                 }
+                // "/redirect?<url>" answers with a redirection to <url>.
+                if (path == "/redirect") {
+                    size_t query = end + 1;
+                    std::string response =
+                        "HTTP/1.1 302 Found\r\nLocation: " +
+                        request.substr(query,
+                                       request.find(' ', query) - query) +
+                        "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                    send(client, response.data(), response.size(),
+                         MSG_NOSIGNAL);
+                    close(client);
+                    continue;
+                }
                 std::ifstream file(std::string(kDirectory) + path);
                 std::string body((std::istreambuf_iterator<char>(file)),
                                  std::istreambuf_iterator<char>());
@@ -1317,6 +1330,26 @@ TEST_F(NewWindowTest, WindowNameIsClearedAcrossOrigins)
 
     m_opener->LoadURL(otherOrigin("opener.html"));
     ASSERT_TRUE(spinUntil(m_opener, "location.pathname == '/opener.html'"));
+    EXPECT_EQ("", eval("window.name"));
+}
+
+// What counts is the origin the response came from, not the one that was
+// asked first.
+TEST_F(NewWindowTest, WindowNameFollowsRedirections)
+{
+    write("next.html", "<p>next</p>");
+    serveOpener("<p>opener</p>");
+    eval("window.name = 'secret'");
+    // Another origin that sends the window back.
+    std::string roundTrip = otherOrigin("redirect?") + http("next.html");
+    m_opener->LoadURL(roundTrip);
+    ASSERT_TRUE(spinUntil(m_opener, "location.pathname == '/next.html'"));
+    ASSERT_EQ(http("next.html"), eval("location.href"));
+    EXPECT_EQ("secret", eval("window.name"));
+
+    m_opener->LoadURL(http("redirect?") + otherOrigin("opener.html"));
+    ASSERT_TRUE(spinUntil(m_opener, "location.pathname == '/opener.html'"));
+    ASSERT_EQ(otherOrigin("opener.html"), eval("location.href"));
     EXPECT_EQ("", eval("window.name"));
 }
 
