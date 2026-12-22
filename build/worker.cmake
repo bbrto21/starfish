@@ -99,6 +99,8 @@ SET (STARFISH_WORKER_EXPOSED_INTERFACE_SRC)
 # TODO: include this interface or completely exclude in Worker.
 SET (EXCLUDE_INTERFACE_NAME
     "Navigator" "EventSource" "FormData"  "CSS" "Worker"
+    # Matched only by "implements WindowOrWorkerGlobalScope", a host has no window
+    "Window"
     # It cannot reach other processes, see BroadcastChannel.idl
     "BroadcastChannel")
 
