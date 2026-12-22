@@ -750,15 +750,18 @@ public:
     }
 
     // https://html.spec.whatwg.org/multipage/document-lifecycle.html#unload-counter
-    // The unload counter and the ignore-opens-during-unload counter are raised
-    // over the same steps, so one flag stands for both.
     bool isUnloading() const
     {
-        return m_ignoreOpensDuringUnloadCounter;
+        return m_isUnloading;
     }
     void setIsUnloading(bool isUnloading)
     {
-        m_ignoreOpensDuringUnloadCounter = isUnloading;
+        m_isUnloading = isUnloading;
+    }
+    // https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#ignore-opens-during-unload-counter
+    void setIgnoresOpensDuringUnload(bool ignoresOpens)
+    {
+        m_ignoreOpensDuringUnloadCounter = ignoresOpens;
     }
 
     String* contentLanguage()
@@ -1029,6 +1032,7 @@ protected:
 
     bool m_throwOnDynamicMarkupInsertion : 1;
     bool m_ignoreOpensDuringUnloadCounter : 1;
+    bool m_isUnloading : 1;
     bool m_salvageable : 1;
     bool m_openFunctionExplicitCalled : 1;
     bool m_domContentLoadedFired : 1;

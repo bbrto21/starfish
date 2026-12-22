@@ -294,6 +294,9 @@ void NewWindowRegistry::destroyLater(Entry* entry)
         [](size_t, void* data) {
             Entry* entry = static_cast<Entry*>(data);
             if (entry->view) {
+                entry->view.value()
+                    ->mainBrowsingContext()
+                    ->fireBeforeUnloadEvents();
                 entry->view.value()->destroy();
             }
         },

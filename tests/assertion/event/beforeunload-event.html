@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset="utf-8">
+<body>
+<script>
+if (typeof testEnd !== "function") {
+    window.testEnd = () => console.log("done");
+}
+
+function loadFrame(srcdoc) {
+    return new Promise(resolve => {
+        const frame = document.createElement("iframe");
+        frame.onload = () => {
+            frame.onload = null;
+            resolve(frame);
+        };
+        frame.srcdoc = srcdoc;
+        document.body.appendChild(frame);
+    });
+}
+
+function navigate(frame, srcdoc) {
+    return new Promise(resolve => {
+        frame.onload = () => {
+            frame.onload = null;
+            resolve();
+        };
+        frame.srcdoc = srcdoc;
+    });
+}
+
+function testInterface() {
+    console.assert(window.onbeforeunload === null, "onbeforeunload is a handler attribute");
+    let thrown = null;
+    try {
+        new BeforeUnloadEvent("beforeunload");
+    } catch (error) {
+        thrown = error;
+    }
+    console.assert(thrown instanceof TypeError, "BeforeUnloadEvent has no constructor");
+    const event = document.createEvent("BeforeUnloadEvent");
+    console.assert(event instanceof BeforeUnloadEvent, "createEvent() makes one");
+    console.assert(event.returnValue === "", "returnValue is an empty string");
+    event.returnValue = 1;
+    console.assert(event.returnValue === "1", "returnValue is a string");
+}
+
+// A handler's return value cancels the event unless it is null or undefined.
+function testReturnValue() {
+    const cases = [
+        [undefined, false, ""], [null, false, ""], ["", true, ""],
+        ["text", true, "text"], [false, true, "false"], [0, true, "0"],
+    ];
+    for (const [value, canceled, text] of cases) {
+        const event = document.createEvent("BeforeUnloadEvent");
+        event.initEvent("beforeunload", false, true);
+        window.onbeforeunload = () => value;
+        window.dispatchEvent(event);
+        console.assert(event.defaultPrevented === canceled, "canceled by " + value);
+        console.assert(event.returnValue === text, "returnValue for " + value);
+    }
+    window.onbeforeunload = null;
+}
+
+async function testNavigation() {
+    const log = [];
+    const frame = await loadFrame("<iframe srcdoc='<p>inner</p>'></iframe>");
+    const outer = frame.contentWindow;
+    const inner = outer.frames[0];
+    outer.onbeforeunload = event => {
+        console.assert(event instanceof outer.BeforeUnloadEvent, "event class");
+        console.assert(event.cancelable && !event.bubbles && event.isTrusted, "event flags");
+        log.push("outer:beforeunload");
+        return "stay";
+    };
+    inner.addEventListener("beforeunload", () => log.push("inner:beforeunload"));
+    outer.addEventListener("pagehide", () => log.push("outer:pagehide"));
+    await navigate(frame, "<p id=next>next</p>");
+    console.assert(log.join() === "outer:beforeunload,inner:beforeunload,outer:pagehide",
+        "order: " + log.join());
+    console.assert(frame.contentDocument.getElementById("next") !== null,
+        "no prompt without user activation");
+    frame.remove();
+}
+
+async function testBodyAttribute() {
+    window.bodyHandlerRan = 0;
+    const frame = await loadFrame(
+        "<body onbeforeunload='++parent.bodyHandlerRan'></body>");
+    await navigate(frame, "<p>next</p>");
+    console.assert(window.bodyHandlerRan === 1, "body attribute: " + window.bodyHandlerRan);
+    frame.remove();
+}
+
+window.onload = async () => {
+    testInterface();
+    testReturnValue();
+    await testNavigation();
+    await testBodyAttribute();
+    testEnd();
+};
+</script>
+</body>

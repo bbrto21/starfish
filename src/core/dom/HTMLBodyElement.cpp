@@ -41,6 +41,7 @@ DEFINE_GLOBAL_EVENT_LISTENER(HTMLBodyElement, message);
 DEFINE_GLOBAL_EVENT_LISTENER(HTMLBodyElement, messageerror);
 DEFINE_GLOBAL_EVENT_LISTENER(HTMLBodyElement, rejectionhandled);
 DEFINE_GLOBAL_EVENT_LISTENER(HTMLBodyElement, unhandledrejection);
+DEFINE_GLOBAL_EVENT_LISTENER(HTMLBodyElement, beforeunload);
 DEFINE_GLOBAL_EVENT_LISTENER(HTMLBodyElement, unload);
 DEFINE_GLOBAL_EVENT_LISTENER(HTMLBodyElement, hashchange);
 DEFINE_GLOBAL_EVENT_LISTENER(HTMLBodyElement, pageshow);
@@ -85,6 +86,8 @@ void HTMLBodyElement::didAttributeChanged(QualifiedName name,
         window()->setAttributeEventListener(ss->m_message, value, this);
     } else if (name == ss->m_onmessageerror) {
         window()->setAttributeEventListener(ss->m_messageerror, value, this);
+    } else if (name == ss->m_onbeforeunload) {
+        window()->setAttributeEventListener(ss->m_beforeunload, value, this);
     } else if (name == ss->m_onunload) {
         window()->setAttributeEventListener(ss->m_unload, value, this);
     } else if (name == ss->m_onpageshow) {
