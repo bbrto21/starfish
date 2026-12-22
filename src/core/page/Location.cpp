@@ -28,6 +28,7 @@
 #include "core/page/WebView.h"
 #include "core/page/HashChangeEvent.h"
 #include "core/page/NewWindow.h"
+#include "core/dom/DOMException.h"
 #include "core/dom/HTMLIFrameElement.h"
 #include "core/dom/HTMLFormElement.h"
 #include "core/extra/MimeType.h"
@@ -130,14 +131,34 @@ bool Location::tryFragmentNavigate(ResourceURL* url)
     return true;
 }
 
-void Location::setHref(String* newURL)
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-location-href
+// "Let url be the result of encoding-parsing a URL given the given value,
+// relative to the entry settings object. If url is failure, then throw a
+// "SyntaxError" DOMException."
+ResourceURL* Location::resolve(Document* entry, String* url)
 {
-    ResourceURL* target =
-        new ResourceURL(newURL, document()->baseURL()->urlString());
+    auto* resolved = new ResourceURL(url, entry->baseURL()->urlString());
+    if (!resolved->isValid()) {
+        throw new DOMException(document()->executionContext(),
+                               DOMException::Code::SYNTAX_ERR);
+    }
+    return resolved;
+}
+
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#location-object-navigate
+// "Let sourceDocument be the incumbent global object's associated Document."
+void Location::setHref(Document* entry, Document* incumbent, String* url)
+{
+    ResourceURL* target = resolve(entry, url);
     if (tryFragmentNavigate(target)) {
         return;
     }
-    setLocation(newURL, new ReferrerURL(document()->documentURI()));
+    assign(target, new ReferrerURL(incumbent->documentURI()));
+}
+
+void Location::assign(Document* entry, Document* incumbent, String* url)
+{
+    setHref(entry, incumbent, url);
 }
 
 void Location::setHost(String* newHost)
@@ -205,15 +226,6 @@ void Location::setLocation(String* url, ReferrerURL* referrerURL,
                            NavigationSource source)
 {
     assign(url, referrerURL, source);
-}
-
-void Location::assign(String* url)
-{
-    ResourceURL* r = new ResourceURL(url, document()->baseURL()->urlString());
-    if (tryFragmentNavigate(r)) {
-        return;
-    }
-    assign(r, document()->documentURI());
 }
 
 void Location::assign(String* url, ReferrerURL* referrerURL,
@@ -448,20 +460,22 @@ void Location::navigate(ResourceURL* url, ReferrerURL* referrerURL, bool force,
     resource->request(reqData, true);
 }
 
-void Location::replace(String* url)
+void Location::replace(Document* entry, Document* incumbent, String* url)
 {
-    if (url->startsWith("#")) {
+    if (entry == document() && url->startsWith("#")) {
         setHash(url);
         return;
     }
-    // A relative URL resolves against the base URL, as in assign().
-    ResourceURL* r = new ResourceURL(url, document()->baseURL()->urlString());
-    if (r->isValid() && ResourceURL::isValidURL(r->urlString())) {
+    ResourceURL* r = resolve(entry, url);
+    if (tryFragmentNavigate(r)) {
+        return;
+    }
+    if (ResourceURL::isValidURL(r->urlString())) {
         if (r->isFileURL() &&
             !document()->executionContext()->allowLocalFileAccess(r)) {
             return;
         }
-        ReferrerURL* referrerURL = new ReferrerURL(document()->documentURI());
+        ReferrerURL* referrerURL = new ReferrerURL(incumbent->documentURI());
         if (document()->browsingContext()->isDisposed() ||
             document()->isUnloading() || holdNavigation(r, referrerURL)) {
             return;

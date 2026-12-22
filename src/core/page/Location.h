@@ -49,13 +49,17 @@ public:
 
     enum class NavigationSource { Other, AnchorClick };
 
-    void assign(String* url);
+    // The URL is resolved against the document whose script was entered, and
+    // the document of the function that calls is the referrer. They differ
+    // when a script calls a function of another window.
+    void setHref(Document* entry, Document* incumbent, String* url);
+    void assign(Document* entry, Document* incumbent, String* url);
+    void replace(Document* entry, Document* incumbent, String* url);
+
     void assign(String* url, ReferrerURL* referrerURL,
                 NavigationSource source = NavigationSource::Other);
-    void replace(String* url);
     void reload(bool force = true);
 
-    void setHref(String* newURL);
     void setHost(String* newHost);
     void setHostname(String* newHostname);
     void setPort(String* newPort);
@@ -78,6 +82,7 @@ public:
                   NavigationSource source = NavigationSource::Other);
 
 private:
+    ResourceURL* resolve(Document* entry, String* url);
     void assign(ResourceURL* url, bool force = false,
                 NavigationSource source = NavigationSource::Other);
     void assign(ResourceURL* url, ReferrerURL* referrerURL, bool force = false,

@@ -598,6 +598,48 @@ TEST_F(NewWindowTest, FirstLoadStartsWhenCreateReturns)
     EXPECT_EQ("NewWindowTest/1.0", eval("w.ua"));
 }
 
+// A URL given to open() or location of another window is relative to the
+// document of the script that calls, and that document is the referrer. The
+// other window, an empty one here, could not even resolve it.
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+TEST_F(NewWindowTest, URLForAnotherWindowIsRelativeToCaller)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    for (const char* navigation :
+         { "w.open('child.html', '_self')", "w.location = 'child.html'",
+           "w.location.href = 'child.html'", "w.location.assign('child.html')",
+           "w.location.replace('child.html')",
+           "w.document.location = 'child.html'" }) {
+        SCOPED_TRACE(navigation);
+        eval(std::string("window.w = window.open('about:blank');") +
+             navigation);
+        ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+        EXPECT_EQ(http("child.html"), eval("w.location.href"));
+        EXPECT_EQ(http("opener.html"), eval("w.document.referrer"));
+    }
+    EXPECT_EQ("SyntaxError", eval("try { w.location = 'http://a:99999' } "
+                                  "catch (e) { e.name }"));
+    // A function of the other window is the one that navigates it, but the
+    // script that was entered is still the caller's.
+    write("go.html",
+          "<script>var ready = true;"
+          "var go = how => eval(how);</script>");
+    for (const char* navigation :
+         { "location = 'child.html?go'", "location.href = 'child.html?go'",
+           "location.assign('child.html?go')",
+           "location.replace('child.html?go')" }) {
+        SCOPED_TRACE(navigation);
+        eval("window.w = window.open('go.html')");
+        ASSERT_TRUE(spinUntil(m_opener, "w.go"));
+        eval(std::string("w.go(\"") + navigation + "\")");
+        ASSERT_TRUE(spinUntil(m_opener, "w.ready && !w.go"));
+        EXPECT_EQ(http("child.html?go"), eval("w.location.href"));
+        EXPECT_EQ(http("go.html"), eval("w.document.referrer"));
+    }
+}
+
 // create can make the container with other arguments; the adopted window
 // takes their size, and keeps the opener's locale and time zone.
 TEST_F(NewWindowTest, AdoptedWindowTakesSizeAndKeepsOpenersLocale)
