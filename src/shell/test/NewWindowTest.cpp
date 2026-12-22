@@ -1409,6 +1409,48 @@ TEST_F(NewWindowTest, CloseHandlerCanLoadAnotherPage)
     EXPECT_EQ(1, asked);
 }
 
+// --- Destroyed by a page that is about to leave ---
+
+// A beforeunload handler that calls the embedder can end with the container
+// destroyed. What was about to happen to the window is then off.
+TEST_F(NewWindowTest, DestroyedInBeforeUnloadOfANavigation)
+{
+    for (const char* page : { "next.html", "about:blank" }) {
+        SCOPED_TRACE(page);
+        if (!m_opener) {
+            m_opener = create();
+        }
+        m_opener->AddJavaScriptInterface("embedder", "exit",
+                                         [this](const std::string&) {
+                                             destroy(m_opener);
+                                             return std::string();
+                                         });
+        write("next.html", "<p>next</p>");
+        serveOpener(
+            "<iframe srcdoc='<p>frame</p>'></iframe>"
+            "<script>onbeforeunload = () => { embedder.exit(''); };</script>");
+        m_opener->LoadURL(page[0] == 'n' ? http(page) : page);
+        spin();
+        EXPECT_FALSE(m_opener);
+    }
+}
+
+TEST_F(NewWindowTest, DestroyedInBeforeUnloadOfClose)
+{
+    int asked = 0;
+    m_opener->RegisterOnCloseWindowHandler(
+        [&asked](LWE::WebContainer*) { asked++; });
+    m_opener->AddJavaScriptInterface("embedder", "exit",
+                                     [this](const std::string&) {
+                                         destroy(m_opener);
+                                         return std::string();
+                                     });
+    serveOpener(
+        "<script>onbeforeunload = () => { embedder.exit(''); };</script>");
+    eval("window.close()");
+    spin();
+    EXPECT_FALSE(m_opener);
+    EXPECT_EQ(0, asked);
 }
 
 // --- The opener goes away ---
