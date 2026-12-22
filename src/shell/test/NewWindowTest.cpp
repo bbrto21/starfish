@@ -137,8 +137,13 @@ namespace {
                 }
                 char buffer[4096];
                 ssize_t length = recv(client, buffer, sizeof(buffer), 0);
+                // The window of the request was closed before it was sent.
+                if (length <= 0) {
+                    close(client);
+                    continue;
+                }
                 // "GET /<path>[?<query>] HTTP/1.1"
-                std::string request(buffer, length > 0 ? length : 0);
+                std::string request(buffer, length);
                 size_t start = request.find(' ');
                 size_t end = request.find_first_of(" ?", start + 1);
                 std::string path =
