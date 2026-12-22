@@ -211,7 +211,10 @@ WPT runners default to 60 seconds per Starfish process. The standalone
 commands accept `--timeout` to override the default.
 `wpt_serve_testharness` runs `webaudio_*.res` as a second group in the same
 `wpt serve` session. Web Audio uses 2 jobs because offline audio renders
-are memory- and CPU-heavy in Debug builds. The other group uses 8 jobs.
+are memory- and CPU-heavy in Debug builds. `html_window_open.res` also runs
+in a group of its own with 2 jobs: each window is a client of the X server,
+which accepts 256, and one page holds up to 95 windows open. The other groups
+use 8 jobs.
 `STARFISH_BIN=<binary>` overrides `./Starfish` for every
 `wpt_runner.py`-based run.
 
