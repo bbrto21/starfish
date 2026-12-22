@@ -1007,6 +1007,7 @@ void WebContainerImpl::Reload()
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
         m_webView->messageLoop(), [=]() -> void {
             if (m_webView->mainBrowsingContext()) {
+                m_webView->keepOpen();
                 m_webView->mainBrowsingContext()
                     ->window()
                     ->location()
@@ -1035,6 +1036,7 @@ void WebContainerImpl::GoBack()
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
         m_webView->messageLoop(), [=]() -> void {
             if (m_webView->mainBrowsingContext()) {
+                m_webView->keepOpen();
                 m_webView->mainBrowsingContext()->window()->history()->back();
             }
         });
@@ -1045,6 +1047,7 @@ void WebContainerImpl::GoForward()
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadAsync(
         m_webView->messageLoop(), [=]() -> void {
             if (m_webView->mainBrowsingContext()) {
+                m_webView->keepOpen();
                 m_webView->mainBrowsingContext()
                     ->window()
                     ->history()
