@@ -62,8 +62,8 @@ https://web-platform.test:8443/html/browsers/windows/clear-window-name.https.htm
 # [known-fail:USER_ACTIVATION_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/windows/consume-user-activation/window-open.html
 http://web-platform.test:8000/html/browsers/windows/dangling-markup-window-name.html
 http://web-platform.test:8000/html/browsers/windows/embedded-opener-a-form.html
-# [known-fail:NESTED_CONTEXT_OPENER_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/windows/embedded-opener-remove-frame.html
-# [known-fail:NESTED_CONTEXT_OPENER_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/windows/embedded-opener.html
+http://web-platform.test:8000/html/browsers/windows/embedded-opener-remove-frame.html
+http://web-platform.test:8000/html/browsers/windows/embedded-opener.html
 http://web-platform.test:8000/html/browsers/windows/noreferrer-null-opener.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/windows/noreferrer-window-name.html
 http://web-platform.test:8000/html/browsers/windows/targeting-cross-origin-nested-browsing-contexts.html
