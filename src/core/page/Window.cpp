@@ -651,8 +651,11 @@ Optional<WindowProxy*> Window::open(Document* source, String* url,
     // context": the opener of another window becomes this one. A window is
     // not made its own opener: without a group its WindowProxy does not
     // outlive a navigation, so the value could not be kept.
-    if (context->isTopLevelBrowsingContext() &&
-        context->webView() != webView()) {
+    if (!context->isTopLevelBrowsingContext()) {
+        if (context != m_browsingContext) {
+            context->sourceElement()->setOpener(window());
+        }
+    } else if (context->webView() != webView()) {
         context->webView()->setOpener(window());
     }
     return context->window()->window();
@@ -694,22 +697,26 @@ Window::TargetNavigation Window::navigateTarget(String* target, bool noopener,
 
 ScriptValue Window::opener()
 {
-    if (m_browsingContext->isDisposed() ||
-        !m_browsingContext->isTopLevelBrowsingContext()) {
+    if (m_browsingContext->isDisposed()) {
         return scriptNull();
     }
-    Optional<WindowProxy*> opener = webView()->opener();
+    Optional<WindowProxy*> opener =
+        m_browsingContext->isTopLevelBrowsingContext()
+            ? webView()->opener()
+            : m_browsingContext->sourceElement()->opener();
     return opener ? opener->scriptValue() : scriptNull();
 }
 
 void Window::setOpener(ScriptValue value)
 {
-    if (m_browsingContext->isDisposed()) {
-        return;
-    }
     if (value->isNull()) {
+        if (m_browsingContext->isDisposed()) {
+            return;
+        }
         if (m_browsingContext->isTopLevelBrowsingContext()) {
             webView()->setOpener(nullptr);
+        } else {
+            m_browsingContext->sourceElement()->setOpener({});
         }
         return;
     }

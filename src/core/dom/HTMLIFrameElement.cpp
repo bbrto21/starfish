@@ -204,6 +204,7 @@ void HTMLIFrameElement::didNodeRemovedFromDocumentTree()
     // browsing context and a new WindowProxy). Keeping the proxy would keep
     // the old Window and its document reachable through this element.
     m_contentWindowProxy = nullptr;
+    m_opener = WeakPointer<WindowProxy>();
     if (m_historyManager) {
         m_historyManager->clear();
     }
@@ -312,6 +313,21 @@ void HTMLIFrameElement::setReferrerPolicy(String* policy)
     if (ReferrerURL::isValidPolicy(policy)) {
         setAttribute(starfish()->staticStrings()->m_referrerpolicy, policy);
     }
+}
+
+Optional<WindowProxy*> HTMLIFrameElement::opener()
+{
+    Optional<WindowProxy*> opener = m_opener.get();
+    if (opener && opener->window()->browsingContext()->isDisposed()) {
+        return {};
+    }
+    return opener;
+}
+
+void HTMLIFrameElement::setOpener(Optional<WindowProxy*> opener)
+{
+    m_opener = opener ? WeakPointer<WindowProxy>(opener.value())
+                      : WeakPointer<WindowProxy>();
 }
 
 void HTMLIFrameElement::navigate(ResourceURL* url, HistoryManagerAction type,

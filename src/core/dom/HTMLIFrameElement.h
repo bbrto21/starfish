@@ -21,6 +21,7 @@
 #define __StarfishHTMLIFrameElement__
 
 #include "core/dom/HTMLElement.h"
+#include "core/util/WeakPointer.h"
 #include "browser/history/HistoryManager.h"
 #include "binding/WindowProxy.h"
 
@@ -95,6 +96,12 @@ public:
         return m_browsingContext;
     }
 
+    // https://html.spec.whatwg.org/multipage/document-sequences.html#opener-browsing-context
+    // window.open() gives a frame it targets an opener too. It stays when the
+    // frame is navigated, and does not keep the page of the opener alive.
+    Optional<WindowProxy*> opener();
+    void setOpener(Optional<WindowProxy*> opener);
+
     void navigate(ResourceURL* url, HistoryManagerAction type,
                   ReferrerURL* referrerURL,
                   CustomHTMLIFrameElementType elementType =
@@ -119,6 +126,7 @@ protected:
         GC_set_bit(desc,
                    GC_WORD_OFFSET(HTMLIFrameElement, m_contentWindowProxy));
         GC_set_bit(desc, GC_WORD_OFFSET(HTMLIFrameElement, m_historyManager));
+        GC_set_bit(desc, GC_WORD_OFFSET(HTMLIFrameElement, m_opener));
         HTMLElement::fillGCDescriptor(desc);
     }
 
@@ -127,6 +135,7 @@ protected:
     BrowsingContext* m_browsingContext;
     WindowProxy* m_contentWindowProxy;
     Optional<HistoryManager*> m_historyManager;
+    WeakPointer<WindowProxy> m_opener;
     bool m_isContentDocumentDisabled;
 
     void loadSrc();
