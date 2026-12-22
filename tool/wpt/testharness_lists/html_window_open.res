@@ -27,9 +27,9 @@ http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-fe
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open_initial_size.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/script-closable.html
 http://web-platform.test:8000/html/browsers/the-window-object/window-open-invalid-url.html
-# [known-fail:NOREFERRER_ABOUT_BLANK] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noreferrer.html
+http://web-platform.test:8000/html/browsers/the-window-object/window-open-noreferrer.html
 # [known-fail:NOOPENER_POPUP_PER_SPEC] http://web-platform.test:8000/html/browsers/the-window-object/window-open-popup-behavior.html
-# [known-fail:NOREFERRER_ABOUT_BLANK] http://web-platform.test:8000/html/browsers/the-window-object/window-open-windowfeatures-values.html
+http://web-platform.test:8000/html/browsers/the-window-object/window-open-windowfeatures-values.html
 # [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse-in-nested-browsing-contexts.tentative.html
 # [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse.tentative.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-noopener.html
