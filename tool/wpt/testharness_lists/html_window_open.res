@@ -1,5 +1,5 @@
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_beforeunload.html
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_noopener_beforeunload.html
+http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_noopener_beforeunload.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_pagehide.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_script_defer.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_unload.html
@@ -25,13 +25,13 @@ http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-fe
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-tokenization-width-height.html
 # [auto-fail:TIMEOUT] http://web-platform.test:8000/html/browsers/the-window-object/open-close/open_fires_resize.tentative.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open_initial_size.html
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/script-closable.html
+http://web-platform.test:8000/html/browsers/the-window-object/open-close/script-closable.html
 http://web-platform.test:8000/html/browsers/the-window-object/window-open-invalid-url.html
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noreferrer.html
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-popup-behavior.html
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-windowfeatures-values.html
+# [known-fail:NOREFERRER_ABOUT_BLANK] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noreferrer.html
+# [known-fail:NOOPENER_POPUP_PER_SPEC] http://web-platform.test:8000/html/browsers/the-window-object/window-open-popup-behavior.html
+# [known-fail:NOREFERRER_ABOUT_BLANK] http://web-platform.test:8000/html/browsers/the-window-object/window-open-windowfeatures-values.html
 # [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse-in-nested-browsing-contexts.tentative.html
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse.tentative.html
+# [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse.tentative.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-noopener.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-scoped-to-browsing-context-group.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/no-proactive-swap-when-other-contexts-in-group.html
@@ -65,15 +65,15 @@ http://web-platform.test:8000/html/browsers/windows/embedded-opener-a-form.html
 http://web-platform.test:8000/html/browsers/windows/embedded-opener-remove-frame.html
 http://web-platform.test:8000/html/browsers/windows/embedded-opener.html
 http://web-platform.test:8000/html/browsers/windows/noreferrer-null-opener.html
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/windows/noreferrer-window-name.html
+# [known-fail:BLOB_URL_PER_WINDOW] http://web-platform.test:8000/html/browsers/windows/noreferrer-window-name.html
 http://web-platform.test:8000/html/browsers/windows/targeting-cross-origin-nested-browsing-contexts.html
 http://web-platform.test:8000/html/browsers/windows/targeting-with-embedded-null-in-target.html
 # [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/BarProp.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/close-method.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/closed-attribute.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/name-attribute.window.html
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/noopener-noreferrer-BarProp.window.html
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/noopener-noreferrer-sizing.window.html
+http://web-platform.test:8000/html/browsers/the-window-object/noopener-noreferrer-BarProp.window.html
+http://web-platform.test:8000/html/browsers/the-window-object/noopener-noreferrer-sizing.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/no_window_open_when_term_nesting_level_nonzero.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-is-popup-condition.html?combination
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-is-popup-condition.html?position
@@ -83,7 +83,7 @@ http://web-platform.test:8000/html/browsers/the-window-object/window-open-defaul
 http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?_parent
 http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?_self
 http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?_top
-# [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?indexed
+http://web-platform.test:8000/html/browsers/the-window-object/window-open-noopener.html?indexed
 http://web-platform.test:8000/html/browsers/the-window-object/window-opener-unconfigurable.window.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/opener-setter.window.html
 # [auto-fail:TIMEOUT] http://web-platform.test:8000/html/browsers/windows/nested-browsing-contexts/name-attribute.window.html
