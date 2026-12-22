@@ -108,7 +108,7 @@ void ScriptBindingSecurity::checkWindowMemberAccess(
         "framesGetterFunction",
         "lengthGetterFunction",
         "locationWindowGetterFunction",
-        "locationSetterFunction",
+        "locationWindowSetterFunction",
         "openerGetterFunction",
         "parentGetterFunction",
         "topGetterFunction",

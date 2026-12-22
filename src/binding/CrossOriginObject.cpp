@@ -37,6 +37,17 @@ ValueRef* postMessageWindowFunction(ExecutionStateRef* state,
                                     ValueRef* thisValue, size_t argc,
                                     ValueRef** argv, bool isNewExpression);
 
+// LocationCustomBinding.cpp
+ValueRef* locationWindowSetterFunction(ExecutionStateRef* state,
+                                       ValueRef* thisValue, size_t argc,
+                                       ValueRef** argv, bool isNewExpression);
+ValueRef* hrefLocationSetterFunction(ExecutionStateRef* state,
+                                     ValueRef* thisValue, size_t argc,
+                                     ValueRef** argv, bool isNewExpression);
+ValueRef* replaceLocationFunction(ExecutionStateRef* state, ValueRef* thisValue,
+                                  size_t argc, ValueRef** argv,
+                                  bool isNewExpression);
+
 // GENERATE_WINDOW() lets the functions below run on a cross-origin window by
 // their names, which are those of the generated binding.
 
@@ -95,15 +106,6 @@ ValueRef* locationWindowGetterFunction(ExecutionStateRef* state,
     return location->crossOriginProxy.value();
 }
 
-static ValueRef* locationSetterFunction(ExecutionStateRef* state,
-                                        ValueRef* thisValue, size_t argc,
-                                        ValueRef** argv, bool isNewExpression)
-{
-    GENERATE_WINDOW();
-    window->location()->setHref(toBrowserString(state, argv[0]));
-    return ValueRef::createUndefined();
-}
-
 static ValueRef* closeFunction(ExecutionStateRef* state, ValueRef* thisValue,
                                size_t argc, ValueRef** argv,
                                bool isNewExpression)
@@ -149,27 +151,6 @@ static ValueRef* blurFunction(ExecutionStateRef* state, ValueRef* thisValue,
     return ValueRef::createUndefined();
 }
 
-static ValueRef* hrefSetterFunction(ExecutionStateRef* state,
-                                    ValueRef* thisValue, size_t argc,
-                                    ValueRef** argv, bool isNewExpression)
-{
-    GENERATE_THIS_AND_CHECK_TYPE(Location);
-    originalObj->setHref(toBrowserString(state, argv[0]));
-    return ValueRef::createUndefined();
-}
-
-static ValueRef* replaceFunction(ExecutionStateRef* state, ValueRef* thisValue,
-                                 size_t argc, ValueRef** argv,
-                                 bool isNewExpression)
-{
-    GENERATE_THIS_AND_CHECK_TYPE(Location);
-    if (!argc) {
-        THROW_EXCEPTION("replace requires a URL argument");
-    }
-    originalObj->replace(toBrowserString(state, argv[0]));
-    return ValueRef::createUndefined();
-}
-
 struct CrossOriginProperty {
     const char* name;
     // An operation has `method`, an attribute one or both of the others.
@@ -184,7 +165,7 @@ static const CrossOriginProperty windowProperties[] = {
     { "window", nullptr, 0, windowGetterFunction, nullptr },
     { "self", nullptr, 0, windowGetterFunction, nullptr },
     { "location", nullptr, 0, locationWindowGetterFunction,
-      locationSetterFunction },
+      locationWindowSetterFunction },
     { "close", closeFunction, 0, nullptr, nullptr },
     { "closed", nullptr, 0, closedGetterFunction, nullptr },
     { "focus", focusFunction, 0, nullptr, nullptr },
@@ -198,8 +179,8 @@ static const CrossOriginProperty windowProperties[] = {
 };
 
 static const CrossOriginProperty locationProperties[] = {
-    { "href", nullptr, 0, nullptr, hrefSetterFunction },
-    { "replace", replaceFunction, 1, nullptr, nullptr },
+    { "href", nullptr, 0, nullptr, hrefLocationSetterFunction },
+    { "replace", replaceLocationFunction, 1, nullptr, nullptr },
 };
 
 static FunctionObjectRef* createFunction(ExecutionStateRef* state,
