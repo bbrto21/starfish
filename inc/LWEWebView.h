@@ -313,6 +313,24 @@ private:
     LWEDelegateRef m_delegate;
 };
 
+// Callbacks given to a WebContainer run on the LWE thread. When LWE has a
+// thread of its own (see LWE::IsUsingSeparateThread), that has consequences:
+//
+// - A callback must not wait for the embedder's thread, nor for a lock which
+//   that thread holds while it calls LWE. A call that returns a result, such
+//   as EvaluateJavaScript, blocks its caller until the LWE thread has served
+//   it, so the two threads would wait for each other. Keep the data, or post
+//   it to the embedder's thread without waiting.
+// - A callback of AddJavaScriptInterface runs while the process main thread is
+//   paused. It must not wait for that thread at any time, even when no call
+//   into LWE is in progress.
+//
+// Registering a callback takes effect on a later turn of the LWE thread's
+// loop, with or without a thread of its own. Until then the previous callback
+// can still be called, so what it uses must stay valid. Only the
+// RegisterPreRenderingHandler, RegisterOnRenderedHandler,
+// RegisterCanRenderingHandler and RegisterGetScreenMatrixHandler functions
+// have taken effect when they return.
 class LWE_EXPORT WebContainer {
 public:
     // Function set for render to buffer
