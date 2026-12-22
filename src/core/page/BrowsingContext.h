@@ -101,6 +101,11 @@ public:
 
     void pause();
     void resume();
+    // Fires pagehide and unload at the windows of this context and of the ones
+    // nested in it, once. dispose() does it too; a caller that has to tear
+    // something down before dispose() does it first, while script still sees
+    // the page as it was.
+    void fireUnloadEvents();
     void dispose();
     // The view of a disposed context is gone; see
     // WebView::registerDocument().
@@ -433,6 +438,7 @@ private:
     HTMLIFrameElement* m_sourceElement;
 
     bool m_disposed : 1;
+    bool m_didFireUnloadEvents : 1;
     bool m_needsStyleRecalc : 1;
     bool m_styleRecalcRenderingSkipped : 1;
     bool m_needsStyleRecalcForWholeDocument : 1;

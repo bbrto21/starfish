@@ -151,6 +151,7 @@ BrowsingContext::BrowsingContext(WebView* webView, HTMLIFrameElement* source,
 void BrowsingContext::initFlags()
 {
     m_disposed = false;
+    m_didFireUnloadEvents = false;
     m_needsStyleRecalc = false;
     m_styleRecalcRenderingSkipped = false;
     m_needsStyleRecalcForWholeDocument = false;
@@ -734,8 +735,32 @@ void BrowsingContext::onIdle()
     iterateChildContext([](BrowsingContext* ctx) { ctx->onIdle(); });
 }
 
+// https://html.spec.whatwg.org/multipage/document-lifecycle.html#unload-a-document-and-its-descendants
+void BrowsingContext::fireUnloadEvents()
+{
+    if (m_didFireUnloadEvents || !m_window) {
+        return;
+    }
+    m_didFireUnloadEvents = true;
+
+    // Raised before the descendants are unloaded, so that their handlers
+    // cannot navigate this document either.
+    Document* unloadedDocument = document();
+    unloadedDocument->setIsUnloading(true);
+    starfish()->increaseTerminationNestingLevel();
+    iterateChildContext([](BrowsingContext* ctx) { ctx->fireUnloadEvents(); });
+    m_window->dispatchUnloadEvents();
+    starfish()->decreaseTerminationNestingLevel();
+    unloadedDocument->setIsUnloading(false);
+}
+
 void BrowsingContext::dispose()
 {
+    fireUnloadEvents();
+    if (m_disposed) {
+        // A handler removed or navigated the iframe of this context.
+        return;
+    }
     m_disposed = true;
 #ifdef STARFISH_ENABLE_MULTIMEDIA
     for (size_t i = 0; i < m_existingMediaElements.size(); i++) {

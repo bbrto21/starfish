@@ -248,8 +248,13 @@ void HTMLIFrameElement::unloadSrc()
             // result
             webView()->setNeedsEstablishesStackingContext();
         }
-        m_browsingContext->dispose();
-        m_browsingContext = nullptr;
+        BrowsingContext* context = m_browsingContext;
+        context->dispose();
+        // An unload handler can navigate this element, or remove and insert
+        // it again: the context that made is not the one to drop.
+        if (m_browsingContext == context) {
+            m_browsingContext = nullptr;
+        }
     }
 }
 
@@ -333,7 +338,12 @@ void HTMLIFrameElement::navigate(ResourceURL* url, HistoryManagerAction type,
         if (m_browsingContext) {
             name = m_browsingContext->name();
         }
+        bool wasConnected = isConnected();
         unloadSrc();
+        if (wasConnected && !isConnected()) {
+            // An unload handler removed this element.
+            return;
+        }
         unmarkContentDocumentDisabled();
 
         CSPDirectives directiveType;

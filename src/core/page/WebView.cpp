@@ -869,6 +869,9 @@ void WebView::destroy()
     // Scripts of this view can still run below, as handlers of what the
     // windows destroyed with it had under way. They open no window.
     m_isBeingDestroyed = true;
+    if (mainBrowsingContext()) {
+        mainBrowsingContext()->fireUnloadEvents();
+    }
     // The windows this view opened that no container adopted go with it.
     if (m_starfish->newWindowRegistry()) {
         m_starfish->newWindowRegistry()->willDestroy(this);
@@ -1546,6 +1549,10 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
                               Optional<PendingNavigation*> pending,
                               Optional<Resource*> resource)
 {
+    if (mainBrowsingContext()) {
+        mainBrowsingContext()->fireUnloadEvents();
+    }
+
     clearBlobURLStore();
     clearMediaSourceBlobURLStore();
     clearActiveImageURLsInRenderingSet();
