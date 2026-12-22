@@ -1795,13 +1795,20 @@ void Window::cancelAnimationFrame(int32_t reqID)
     webView()->timer()->cancelAnimationFrame(reqID);
 }
 
+// https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-name
 String* Window::name()
 {
+    if (m_browsingContext->isDisposed()) {
+        return String::emptyString;
+    }
     return m_browsingContext->name();
 }
 
 void Window::setName(String* name)
 {
+    if (m_browsingContext->isDisposed()) {
+        return;
+    }
     m_browsingContext->setName(name);
 }
 
