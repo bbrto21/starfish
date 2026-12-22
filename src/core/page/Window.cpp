@@ -313,6 +313,9 @@ void Window::dispatchUnloadEvents()
                 starfish()->staticStrings()->m_pagehide.localName(),
                 PageTransitionEventInit(true, true)),
             true);
+        if (m_browsingContext->isGone()) {
+            return;
+        }
     }
     // Documents are not kept for a later traversal: none is salvageable, so
     // unload always follows.

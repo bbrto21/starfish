@@ -243,6 +243,9 @@ void Resource::didHeaderReceived(
                 navigation->m_keepActiveDocument = true;
             } else if (!doc->webView()->commitPendingNavigation(this)) {
                 navigation->m_keepActiveDocument = true;
+                if (doc->webView()->isDestroyed()) {
+                    return;
+                }
                 doc->webView()->discardFinishedNavigation(
                     doc->browsingContext());
             }
@@ -322,7 +325,10 @@ void Resource::didLoadFailed()
              !doc->webView()->commitPendingNavigation(this))) {
             m_resourceRequest = nullptr;
             m_resourceClients.clear();
-            doc->webView()->discardFinishedNavigation(doc->browsingContext());
+            if (!doc->webView()->isDestroyed()) {
+                doc->webView()->discardFinishedNavigation(
+                    doc->browsingContext());
+            }
             return;
         }
     }

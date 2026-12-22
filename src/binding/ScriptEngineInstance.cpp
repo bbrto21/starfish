@@ -120,6 +120,10 @@ void MicroTaskExecutionManager::forceInvokeDrainMicroTaskQueue()
 
 MicroTaskExecutionManager::~MicroTaskExecutionManager()
 {
+    if (!m_engine->engineInstance()) {
+        // What ran in between destroyed the view, and the engine with it.
+        return;
+    }
     // drainMicroTaskQueue must be called while macroTaskCounter > 0
     // because JS code executed during drain (e.g. Promise reactions)
     // can call queueMicrotask(), which asserts macroTaskCounter > 0
