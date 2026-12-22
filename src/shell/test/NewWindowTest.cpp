@@ -1566,6 +1566,30 @@ TEST_F(NewWindowTest, ScriptGoesOnAfterItsContainerIsDestroyed)
     EXPECT_FALSE(m_opener);
 }
 
+// The page an embedder destroys can ask the embedder to destroy it.
+TEST_F(NewWindowTest, DestroyedAgainInUnloadOfDestroy)
+{
+    for (const char* event : { "pagehide", "unload" }) {
+        SCOPED_TRACE(event);
+        if (!m_opener) {
+            m_opener = create();
+        }
+        LWE::WebContainer* container = m_opener;
+        int exits = 0;
+        container->AddJavaScriptInterface("embedder", "exit",
+                                          [&](const std::string&) {
+                                              exits++;
+                                              container->Destroy();
+                                              return std::string();
+                                          });
+        serveOpener(std::string("<script>addEventListener('") + event +
+                    "', () => { embedder.exit(''); });</script>");
+        destroy(container);
+        spin(0.2);
+        EXPECT_EQ(1, exits);
+    }
+}
+
 // --- The opener goes away ---
 
 // Destroying the opener destroys its waiting windows first, which runs
@@ -2266,6 +2290,11 @@ TEST(NewWindowThreadModeDeathTest, OpenerDestroyedWhilePending)
 TEST(NewWindowThreadModeDeathTest, DestroyedInUnloadOfANavigation)
 {
     EXPECT_PASSES_IN_OWN_PROCESS(destroyInUnloadInThreadMode(true));
+}
+
+TEST(NewWindowThreadModeDeathTest, DestroyedAgainInUnloadOfDestroy)
+{
+    EXPECT_PASSES_IN_OWN_PROCESS(destroyInUnloadInThreadMode(false));
 }
 #endif
 
