@@ -110,6 +110,8 @@ Optional<WebView*> NewWindowRegistry::open(Window* creator,
     entry->isAdoptionFinished = false;
     entry->isClosing = false;
     entry->isCloseRequested = false;
+    entry->isScriptURLOfOpener =
+        url && url->isJavascriptURL() && !request->features.noopener;
     m_entries.push_back(entry);
 
     HandlerParam param = { request, entry->id, false };
@@ -241,7 +243,11 @@ void NewWindowRegistry::startFirstLoad(Entry* entry)
         view->setAwaitsContainer(false);
         view->setNeedsFullRepainting();
     }
-    view->startFirstLoad(entry->url, entry->referrer);
+    if (entry->isScriptURLOfOpener) {
+        view->runScriptURLAsFirstLoad(entry->url.value());
+    } else {
+        view->startFirstLoad(entry->url, entry->referrer);
+    }
     if (entry->isCloseRequested) {
         // The embedder registered its handlers by now.
         view->askEmbedderToClose();
@@ -309,6 +315,7 @@ void NewWindowRegistry::holdNavigation(WebView* view, ResourceURL* url,
     Optional<Entry*> entry = find(view);
     if (entry) {
         entry.value()->url = url;
+        entry.value()->isScriptURLOfOpener = false;
         entry.value()->referrer = referrer;
     }
 }

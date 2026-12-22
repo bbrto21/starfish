@@ -273,6 +273,9 @@ public:
     // creator: the window whose script opened it; none for noopener.
     void openAsNewWindow(WebView* opener, Optional<Window*> creator);
     void startFirstLoad(Optional<ResourceURL*> url, ReferrerURL* referrerURL);
+    // The same for a javascript: URL from a script of the origin the initial
+    // document has.
+    void runScriptURLAsFirstLoad(ResourceURL* url);
     // https://html.spec.whatwg.org/multipage/nav-history-apis.html#script-closable
     bool isScriptClosable();
     // window.close(): the embedder owns the container, so it is asked.
