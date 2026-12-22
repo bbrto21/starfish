@@ -103,6 +103,7 @@ public:
 
     ExecutionContext* executionContext() const override;
 
+    void dispatchUnloadEvents();
     void dispose();
 
     // IDL methods

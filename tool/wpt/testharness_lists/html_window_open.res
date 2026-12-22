@@ -1,8 +1,8 @@
 # [known-fail:CLOSE_FIRES_NO_UNLOAD_EVENTS] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_beforeunload.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_noopener_beforeunload.html
-# [known-fail:CLOSE_FIRES_NO_UNLOAD_EVENTS] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_pagehide.html
+http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_pagehide.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_script_defer.html
-# [known-fail:CLOSE_FIRES_NO_UNLOAD_EVENTS] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_unload.html
+http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_unload.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/closed-after-close.html
 # [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/creating_browsing_context_test_01.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-innerwidth-innerheight.html
@@ -69,7 +69,7 @@ http://web-platform.test:8000/html/browsers/windows/noreferrer-null-opener.html
 http://web-platform.test:8000/html/browsers/windows/targeting-cross-origin-nested-browsing-contexts.html
 http://web-platform.test:8000/html/browsers/windows/targeting-with-embedded-null-in-target.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/BarProp.window.html
-# [known-fail:CLOSE_FIRES_NO_UNLOAD_EVENTS] http://web-platform.test:8000/html/browsers/the-window-object/close-method.window.html
+http://web-platform.test:8000/html/browsers/the-window-object/close-method.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/closed-attribute.window.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/name-attribute.window.html
 # [known-fail:BROADCASTCHANNEL_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/noopener-noreferrer-BarProp.window.html

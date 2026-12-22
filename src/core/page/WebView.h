@@ -301,6 +301,11 @@ public:
     {
         return m_holdsFirstLoad;
     }
+    // Shows the document window.open() made it with: nothing was loaded yet.
+    bool isInitialAboutBlank() const
+    {
+        return m_isInitialAboutBlank;
+    }
     // destroy() leaves the object empty: see the comment there.
     bool isDestroyed() const
     {

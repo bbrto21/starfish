@@ -121,6 +121,20 @@ public:
 #endif
 
     // Created by the first window.open() that reaches an embedder.
+    // https://html.spec.whatwg.org/multipage/webappapis.html#termination-nesting-level
+    unsigned terminationNestingLevel() const
+    {
+        return m_terminationNestingLevel;
+    }
+    void increaseTerminationNestingLevel()
+    {
+        m_terminationNestingLevel++;
+    }
+    void decreaseTerminationNestingLevel()
+    {
+        m_terminationNestingLevel--;
+    }
+
     Optional<NewWindowRegistry*> newWindowRegistry()
     {
         return m_newWindowRegistry;
@@ -193,6 +207,7 @@ protected:
     GCVector<const CounterStyle*> m_counterStyles;
     Optional<BroadcastChannelRegistry*> m_broadcastChannels;
     Optional<NewWindowRegistry*> m_newWindowRegistry;
+    unsigned m_terminationNestingLevel{ 0 };
 
 #ifdef STARFISH_ENABLE_HTTPCACHE
     HTTPCache* m_httpCache = nullptr;

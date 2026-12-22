@@ -284,18 +284,36 @@ void Window::unregisterAudioContext(AudioContext* context)
 
 #endif
 
+// https://html.spec.whatwg.org/multipage/document-lifecycle.html#unload-a-document
+void Window::dispatchUnloadEvents()
+{
+    // Both events are fired with the legacy target override flag: their
+    // target is the document.
+    // The initial about:blank of a new window never fires pageshow, but it is
+    // what the window shows until its first navigation.
+    if (m_document->pageShowing() ||
+        (m_browsingContext->isTopLevelBrowsingContext() &&
+         webView()->isInitialAboutBlank())) {
+        m_document->setPageShowing(false);
+        dispatchEventByUA(
+            m_document,
+            new PageTransitionEvent(
+                m_document->executionContext(),
+                starfish()->staticStrings()->m_pagehide.localName(),
+                PageTransitionEventInit(true, true)),
+            true);
+    }
+    // Documents are not kept for a later traversal: none is salvageable, so
+    // unload always follows.
+    dispatchEventByUA(
+        m_document,
+        new Event(m_document->executionContext(),
+                  starfish()->staticStrings()->m_unload.localName()),
+        true);
+}
+
 void Window::dispose()
 {
-    // https://html.spec.whatwg.org/multipage/document-lifecycle.html#unload-a-document
-    // pagehide goes first, while the window's listeners are still attached.
-    if (m_document->pageShowing()) {
-        m_document->setPageShowing(false);
-        dispatchEventByUA(new PageTransitionEvent(
-            m_document->executionContext(),
-            starfish()->staticStrings()->m_pagehide.localName(),
-            PageTransitionEventInit(true, true)));
-    }
-
     webView()->localStorageNamespace()->removeWindow(this);
     webView()->sessionStorageNamespace()->removeWindow(this);
 #if defined(STARFISH_ENABLE_CDP)
@@ -551,6 +569,12 @@ Optional<WindowProxy*> Window::open(String* url, String* target,
     // The window of a document that is no longer active, such as a closed
     // window another window still holds, opens nothing.
     if (m_browsingContext->isDisposed()) {
+        return {};
+    }
+    // https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
+    // "If the event loop's termination nesting level is nonzero, then return
+    // null."
+    if (starfish()->terminationNestingLevel()) {
         return {};
     }
 

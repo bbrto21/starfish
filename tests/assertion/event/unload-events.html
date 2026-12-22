@@ -1,0 +1,119 @@
+<!doctype html>
+<meta charset="utf-8">
+<body>
+<script>
+if (typeof testEnd !== "function") {
+    window.testEnd = () => console.log("done");
+}
+
+function loadFrame(srcdoc) {
+    return new Promise(resolve => {
+        const frame = document.createElement("iframe");
+        frame.onload = () => {
+            frame.onload = null;
+            resolve(frame);
+        };
+        frame.srcdoc = srcdoc;
+        document.body.appendChild(frame);
+    });
+}
+
+function navigate(frame, srcdoc) {
+    return new Promise(resolve => {
+        frame.onload = () => {
+            frame.onload = null;
+            resolve();
+        };
+        frame.srcdoc = srcdoc;
+    });
+}
+
+function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function testOrderAndTarget() {
+    const log = [];
+    const frame = await loadFrame("<iframe srcdoc='<p>inner</p>'></iframe>");
+    const outer = frame.contentWindow;
+    const inner = outer.frames[0];
+    for (const [name, target] of [["outer", outer], ["inner", inner]]) {
+        for (const type of ["pagehide", "unload"]) {
+            target.addEventListener(type, event => {
+                console.assert(event.currentTarget === target, "fired at the window");
+                console.assert(event.target === target.document, "the target is the document");
+                console.assert(event.isTrusted, "trusted");
+                log.push(name + ":" + type);
+            });
+        }
+    }
+    outer.addEventListener("unload", event => {
+        console.assert(!(event.bubbles || event.cancelable), "unload has no flags");
+        console.assert(outer.closed === false, "not discarded yet");
+        console.assert(outer.parent === window, "parent is still there");
+    });
+    outer.document.body.addEventListener("unload", () => log.push("body"));
+    await navigate(frame, "<p>next</p>");
+    // Whether a parent or its child goes first is not the same everywhere.
+    const outerLog = log.filter(entry => entry.startsWith("outer"));
+    const innerLog = log.filter(entry => entry.startsWith("inner"));
+    console.assert(outerLog.join() === "outer:pagehide,outer:unload", "outer: " + outerLog);
+    console.assert(innerLog.join() === "inner:pagehide,inner:unload", "inner: " + innerLog);
+    console.assert(!log.includes("body"), "unload is not fired at the body");
+    frame.remove();
+}
+
+async function testNavigationIsIgnored() {
+    const frame = await loadFrame("<p id=old>old</p>");
+    const win = frame.contentWindow;
+    const doc = win.document;
+    let count = 0;
+    win.onunload = () => {
+        ++count;
+        win.location.href = "about:blank";
+        win.location.replace("about:blank");
+        doc.open();
+        console.assert(doc.getElementById("old") !== null, "document.open() does nothing");
+    };
+    await navigate(frame, "<p id=next>next</p>");
+    await wait(100);
+    console.assert(count === 1, "unload fires once: " + count);
+    console.assert(frame.contentDocument.getElementById("next") !== null,
+        "the navigation under way wins");
+    frame.remove();
+}
+
+async function testHandlerRemovesFrame() {
+    const frame = await loadFrame("<p>old</p>");
+    let count = 0;
+    frame.contentWindow.onpagehide = () => {
+        ++count;
+        frame.remove();
+    };
+    frame.srcdoc = "<p>next</p>";
+    await wait(100);
+    console.assert(count === 1, "pagehide fires once: " + count);
+    console.assert(frame.contentWindow === null, "a removed frame has no window");
+}
+
+async function testHandlerReinsertsFrame() {
+    const frame = await loadFrame("<p>old</p>");
+    frame.contentWindow.onunload = () => {
+        frame.remove();
+        document.body.appendChild(frame);
+    };
+    frame.srcdoc = "<p>next</p>";
+    await wait(100);
+    console.assert(frame.contentWindow !== null, "an inserted frame has a window");
+    frame.remove();
+}
+
+window.onload = async () => {
+    await testOrderAndTarget();
+    await testNavigationIsIgnored();
+    await testHandlerRemovesFrame();
+    await testHandlerReinsertsFrame();
+    testEnd();
+};
+</script>
+</body>
