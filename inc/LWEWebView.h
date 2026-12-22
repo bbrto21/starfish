@@ -705,14 +705,14 @@ public:
     // window.open() returns null, and links and forms that target a new
     // window load in this container.
     // Return false to refuse: no window is created. Return true and the
-    // engine creates the window, with this container's settings, before
-    // the script continues. The window draws nothing and holds its first
-    // load until AdoptNewWindow gives it a container, inside the handler
-    // or later. Until then it counts against a per-container limit; over
-    // the limit window.open() returns null without asking.
-    // A window adopted inside the handler is accepted whatever the handler
-    // returns. The handler must not wait for a call of AdoptNewWindow on
-    // another thread: that call needs the LWE thread, which the handler
+    // engine creates the window, with this container's settings (its web
+    // security mode included), before the script continues. The window draws
+    // nothing and holds its first load until AdoptNewWindow gives it a
+    // container, inside the handler or later. Until then it counts against a
+    // per-container limit; over the limit window.open() returns null without
+    // asking. A window adopted inside the handler is accepted whatever the
+    // handler returns. The handler must not wait for a call of AdoptNewWindow
+    // on another thread: that call needs the LWE thread, which the handler
     // holds.
     void RegisterOnNewWindowHandler(
         const std::function<bool(WebContainer* opener,
@@ -721,12 +721,18 @@ public:
 
     // Gives the window to the first container `create` makes on the
     // calling thread, with any Create function of the opener's rendering
-    // kind. The container takes its size and device pixel ratio from the
+    // kind. A container `create` makes after that one, or on another
+    // thread, is an ordinary one.
+    // The container takes its size and device pixel ratio from the
     // Create arguments, and keeps the opener's default font, locale and
-    // timezone. The window's first load starts after `create` returns, so
-    // handlers registered inside it see that load. `create` must not load
-    // anything into the container itself: the window already has the
-    // document its opener may hold, and a load replaces it.
+    // timezone. It starts with the opener's settings: when the opener runs
+    // with WebSecurityMode::Disable, so does the window, unless `create`
+    // calls SetSettings with another mode.
+    // The window's first load starts after `create` returns, so handlers
+    // registered and settings made inside it apply to that load. `create`
+    // must not load anything into the container itself (LoadURL, LoadData):
+    // the window already has the document its opener may hold, and that load
+    // replaces it and the page the window was opened for.
     // Returns false without calling `create` when the window is gone or
     // already has a container. Returns false as well when the window goes
     // away or another call adopts it while `create` runs (the container
@@ -743,6 +749,12 @@ public:
     // with window.close(). The engine keeps the container until the
     // embedder destroys it; a window no container adopted is cleaned up by
     // the engine instead.
+    // A container that is not destroyed stays closing: its page sees
+    // window.closed as true, its scripts and links cannot leave the page,
+    // and another window.close() does not call the handler again. To go on
+    // using the container, load something into it (LoadURL, LoadData,
+    // Reload, GoBack, GoForward), which makes it an open window again.
+    // Without a handler window.close() does nothing.
     void RegisterOnCloseWindowHandler(
         const std::function<void(WebContainer*)>& cb);
 

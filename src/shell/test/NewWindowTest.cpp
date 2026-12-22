@@ -1874,6 +1874,87 @@ TEST_F(NewWindowTest, WindowClosedWhileItIsAdopted)
     EXPECT_EQ("true", eval("String(w.closed)"));
 }
 
+// --- What `create` may do ---
+
+// The new container starts with the opener's web security mode, and `create`
+// can give it another one before the first load.
+TEST_F(NewWindowTest, WindowTakesTheOpenersWebSecurityMode)
+{
+    write("child.html", "<script>window.secure = isSecureContext;</script>");
+    LWE::Settings settings = m_opener->GetSettings();
+    settings.SetWebSecurityMode(LWE::WebSecurityMode::Disable);
+    m_opener->SetSettings(settings);
+    for (const char* features : { "", "noopener" }) {
+        for (bool enable : { false, true }) {
+            SCOPED_TRACE(std::string(features) + (enable ? " enable" : ""));
+            LWE::WebSecurityMode inherited = LWE::WebSecurityMode::Enable;
+            answer(Answer::AdoptNow, [&](LWE::WebContainer* container) {
+                LWE::Settings own = container->GetSettings();
+                inherited = own.GetWebSecurityMode();
+                if (enable) {
+                    own.SetWebSecurityMode(LWE::WebSecurityMode::Enable);
+                    container->SetSettings(own);
+                }
+            });
+            serveOpener("<p>opener</p>");
+            eval("window.open('" + http("child.html") + "', '', '" + features +
+                 "')");
+            ASSERT_FALSE(m_adopted.empty());
+            LWE::WebContainer* popup = m_adopted.back();
+            EXPECT_EQ(LWE::WebSecurityMode::Disable, inherited);
+            ASSERT_TRUE(spinUntil(popup, "'secure' in window"));
+            EXPECT_EQ(enable ? LWE::WebSecurityMode::Enable
+                             : LWE::WebSecurityMode::Disable,
+                      popup->GetSettings().GetWebSecurityMode());
+            m_opener->RegisterOnNewWindowHandler(nullptr);
+        }
+    }
+}
+
+// Only the first container `create` makes takes the window.
+TEST_F(NewWindowTest, SecondContainerOfCreateIsAnOrdinaryOne)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('child.html')");
+    ASSERT_EQ(1u, m_pending.size());
+    LWE::WebContainer* first = nullptr;
+    LWE::WebContainer* second = nullptr;
+    EXPECT_TRUE(LWE::WebContainer::AdoptNewWindow(m_pending[0], [&] {
+        first = create();
+        second = create();
+    }));
+    m_pending.clear();
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    EXPECT_EQ("true", first->EvaluateJavaScript("String(!!opener)"));
+    EXPECT_EQ("true", first->EvaluateJavaScript("String(!!window.ready)"));
+    second->LoadURL(http("child.html"));
+    ASSERT_TRUE(spinUntil(second, "window.ready"));
+    EXPECT_EQ("false", second->EvaluateJavaScript("String(!!opener)"));
+}
+
+// What `create` loads replaces the document the opener holds, and what the
+// page asked for.
+TEST_F(NewWindowTest, LoadInsideCreateReplacesTheWindowsDocument)
+{
+    write("child.html", "<script>window.ready = 'child';</script>");
+    write("other.html", "<script>window.ready = 'other';</script>");
+    answer(Answer::AdoptLater);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.w = window.open('child.html');"
+        "w.document.body.textContent = 'filled'");
+    ASSERT_EQ(1u, m_pending.size());
+    EXPECT_TRUE(adopt(m_pending[0], [this](LWE::WebContainer* container) {
+        container->LoadURL(http("other.html"));
+    }));
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    spin();
+    EXPECT_EQ("other", eval("w.ready"));
+    EXPECT_EQ("other", m_adopted[0]->EvaluateJavaScript("window.ready"));
+}
+
 // --- noopener ---
 
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#window-open-steps
@@ -2292,6 +2373,19 @@ namespace {
             if (adoptFrom == AdoptFrom::EmbedderThread) {
                 adopted = LWE::WebContainer::AdoptNewWindow(id, createPopup);
             } else {
+                // A container made on another thread than `create` runs on
+                // does not take the window.
+                LWE::WebContainer* stray = nullptr;
+                EXPECT_FALSE(LWE::WebContainer::AdoptNewWindow(id, [&] {
+                    std::thread maker([&] {
+                        stray = LWE::WebContainer::CreateGL(
+                            getWebContainerArgs(),
+                            getRendererConfig(windows[1]));
+                    });
+                    maker.join();
+                }));
+                ASSERT_TRUE(stray);
+                stray->Destroy();
                 std::thread other([&] {
                     adopted =
                         LWE::WebContainer::AdoptNewWindow(id, createPopup);
