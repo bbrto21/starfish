@@ -635,4 +635,19 @@ Starfish* ResourceRequest::starfish()
 {
     return m_executionContext->webBase()->starfish();
 }
+Optional<ResourceURL*> ResourceRequest::redirectedURL()
+{
+    if (m_lastLocation.empty()) {
+        return {};
+    }
+    String* url =
+        String::createASCIIString(m_lastLocation.data(), m_lastLocation.size());
+    if (ResourceURL::isValidURL(url)) {
+        return new ResourceURL(url);
+    }
+    return new ResourceURL(
+        url, String::createASCIIString(m_lastEffectiveURL.data(),
+                                       m_lastEffectiveURL.size()));
+}
+
 } // namespace Starfish

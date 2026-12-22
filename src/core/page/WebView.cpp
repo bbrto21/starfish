@@ -1674,6 +1674,14 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
         WebOrigin* nextOrigin =
             pending ? pending.value()->context->document()->webOrigin()
                     : WebOrigin::createDocumentOrigin(url);
+        // The document learns of a redirection only when it is built.
+        if (resource) {
+            if (auto redirected =
+                    resource.value()->resourceRequest()->redirectedURL()) {
+                nextOrigin =
+                    WebOrigin::createDocumentOrigin(redirected.value());
+            }
+        }
         if (m_isInitialAboutBlank || (m_isOpenedByScript && opener()) ||
             mainBrowsingContext()->document()->webOrigin()->isSameOrigin(
                 nextOrigin)) {

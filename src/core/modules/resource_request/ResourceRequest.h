@@ -292,6 +292,9 @@ public:
         return m_lastEffectiveURL;
     }
 
+    // Where the last redirection led, empty without one.
+    Optional<ResourceURL*> redirectedURL();
+
     void setLastEffectiveURL(char* effectiveURL)
     {
         m_lastEffectiveURL = effectiveURL;
