@@ -110,6 +110,14 @@ void DedicatedWorkerGlobalScope::initJavaScriptGlobalBinding(
 }
 
 #if defined(STARFISH_WEBWORKER_HOST)
+// The generated lists put every interface exposed to more than one kind of
+// global in the common group, so an interface that Exposed withholds from the
+// host scopes has to be left out here.
+static bool isExposedInHost(const GlobalBindingName& binding)
+{
+    return binding.constructor != &ScriptBindingInstance::fnBroadcastChannel;
+}
+
 #if defined(STARFISH_ENABLE_SHARED_WORKER)
 void SharedWorkerGlobalScope::initJavaScriptGlobalBinding(
     ScriptExecutionState state, ScriptBindingInstance* scriptBindingInstance)
@@ -119,8 +127,10 @@ void SharedWorkerGlobalScope::initJavaScriptGlobalBinding(
         STARFISH_ENUM_GLOBAL_BINDING_SHAREDWORKER_NAMES(WORKER_GLOBAL_BINDING)
     };
     for (const auto& binding : bindings) {
-        scriptBindingInstance->defineGlobalBindingNameAccessor(
-            state, globalObject, binding);
+        if (isExposedInHost(binding)) {
+            scriptBindingInstance->defineGlobalBindingNameAccessor(
+                state, globalObject, binding);
+        }
     }
 
     scriptBindingInstance->fnSharedWorkerGlobalScope();
@@ -135,8 +145,10 @@ void ServiceWorkerGlobalScope::initJavaScriptGlobalBinding(
         STARFISH_ENUM_GLOBAL_BINDING_SERVICEWORKER_NAMES(WORKER_GLOBAL_BINDING)
     };
     for (const auto& binding : bindings) {
-        scriptBindingInstance->defineGlobalBindingNameAccessor(
-            state, globalObject, binding);
+        if (isExposedInHost(binding)) {
+            scriptBindingInstance->defineGlobalBindingNameAccessor(
+                state, globalObject, binding);
+        }
     }
 
     scriptBindingInstance->fnServiceWorkerGlobalScope();
@@ -203,6 +215,7 @@ bool ScriptBindingWorkerInstance<T>::dispatchErrorEventToGlobalScope(
 #if defined(STARFISH_WEBWORKER_HOST)
 // TODO: Remove mockup function
 #define FOR_EACH_MOCKUP_INTERFACE(F) \
+    F(BroadcastChannel)              \
     F(CSS)                           \
     F(EventSource)                   \
     F(FormData)                      \
