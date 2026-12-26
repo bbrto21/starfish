@@ -211,6 +211,10 @@ def cases(context):
         yield Case(name, context.http(
             "assertion/security/origin-boundaries.html?case=" + name +
             "&cross=" + cross))
+    for name in ("left-behind-function",):
+        yield Case("cross-origin-" + name, context.http(
+            "assertion/security/cross-origin-window.html?case=" + name +
+            "&cross=" + cross), timeout=10)
 
 
 SUITE = Suite("web-origin", "Same-origin policy across web origins", cases)

@@ -67,11 +67,12 @@ void WindowProxy::init(ScriptBindingInstance* instance, void* domObjectPointer)
                            nonIndexedStringPropertyNameIfExists)
                         -> OptionalRef<GlobalObjectProxyObjectRef> {
                         Window* window = ((Window*)proxy->extraData());
+                        // The document of the running function's own global
+                        // object. The WindowProxy of that realm may show
+                        // another document by now, as a function outlives the
+                        // document that defined it.
                         Document* accessorSourceDocument =
-                            ((Window*)state->context()
-                                 ->globalObjectProxy()
-                                 ->extraData())
-                                ->document();
+                            fetchDocument(state->context());
                         Document* proxyDocument = window->document();
 
                         if (accessorSourceDocument != proxyDocument &&
