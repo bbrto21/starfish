@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<body>
+<iframe name="namedChild"></iframe>
+<script>
+// Loaded by cross-origin-window.html. `secret` marks this realm: a page of
+// another origin that reads it has reached a function or object of this one.
+var secret = 'CROSS-ORIGIN-SECRET';
+// Page script may replace these [Replaceable] members and add any global.
+var frames = { secret: secret };
+var length = { secret: secret };
+var parent = { secret: secret };
+var self = { secret: secret };
+var focus = { secret: secret };
+var picker = { secret: secret };
+var pagePopupController = { secret: secret };
+window.then = secret;
+window.top.postMessage('cross-origin-window-ready', '*');
+</script>

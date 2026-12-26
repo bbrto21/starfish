@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+// Loaded by cross-origin-window.html, which keeps these functions after
+// navigating this frame to another origin.
+function readSecret(win) { return win.secret; }
+function readOwnGlobal() { return window.secret; }
+function runInWindow(win) { return win.eval('secret'); }
+</script>
