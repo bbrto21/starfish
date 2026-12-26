@@ -69,6 +69,102 @@
 
   // https://html.spec.whatwg.org/multipage/nav-history-apis.html#cross-origin-objects
   var cases = {
+    // CrossOriginGetOwnPropertyHelper creates every function in the realm of
+    // the caller, and page script of the other window cannot replace them.
+    'window-properties': function (win) {
+      windowMethods.forEach(function (name) {
+        attempt(name + ' is a cached function of this realm', function () {
+          return isLocal(win[name]) && win[name] === win[name] &&
+            win[name] !== window[name] && win[name].name === name;
+        });
+        attempt(name + ' has a read-only descriptor', function () {
+          var d = describe(win, name);
+          return d.value === win[name] && !d.writable && !d.enumerable &&
+            d.configurable;
+        });
+      });
+      windowGetters.forEach(function (name) {
+        attempt(name + ' has an accessor of this realm', function () {
+          var d = describe(win, name);
+          return isLocal(d.get) && d.get === describe(win, name).get &&
+            d.get.name === 'get ' + name && !d.enumerable && d.configurable &&
+            (name === 'location' ? isLocal(d.set) : d.set === undefined);
+        });
+      });
+      attempt('window, self and frames are the window itself', function () {
+        return win.window === win && win.self === win && win.frames === win;
+      });
+      attempt('parent and top are this window', function () {
+        return win.parent === window && win.top === window;
+      });
+      attempt('length counts the child frames', function () {
+        return win.length === 1;
+      });
+      attempt('a child frame is reachable by index and by name', function () {
+        return win[0] === win.namedChild && win[0].parent === win &&
+          describe(win, 0).enumerable && !describe(win, 'namedChild').enumerable;
+      });
+      attempt('then and the well-known symbols are undefined', function () {
+        return win.then === undefined &&
+          win[Symbol.toStringTag] === undefined &&
+          win[Symbol.hasInstance] === undefined &&
+          win[Symbol.isConcatSpreadable] === undefined;
+      });
+      ['document', 'secret', 'eval', 'Function', 'name', 'constructor',
+       '__proto__', 'picker', 'pagePopupController', 1, 'missing',
+       Symbol.iterator].forEach(function (key) {
+        denied('reading ' + String(key), function () { return win[key]; });
+        denied('describing ' + String(key), function () {
+          describe(win, key);
+        });
+        denied('testing for ' + String(key), function () { return key in win; });
+      });
+    },
+
+    'window-internal-methods': function (win) {
+      ['focus', 'window', 'picker', 'pagePopupController', 'missing', 0]
+        .forEach(function (key) {
+          denied('writing ' + key, function () { win[key] = 1; });
+          denied('deleting ' + key, function () { delete win[key]; });
+          denied('defining ' + key, function () {
+            Object.defineProperty(win, key, { value: 1 });
+          });
+        });
+      attempt('the prototype is null and cannot change', function () {
+        return Object.getPrototypeOf(win) === null &&
+          !Reflect.setPrototypeOf(win, {}) && Reflect.setPrototypeOf(win, null);
+      });
+      attempt('the window stays extensible', function () {
+        return Object.isExtensible(win) && !Reflect.preventExtensions(win);
+      });
+      attempt('own keys are the allowed names only', function () {
+        var keys = Reflect.ownKeys(win);
+        return keys[0] === '0' && keys.length === 18 &&
+          windowGetters.concat(windowMethods, 'closed', 'opener', 'close',
+                               'then', Symbol.toStringTag, Symbol.hasInstance,
+                               Symbol.isConcatSpreadable)
+            .every(function (key) { return keys.indexOf(key) > 0; });
+      });
+      attempt('only child frames are enumerable', function () {
+        var seen = [];
+        for (var key in win) seen.push(key);
+        return seen.join() === '0' && Object.keys(win).join() === '0';
+      });
+    },
+
+    // The properties stay usable: a message arrives and location navigates.
+    'still-works': function (win) {
+      var reloaded = false;
+      addEventListener('message', function (e) {
+        if (e.source !== win) return;
+        if (e.data === 'cross-origin-window-ready') reloaded = true;
+        check(reloaded, 'setting location must navigate the frame');
+        finish();
+      });
+      win.location = target + '?again';
+      return true;
+    },
+
     // A function outlives the document that defined it. Its realm keeps the
     // origin of that document after its frame shows another one.
     'left-behind-function': function () {

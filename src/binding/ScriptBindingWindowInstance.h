@@ -36,6 +36,10 @@ public:
     {
         return true;
     }
+    // What this realm uses of cross-origin windows, created on first use. See
+    // CrossOriginObject.
+    Optional<Escargot::ObjectRef*> crossOriginWindowProperties;
+
     bool isScriptingEnabled() override;
     bool isScriptingEnabledIgnoringCDP() override;
     bool dispatchErrorEventToGlobalScope(ErrorEventInit& errorInfo) override;
