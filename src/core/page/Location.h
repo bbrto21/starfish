@@ -73,6 +73,11 @@ public:
     void setLocation(String* newURL, ReferrerURL* referrerURL,
                      NavigationSource source = NavigationSource::Other);
 
+    // The object other origins get in place of scriptObject(), created on first
+    // use by CrossOriginObject. All of them share it, as the Location has one
+    // identity for every realm that cannot access it.
+    Optional<ScriptObject> crossOriginProxy;
+
 private:
     void assign(ResourceURL* url,
                 NavigationSource source = NavigationSource::Other);

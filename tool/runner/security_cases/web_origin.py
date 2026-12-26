@@ -211,8 +211,8 @@ def cases(context):
         yield Case(name, context.http(
             "assertion/security/origin-boundaries.html?case=" + name +
             "&cross=" + cross))
-    for name in ("window-properties", "window-internal-methods", "still-works",
-                 "left-behind-function"):
+    for name in ("window-properties", "window-internal-methods", "location",
+                 "still-works", "left-behind-function"):
         yield Case("cross-origin-" + name, context.http(
             "assertion/security/cross-origin-window.html?case=" + name +
             "&cross=" + cross), timeout=10)

@@ -73,12 +73,26 @@ static ValueRef* parentGetterFunction(ExecutionStateRef* state,
     return parent ? parent.value()->scriptValue() : ValueRef::createNull();
 }
 
-static ValueRef* locationGetterFunction(ExecutionStateRef* state,
-                                        ValueRef* thisValue, size_t argc,
-                                        ValueRef** argv, bool isNewExpression)
+// The [Custom] getter of Window.location. A page can apply its own getter to
+// a window of another origin, so it hides that window's Location as well.
+ValueRef* locationWindowGetterFunction(ExecutionStateRef* state,
+                                       ValueRef* thisValue, size_t argc,
+                                       ValueRef** argv, bool isNewExpression)
 {
     GENERATE_WINDOW();
-    return window->location()->scriptValue();
+    Location* location = window->location();
+    if (ScriptBindingSecurity::canAccess(fetchDocument(state->context()),
+                                         window->document())) {
+        return location->scriptValue();
+    }
+    if (!location->crossOriginProxy) {
+        auto* proxy = GlobalObjectProxyObjectRef::createWithCrossOriginHandler(
+            state, location->scriptObject(),
+            CrossOriginObject::locationHandler());
+        proxy->setExtraData(location);
+        location->crossOriginProxy = proxy;
+    }
+    return location->crossOriginProxy.value();
 }
 
 static ValueRef* locationSetterFunction(ExecutionStateRef* state,
@@ -108,6 +122,27 @@ static ValueRef* blurFunction(ExecutionStateRef* state, ValueRef* thisValue,
     return ValueRef::createUndefined();
 }
 
+static ValueRef* hrefSetterFunction(ExecutionStateRef* state,
+                                    ValueRef* thisValue, size_t argc,
+                                    ValueRef** argv, bool isNewExpression)
+{
+    GENERATE_THIS_AND_CHECK_TYPE(Location);
+    originalObj->setHref(toBrowserString(state, argv[0]));
+    return ValueRef::createUndefined();
+}
+
+static ValueRef* replaceFunction(ExecutionStateRef* state, ValueRef* thisValue,
+                                 size_t argc, ValueRef** argv,
+                                 bool isNewExpression)
+{
+    GENERATE_THIS_AND_CHECK_TYPE(Location);
+    if (!argc) {
+        THROW_EXCEPTION("replace requires a URL argument");
+    }
+    originalObj->replace(toBrowserString(state, argv[0]));
+    return ValueRef::createUndefined();
+}
+
 struct CrossOriginProperty {
     const char* name;
     // An operation has `method`, an attribute one or both of the others. A
@@ -122,7 +157,8 @@ struct CrossOriginProperty {
 static const CrossOriginProperty windowProperties[] = {
     { "window", nullptr, 0, windowGetterFunction, nullptr },
     { "self", nullptr, 0, windowGetterFunction, nullptr },
-    { "location", nullptr, 0, locationGetterFunction, locationSetterFunction },
+    { "location", nullptr, 0, locationWindowGetterFunction,
+      locationSetterFunction },
     { "close", nullptr, 0, nullptr, nullptr },
     { "closed", nullptr, 0, nullptr, nullptr },
     { "focus", focusFunction, 0, nullptr, nullptr },
@@ -133,6 +169,11 @@ static const CrossOriginProperty windowProperties[] = {
     { "opener", nullptr, 0, nullptr, nullptr },
     { "parent", nullptr, 0, parentGetterFunction, nullptr },
     { "postMessage", postMessageWindowFunction, 1, nullptr, nullptr },
+};
+
+static const CrossOriginProperty locationProperties[] = {
+    { "href", nullptr, 0, nullptr, hrefSetterFunction },
+    { "replace", replaceFunction, 1, nullptr, nullptr },
 };
 
 static FunctionObjectRef* createFunction(ExecutionStateRef* state,
@@ -299,6 +340,34 @@ CrossOriginObject::windowHandler()
                 keys->pushBack(ValueRef::create(i)->toString(state));
             }
             appendNames(state, keys, windowProperties);
+            return keys;
+        },
+        denyAccess,
+    };
+    return &handler;
+}
+
+const GlobalObjectProxyObjectRef::CrossOriginHandler*
+CrossOriginObject::locationHandler()
+{
+    static const GlobalObjectProxyObjectRef::CrossOriginHandler handler = {
+        [](ExecutionStateRef* state, GlobalObjectProxyObjectRef* proxy) {
+            return exposedProperties(
+                state, static_cast<Location*>(proxy->extraData())->document(),
+                &ScriptBindingWindowInstance::crossOriginLocationProperties);
+        },
+        [](ExecutionStateRef* state, GlobalObjectProxyObjectRef*,
+           ObjectRef* exposed, ValueRef* key) -> OptionalRef<ValueRef> {
+            if (key->isString() &&
+                defineIfListed(state, exposed, key->asString(),
+                               locationProperties)) {
+                return {};
+            }
+            return propertyFallback(state, key);
+        },
+        [](ExecutionStateRef* state, GlobalObjectProxyObjectRef*) {
+            auto* keys = ValueVectorRef::create();
+            appendNames(state, keys, locationProperties);
             return keys;
         },
         denyAccess,

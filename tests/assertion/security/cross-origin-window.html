@@ -152,6 +152,58 @@
       });
     },
 
+    'location': function (win) {
+      attempt('the Location keeps its identity', function () {
+        return win.location === win.location && win.location !== location;
+      });
+      attempt('the getter of this realm gives the same object', function () {
+        return describe(window, 'location').get.call(win) === win.location;
+      });
+      attempt('a same-origin realm sees the same Location', function () {
+        var helper = document.createElement('iframe');
+        document.body.appendChild(helper);
+        var read = helper.contentWindow.Function('w', 'return w.location');
+        return read(win) === win.location;
+      });
+      attempt('the prototype is null', function () {
+        return Object.getPrototypeOf(win.location) === null &&
+          !Reflect.setPrototypeOf(win.location, {});
+      });
+      attempt('replace is a function of this realm', function () {
+        var d = describe(win.location, 'replace');
+        return isLocal(d.value) && d.value === win.location.replace &&
+          d.value !== location.replace && !d.writable && !d.enumerable;
+      });
+      attempt('href has only a setter, of this realm', function () {
+        var d = describe(win.location, 'href');
+        return d.get === undefined && isLocal(d.set) && !d.enumerable &&
+          d.set.name === 'set href';
+      });
+      attempt('own keys are the allowed names only', function () {
+        var keys = Reflect.ownKeys(win.location);
+        return keys.length === 6 && keys.indexOf('href') >= 0 &&
+          keys.indexOf('replace') >= 0;
+      });
+      ['href', 'origin', 'hash', 'pathname', 'assign', 'reload', 'toString',
+       'valueOf', 'constructor', '__proto__', 'missing'].forEach(function (key) {
+        denied('reading location.' + key, function () {
+          return win.location[key];
+        });
+        if (key !== 'href') {
+          denied('writing location.' + key, function () {
+            win.location[key] = 'x';
+          });
+        }
+      });
+      denied('assign of this realm on the other Location', function () {
+        location.assign.call(win.location, 'about:blank');
+      });
+      attempt('stringifying throws an error of this realm', function () {
+        var e = errorOf(function () { return '' + win.location; });
+        return e instanceof TypeError || e instanceof DOMException;
+      });
+    },
+
     // The properties stay usable: a message arrives and location navigates.
     'still-works': function (win) {
       var reloaded = false;
