@@ -302,7 +302,10 @@ public:
     void focus();
     void blur();
 
-    void postMessage(Window* source, ScriptValue message,
+    // Errors belong to `executionContext`, that of the called function's realm.
+    // It is not the receiver's when a page of another origin posts.
+    void postMessage(ExecutionContext* executionContext, Window* source,
+                     ScriptValue message,
                      const WindowPostMessageOptions& options);
 
     // https://html.spec.whatwg.org/multipage/

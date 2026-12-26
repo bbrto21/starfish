@@ -445,7 +445,8 @@ Storage* Window::sessionStorage()
     return m_sessionStorage.value();
 }
 
-void Window::postMessage(Window* source, ScriptValue message,
+void Window::postMessage(ExecutionContext* executionContext, Window* source,
+                         ScriptValue message,
                          const WindowPostMessageOptions& options)
 {
     String* targetOrigin = options.targetOrigin();
@@ -457,8 +458,7 @@ void Window::postMessage(Window* source, ScriptValue message,
                         "postMessage");
         COMPOSE_MESSAGE(msg, FAILED_TO_EXECUTE, "postMessage", "Window",
                         reason);
-        throw new DOMException(document()->executionContext(),
-                               DOMException::SYNTAX_ERR, msg);
+        throw new DOMException(executionContext, DOMException::SYNTAX_ERR, msg);
     } else {
         ResourceURL* url = new ResourceURL(targetOrigin);
         isFileTarget = url->isFileURL();
@@ -467,9 +467,8 @@ void Window::postMessage(Window* source, ScriptValue message,
     SerializeWithTransferResult* serializedRecord =
         new (GC) SerializeWithTransferResult();
     try {
-        Serializer::serializeWithTransfer(document()->executionContext(),
-                                          message, options.transfer(),
-                                          *serializedRecord);
+        Serializer::serializeWithTransfer(
+            executionContext, message, options.transfer(), *serializedRecord);
     } catch (DOMException* e) {
         COMPOSE_MESSAGE(msg, FAILED_TO_EXECUTE, "postMessage", "Window",
                         e->message()->toUTF8NonGCString().data());
