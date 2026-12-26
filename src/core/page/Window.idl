@@ -20,7 +20,8 @@ interface Window : EventTarget {
   // [Replaceable] readonly attribute WindowProxy self;
   [Unforgeable, CrossOrigin] readonly attribute Document document;
   [CrossOrigin] attribute DOMString name;
-  [PutForwards=href, Unforgeable] readonly attribute Location location;
+  // Another origin gets a restricted object instead; see CrossOriginObject.
+  [Custom=Getter, PutForwards=href, Unforgeable] readonly attribute Location location;
   [CrossOrigin] readonly attribute History history;
   readonly attribute CustomElementRegistry customElements;
   [Replaceable] readonly attribute BarProp locationbar;

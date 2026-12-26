@@ -24,7 +24,7 @@
 
 namespace Starfish {
 
-// What a Window shows to a document that is not same
+// What a Window or Location shows to a document that is not same
 // origin-domain with it: a few members, whose functions belong to the realm of
 // the caller.
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#cross-origin-objects
@@ -35,6 +35,8 @@ class CrossOriginObject {
 public:
     static const Escargot::GlobalObjectProxyObjectRef::CrossOriginHandler*
     windowHandler();
+    static const Escargot::GlobalObjectProxyObjectRef::CrossOriginHandler*
+    locationHandler();
 };
 
 } // namespace Starfish
