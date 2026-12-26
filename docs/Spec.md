@@ -2176,7 +2176,7 @@ The following cross-origin access to these properties is allowed:
 | | attribute | window, self, frames | read only |
 | | attribute | length | read only |
 | | attribute | top, parent | read only |
-| | attribute | location | read/write |
+| | attribute | location | read/write. Reading returns the restricted Location below. |
 | | misc | child frames | read only, by index and by frame name |
 | Location | method | replace ||
 | | attribute | href | write only |
