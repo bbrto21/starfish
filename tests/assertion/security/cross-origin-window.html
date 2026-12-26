@@ -204,6 +204,39 @@
       });
     },
 
+    // Both the other window's postMessage and this window's own one applied to
+    // it report errors to the caller.
+    'exceptions': function (win) {
+      [['its postMessage', function () { return win.postMessage; }],
+       ['our postMessage', function () { return window.postMessage; }]]
+        .forEach(function (entry) {
+          function post() {
+            var args = [].slice.call(arguments);
+            return errorOf(function () { entry[1]().apply(win, args); });
+          }
+          attempt(entry[0] + ' without arguments', function () {
+            return post() instanceof TypeError;
+          });
+          attempt(entry[0] + ' with an invalid origin', function () {
+            var e = post(1, '::invalid::');
+            return e instanceof DOMException && e.name === 'SyntaxError';
+          });
+          attempt(entry[0] + ' with a function', function () {
+            var e = post(function () {}, '*');
+            return e instanceof DOMException && e.name === 'DataCloneError';
+          });
+          attempt(entry[0] + ' with a revoked proxy', function () {
+            var revocable = Proxy.revocable({}, {});
+            revocable.revoke();
+            var e = post({ value: revocable.proxy }, '*');
+            return e instanceof TypeError || e instanceof DOMException;
+          });
+          attempt(entry[0] + ' with a bad transfer list', function () {
+            return post(1, '*', 1) instanceof TypeError;
+          });
+        });
+    },
+
     // The properties stay usable: a message arrives and location navigates.
     'still-works': function (win) {
       var reloaded = false;
