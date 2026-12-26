@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A cross-origin Window and Location expose nothing of their realm</title>
+<body>
+<script>
+(function () {
+  // ?case= picks one group of checks; ?cross= names another origin that serves
+  // the same files.
+  var params = new URLSearchParams(location.search);
+  var fixtures = '/fixtures/security/';
+  var target = params.get('cross') + fixtures +
+    'cross-origin-window-target.html';
+  var secret = 'CROSS-ORIGIN-SECRET';
+  var failures = [];
+  var finished = false;
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    var passed = failures.length === 0;
+    var message = params.get('case') + ': ' + (failures.join('; ') || 'ok');
+    console.assert(passed, message);
+    console.log('PRODUCT_SECURITY:' + JSON.stringify({
+      passed: passed, message: message,
+      testHooks: typeof testEnd === 'function'
+    }));
+    if (typeof testEnd === 'function') testEnd();
+  }
+  setTimeout(function () {
+    failures.push('test did not complete');
+    finish();
+  }, 4000);
+
+  function check(condition, message) {
+    if (!condition) failures.push(message);
+  }
+  // Runs a check that may throw, so that one failure does not hide the rest.
+  function attempt(message, f) {
+    try {
+      check(f(), message);
+    } catch (e) {
+      failures.push(message + ' (' + e + ')');
+    }
+  }
+  function errorOf(f) {
+    try {
+      f();
+    } catch (e) {
+      return e;
+    }
+    return null;
+  }
+  function denied(message, f) {
+    var e = errorOf(f);
+    check(e instanceof DOMException && e.name === 'SecurityError',
+          message + ' must throw a SecurityError of this realm, got ' + e);
+  }
+  function describe(object, key) {
+    return Object.getOwnPropertyDescriptor(object, key);
+  }
+  function isLocal(f) {
+    return f instanceof Function;
+  }
+
+  var windowGetters = ['window', 'self', 'frames', 'location', 'length', 'top',
+                       'parent'];
+  var windowMethods = ['postMessage', 'focus', 'blur'];
+  var frame = document.createElement('iframe');
+
+  // https://html.spec.whatwg.org/multipage/nav-history-apis.html#cross-origin-objects
+  var cases = {
+    // A function outlives the document that defined it. Its realm keeps the
+    // origin of that document after its frame shows another one.
+    'left-behind-function': function () {
+      var reader = document.createElement('iframe');
+      reader.onload = function () {
+        var win = reader.contentWindow;
+        var read = win.readSecret;
+        var readOwnGlobal = win.readOwnGlobal;
+        var run = win.runInWindow;
+        reader.onload = function () {
+          [[read, 'reading a global'], [readOwnGlobal, 'reading window.*'],
+           [run, 'eval']].forEach(function (entry) {
+            var value;
+            var e = errorOf(function () { value = entry[0](win); });
+            check(e && e.name === 'SecurityError' && value !== secret,
+                  entry[1] + ' must throw, got ' + (e || value));
+          });
+          finish();
+        };
+        reader.src = target;
+      };
+      reader.src = fixtures + 'cross-origin-window-reader.html';
+      document.body.appendChild(reader);
+    }
+  };
+
+  var run = cases[params.get('case')];
+  if (params.get('case') === 'left-behind-function') {
+    run();
+    return;
+  }
+  addEventListener('message', function ready(e) {
+    if (e.data !== 'cross-origin-window-ready') return;
+    removeEventListener('message', ready);
+    if (!run(frame.contentWindow)) finish();
+  });
+  frame.src = target;
+  document.body.appendChild(frame);
+})();
+</script>
