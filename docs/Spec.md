@@ -2142,12 +2142,15 @@ The following cross-origin access to these properties is allowed:
 | Window | method | focus | |
 | | method | blur | |
 | | method | postMessage | |
-| | attribute | frames | read only |
+| | attribute | window, self, frames | read only |
 | | attribute | length | read only |
-| | attribute | top | read only |
+| | attribute | top, parent | read only |
 | | attribute | location | read/write |
+| | misc | child frames | read only, by index and by frame name |
 | Location | method | replace ||
 | | attribute | href | write only |
+
+Their functions belong to the realm of the caller, and script of the other document cannot replace them. `closed`, `opener` and `close` are not implemented and read as `undefined`, as do `then` and the symbols `@@toStringTag`, `@@hasInstance` and `@@isConcatSpreadable`. Any other access throws a `SecurityError`.
 
 ## HTTP
 
