@@ -176,7 +176,8 @@ ValueRef* postMessageWindowFunction(ExecutionStateRef* state,
     Window* lexicalGlobal =
         (Window*)state->resolveCallerLexicalGlobalObject()->extraData();
     try {
-        window->postMessage(lexicalGlobal, argv[0], options);
+        window->postMessage(fetchWindow(state->context())->executionContext(),
+                            lexicalGlobal, argv[0], options);
     } catch (DOMException* e) {
         state->throwException(e->scriptValue());
         STARFISH_RELEASE_ASSERT_SHOULD_NOT_BE_HERE();
