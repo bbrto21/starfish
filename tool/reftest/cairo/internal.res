@@ -465,6 +465,7 @@ tests/crash/png-malformed.html
 tests/assertion/html/image-insertion-keeps-request.html
 tests/assertion/css/cssom/offset-parent-containing-block.html
 tests/crash/canvas-source-non-2d-context.html
+tests/crash/webgl-context-of-removed-frame.html
 tests/crash/parser-deep-nesting.html
 tests/crash/worker-revoke-unknown-blob-url.html
 tests/crash/deep-dom-serialization.html

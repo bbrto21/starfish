@@ -55,7 +55,11 @@ bool GLContext::createSharedContext()
 
 bool GLContext::setCurrent()
 {
-    STARFISH_ASSERT(m_context != UINTPTR_MAX);
+    // The context is destroyed with its document, and a script can still
+    // hold the rendering context. Its calls then fail as on a lost context.
+    if (!isValid()) {
+        return false;
+    }
     STARFISH_ASSERT(m_renderer != nullptr);
 
     if (m_context == m_renderer->getCurrentContext()) {

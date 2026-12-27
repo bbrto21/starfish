@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A WebGL context of a removed frame does not crash when used</title>
+<p>This test should not crash.</p>
+<iframe id="frame" srcdoc="<canvas></canvas>"></iframe>
+<script>
+onload = function () {
+  var frame = document.getElementById('frame');
+  var gl = frame.contentDocument.querySelector('canvas').getContext('webgl');
+  frame.remove();
+  if (gl) {
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.createTexture();
+    gl.getParameter(gl.VERSION);
+  }
+  if (window.testEnd) testEnd();
+};
+</script>
