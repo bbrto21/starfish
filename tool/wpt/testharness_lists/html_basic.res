@@ -598,6 +598,9 @@ http://web-platform.test:8000/html/dom/documents/dom-tree-accessors/document.get
 http://web-platform.test:8000/html/dom/documents/dom-tree-accessors/Document.getElementsByClassName-null-undef.html
 http://web-platform.test:8000/html/browsers/windows/nested-browsing-contexts/window-top.html
 http://web-platform.test:8000/html/browsers/the-window-object/window-aliases.html
+http://web-platform.test:8000/html/browsers/the-window-object/window-indexed-properties-delete-no-cache.html
+# [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/window-indexed-properties-strict.html
+# [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/window-indexed-properties.html
 http://web-platform.test:8000/html/browsers/the-window-object/accessing-other-browsing-contexts/iterator.html
 https://web-platform.test:8443/html/browsers/offline/browser-state/navigator_online_online.https.html
 http://web-platform.test:8000/html/browsers/history/the-location-interface/security_location_0.htm
