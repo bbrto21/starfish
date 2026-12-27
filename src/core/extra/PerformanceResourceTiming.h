@@ -81,7 +81,9 @@ public:
     }
 
 private:
-    ScriptBindingInstance* m_scriptBindingInstance;
+    // Not the realm itself: a document made for a navigation can be given
+    // another realm before any script sees it.
+    ExecutionContext* m_executionContext;
     double m_requestStart;
     double m_responseStart;
     double m_responseEnd;

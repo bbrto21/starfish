@@ -26,7 +26,7 @@ namespace Starfish {
 PerformanceResourceTiming::PerformanceResourceTiming(
     ExecutionContext* executionContext)
     : ScriptWrappable(this)
-    , m_scriptBindingInstance(executionContext->scriptBindingInstance())
+    , m_executionContext(executionContext)
     , m_requestStart(0)
     , m_responseStart(0)
     , m_responseEnd(0)
@@ -39,6 +39,6 @@ PerformanceResourceTiming::PerformanceResourceTiming(
 
 ScriptBindingInstance* PerformanceResourceTiming::scriptBindingInstance()
 {
-    return m_scriptBindingInstance;
+    return m_executionContext->scriptBindingInstance();
 }
 } // namespace Starfish
