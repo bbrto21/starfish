@@ -1247,6 +1247,93 @@ TEST_F(NewWindowTest, InvalidURLErrorBelongsToTheCaller)
     }
 }
 
+// --- What a window of another origin shows ---
+
+// foreignObjects() names what `target` gives the page that belongs to the
+// realm of another page. It also runs code through the constructor of
+// everything it gets: a task later, that code would have the rights of the
+// realm it came from.
+static const char kForeignObjects[] = R"js(<script>
+    function foreignObjects(target) {
+        const found = [];
+        const run = "Promise.resolve().then(() => { injected = true })";
+        const look = (name, value) => {
+            if (value === null || !/object|function/.test(typeof value)) {
+                return;
+            }
+            if (!(value instanceof Object)) {
+                found.push(name);
+            }
+            try { value.constructor.constructor(run)(); } catch (e) {}
+        };
+        const attempt = (name, action) => {
+            try { action(); } catch (e) { look(name + ' error', e); }
+        };
+        const describe = (object, name, keys) => keys.forEach((key) => {
+            attempt(name + key, () => {
+                const d = Object.getOwnPropertyDescriptor(object, key);
+                look(name + key + ' descriptor', d);
+                look(name + key + ' value', d.value);
+                look(name + key + ' getter', d.get);
+                look(name + key + ' setter', d.set);
+            });
+        });
+        describe(target, 'window.', ['close', 'closed', 'opener',
+                                     'postMessage', 'location', 'eval']);
+        describe(target.location, 'location.', ['href', 'replace', 'assign']);
+        attempt('read', () => target.document.body);
+        attempt('write', () => { target.opener = {}; });
+        attempt('location read', () => target.location.href);
+        attempt('post', () => target.postMessage(() => {}, '*'));
+        attempt('post origin', () => target.postMessage(1, '::invalid::'));
+        attempt('navigate', () => { target.location = 'http://a%zz/'; });
+        return found.join();
+    }
+</script>)js";
+
+TEST_F(NewWindowTest, ForeignObjectsAreFoundInASameOriginFrame)
+{
+    serveOpener(std::string(kForeignObjects) + "<iframe></iframe>");
+    EXPECT_NE("", eval("foreignObjects(frames[0])"));
+    spin(0.1);
+    EXPECT_EQ("true", eval("String(frames[0].injected)"));
+}
+
+// An opener, its popup and the popup's frame, which the opener reaches
+// through it. A page cannot pass its own object off as `opener` either.
+TEST_F(NewWindowTest, CrossOriginWindowsShareNoObjects)
+{
+    write("inner.html", "<p>inner</p>");
+    write("child.html",
+          std::string(kForeignObjects) +
+              "<script>window.creator = opener; opener = { planted: 1 };"
+              "onload = () => { window.ready = true; };</script>"
+              "<iframe src='inner.html'></iframe>");
+    answer(Answer::AdoptNow);
+    serveOpener(kForeignObjects);
+    eval("window.w = window.open('" + otherOrigin("child.html") + "')");
+    ASSERT_EQ(1u, m_adopted.size());
+    LWE::WebContainer* popup = m_adopted[0];
+    ASSERT_TRUE(spinUntil(popup, "window.ready"));
+
+    EXPECT_EQ("true", eval("String(w.opener === window)"));
+    EXPECT_EQ("", eval("foreignObjects(w)"));
+    EXPECT_EQ("", eval("foreignObjects(w[0])"));
+    spin(0.1);
+    EXPECT_EQ("undefined,undefined",
+              popup->EvaluateJavaScript(
+                  "[typeof injected, typeof frames[0].injected].join()"));
+
+    eval("delete window.injected");
+    EXPECT_EQ("", popup->EvaluateJavaScript("foreignObjects(creator)"));
+    spin(0.1);
+    EXPECT_EQ("undefined", eval("typeof injected"));
+
+    eval("w.close()");
+    EXPECT_EQ("true", eval("String(w.closed)"));
+    EXPECT_EQ("", eval("foreignObjects(w)"));
+}
+
 // --- Closing another window ---
 
 // close() acts only for a caller that is familiar with the window: a window
