@@ -1,10 +1,17 @@
+http://web-platform.test:8000/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/load-pageshow-events-window-open.html
+http://web-platform.test:8000/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-204-fragment.html
+# [known-fail:PUSHSTATE_ON_INITIAL_DOCUMENT] http://web-platform.test:8000/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-204-pushState-replaceState.html
+http://web-platform.test:8000/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-204.html
+http://web-platform.test:8000/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-aboutblank.html
+http://web-platform.test:8000/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-history-length.html
+http://web-platform.test:8000/html/browsers/browsing-the-web/navigating-across-documents/initial-empty-document/window-open-nourl.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_beforeunload.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_noopener_beforeunload.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_pagehide.html
 # [auto-fail:SUBTESTS_FAILED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_script_defer.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/close_unload.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/closed-after-close.html
-# [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/creating_browsing_context_test_01.html
+http://web-platform.test:8000/html/browsers/the-window-object/open-close/creating_browsing_context_test_01.html
 http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-innerwidth-innerheight.html
 # [vacuous-pass:SCREENX_SCREENY_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-screenx-screeny.html
 # [vacuous-pass:SCREENX_SCREENY_UNIMPLEMENTED] http://web-platform.test:8000/html/browsers/the-window-object/open-close/open-features-negative-top-left.html
@@ -31,7 +38,7 @@ http://web-platform.test:8000/html/browsers/the-window-object/window-open-norefe
 # [known-fail:NOOPENER_POPUP_PER_SPEC] http://web-platform.test:8000/html/browsers/the-window-object/window-open-popup-behavior.html
 http://web-platform.test:8000/html/browsers/the-window-object/window-open-windowfeatures-values.html
 # [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse-in-nested-browsing-contexts.tentative.html
-# [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/window-reuse.tentative.html
+http://web-platform.test:8000/html/browsers/the-window-object/window-reuse.tentative.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-noopener.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-scoped-to-browsing-context-group.html
 http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/no-proactive-swap-when-other-contexts-in-group.html
@@ -68,7 +75,7 @@ http://web-platform.test:8000/html/browsers/windows/noreferrer-null-opener.html
 # [known-fail:BLOB_URL_PER_WINDOW] http://web-platform.test:8000/html/browsers/windows/noreferrer-window-name.html
 http://web-platform.test:8000/html/browsers/windows/targeting-cross-origin-nested-browsing-contexts.html
 http://web-platform.test:8000/html/browsers/windows/targeting-with-embedded-null-in-target.html
-# [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/BarProp.window.html
+# [known-fail:PER_WINDOW_OBJECTS_NOT_REUSED] http://web-platform.test:8000/html/browsers/the-window-object/BarProp.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/close-method.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/closed-attribute.window.html
 http://web-platform.test:8000/html/browsers/the-window-object/name-attribute.window.html
@@ -90,7 +97,7 @@ http://web-platform.test:8000/html/browsers/windows/auxiliary-browsing-contexts/
 http://web-platform.test:8000/html/browsers/windows/opener-string.window.html
 # [known-fail:TIMEOUT_IN_DEBUG_BUILD] http://web-platform.test:8000/html/semantics/links/following-hyperlinks/activation-behavior.window.html
 http://web-platform.test:8000/html/semantics/links/following-hyperlinks/active-document.window.html
-# [known-fail:INITIAL_WINDOW_NOT_REUSED] http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/htmlanchorelement_noopener.html
+http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/htmlanchorelement_noopener.html
 http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/rel-attribute-clearing.html
 # [auto-fail:TIMEOUT] http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/rel-opener-prevents-browsing-context-group-change.tentative.html
 http://web-platform.test:8000/html/semantics/links/links-created-by-a-and-area-elements/target_blank_implicit_noopener.html
