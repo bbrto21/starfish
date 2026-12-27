@@ -309,6 +309,11 @@ public:
     {
         return m_isInitialAboutBlank;
     }
+    // The document is replaced, or a script wrote another one into it.
+    void leaveInitialAboutBlank()
+    {
+        m_isInitialAboutBlank = false;
+    }
     // destroy() leaves the object almost empty: see the comment there.
     bool isDestroyed() const
     {

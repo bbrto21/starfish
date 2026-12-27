@@ -2296,6 +2296,48 @@ TEST_F(NewWindowTest, URLWithSchemeIsValidWithoutABase)
                                   "catch (e) { e.name }"));
 }
 
+// --- The initial document and the first load ---
+
+// The document a window is created with is not parsed, so nothing fires
+// load or pageshow at its Window.
+// https://html.spec.whatwg.org/multipage/document-sequences.html#creating-browsing-contexts
+TEST_F(NewWindowTest, InitialDocumentFiresNoLoadAtItsWindow)
+{
+    write("slow.html", "<p>slow</p>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.events = [];"
+        "window.watch = (w) => { for (const type of ['load', 'pageshow']) "
+        "w.addEventListener(type, () => events.push("
+        "type + ' ' + w.location.href)); return w; };"
+        "window.empty = watch(window.open());"
+        "window.blank = watch(window.open('about:blank'));"
+        "window.loading = watch(window.open('slow.html'));");
+    ASSERT_EQ(3u, m_adopted.size());
+    spin();
+    EXPECT_EQ("", eval("events.join()"));
+    EXPECT_EQ("about:blank", eval("loading.location.href"));
+}
+
+// What a script writes into the initial document is parsed, and that
+// fires load.
+TEST_F(NewWindowTest, DocumentWrittenIntoANewWindowFiresLoad)
+{
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval("window.loads = 0; window.w = window.open();");
+    // The initial document is complete by now.
+    spin();
+    eval(
+        "w.document.open(); w.onload = () => { loads++; };"
+        "w.document.write('<p id=written>written</p>'); w.document.close();");
+    ASSERT_TRUE(spinUntil(m_opener, "loads"));
+    spin();
+    EXPECT_EQ("1", eval("String(loads)"));
+    EXPECT_EQ("written", eval("w.document.getElementById('written').id"));
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see

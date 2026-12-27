@@ -739,6 +739,10 @@ public:
         return m_onLoadFired;
     }
 
+    // https://html.spec.whatwg.org/multipage/dom.html#is-initial-about:blank
+    // Known only for the document a new window is created with.
+    bool isInitialAboutBlank() const;
+
     // https://html.spec.whatwg.org/multipage/document-lifecycle.html#page-showing
     bool pageShowing() const
     {

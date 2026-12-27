@@ -663,31 +663,41 @@ void ResourceLoader::fireDocumentOnLoadEventIfNeeded()
                                 "event");
                         }
 
-                        doc->window()
-                            ->performance()
-                            ->timing()
-                            ->m_loadEventStart = timestamp();
+                        // https://html.spec.whatwg.org/multipage/document-sequences.html#creating-browsing-contexts
+                        // The document a window is created with is made
+                        // complete without being parsed, so the end of
+                        // parsing fires nothing at its Window.
+                        if (!doc->isInitialAboutBlank()) {
+                            doc->window()
+                                ->performance()
+                                ->timing()
+                                ->m_loadEventStart = timestamp();
 
-                        String* eventType = doc->starfish()
-                                                ->staticStrings()
-                                                ->m_load.localName();
-                        Event* e = new Event(doc->executionContext(), eventType,
-                                             EventInit(false, false));
-                        doc->window()->dispatchEventByUA(e);
-                        doc->window()->performance()->timing()->m_loadEventEnd =
-                            timestamp();
-                        // https://html.spec.whatwg.org/multipage/parsing.html#the-end
-                        // pageshow follows load. The legacy target override,
-                        // which retargets it to the document, is not applied.
-                        if (!doc->pageShowing()) {
-                            doc->setPageShowing(true);
-                            doc->window()->dispatchEventByUA(
-                                new PageTransitionEvent(
-                                    doc->executionContext(),
-                                    doc->starfish()
-                                        ->staticStrings()
-                                        ->m_pageshow.localName(),
-                                    PageTransitionEventInit(true, true)));
+                            String* eventType = doc->starfish()
+                                                    ->staticStrings()
+                                                    ->m_load.localName();
+                            Event* e =
+                                new Event(doc->executionContext(), eventType,
+                                          EventInit(false, false));
+                            doc->window()->dispatchEventByUA(e);
+                            doc->window()
+                                ->performance()
+                                ->timing()
+                                ->m_loadEventEnd = timestamp();
+                            // https://html.spec.whatwg.org/multipage/parsing.html#the-end
+                            // pageshow follows load. The legacy target
+                            // override, which retargets it to the document, is
+                            // not applied.
+                            if (!doc->pageShowing()) {
+                                doc->setPageShowing(true);
+                                doc->window()->dispatchEventByUA(
+                                    new PageTransitionEvent(
+                                        doc->executionContext(),
+                                        doc->starfish()
+                                            ->staticStrings()
+                                            ->m_pageshow.localName(),
+                                        PageTransitionEventInit(true, true)));
+                            }
                         }
                         if (!doc->browsingContext()
                                  ->isTopLevelBrowsingContext()) {

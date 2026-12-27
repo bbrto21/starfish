@@ -1758,7 +1758,7 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
     m_topLevelBrowsingContext =
         pending ? pending.value()->context : BrowsingContext::create(this);
     m_topLevelBrowsingContext->setName(name);
-    m_isInitialAboutBlank = false;
+    leaveInitialAboutBlank();
 
     if (pending) {
         // A navigation staged before this view shared its engine arrives

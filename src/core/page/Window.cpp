@@ -302,9 +302,7 @@ void Window::dispatchUnloadEvents()
     // target is the document.
     // The initial about:blank of a new window never fires pageshow, but it is
     // what the window shows until its first navigation.
-    if (m_document->pageShowing() ||
-        (m_browsingContext->isTopLevelBrowsingContext() &&
-         webView()->isInitialAboutBlank())) {
+    if (m_document->pageShowing() || m_document->isInitialAboutBlank()) {
         m_document->setPageShowing(false);
         dispatchEventByUA(
             m_document,

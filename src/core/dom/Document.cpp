@@ -302,6 +302,13 @@ BrowsingContext* Document::browsingContext() const
     return window()->browsingContext();
 }
 
+bool Document::isInitialAboutBlank() const
+{
+    WebView* view = window()->webView();
+    return view->isInitialAboutBlank() &&
+           view->mainBrowsingContext() == browsingContext();
+}
+
 ScriptBindingInstance* Document::scriptBindingInstance()
 {
     return executionContext()->scriptBindingInstance();
@@ -581,6 +588,10 @@ Document* Document::open(Document* responsibleDoc, String*, String*)
         if (auto entry = browsingContext()->historyManager()->currentEntry()) {
             entry->init(entry->state(), entry->title(), url);
         }
+    }
+    // Set document's is initial about:blank to false.
+    if (isInitialAboutBlank()) {
+        window()->webView()->leaveInitialAboutBlank();
     }
     // TODO If document's iframe load in progress flag is set, then set
     // document's mute iframe load flag.
