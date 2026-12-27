@@ -2338,6 +2338,159 @@ TEST_F(NewWindowTest, DocumentWrittenIntoANewWindowFiresLoad)
     EXPECT_EQ("written", eval("w.document.getElementById('written').id"));
 }
 
+// The first page of a window opened with a URL gets the Window of the
+// initial document, when both are of one origin: what the opener stored
+// and the listeners it added are there for the page.
+// https://html.spec.whatwg.org/multipage/document-lifecycle.html#initialise-the-document-object
+TEST_F(NewWindowTest, FirstLoadKeepsTheWindowOfTheInitialDocument)
+{
+    write("child.html",
+          "<script>window.seen = [typeof planted, typeof onload, "
+          "window.initial === document].join();</script><p>child</p>");
+    serveOpener("<p>opener</p>");
+    for (Answer when : { Answer::AdoptNow, Answer::AdoptLater }) {
+        SCOPED_TRACE(static_cast<int>(when));
+        answer(when);
+        eval(
+            "window.loads = []; window.w = window.open('child.html');"
+            "w.planted = 'kept'; w.initial = w.document;"
+            "w.onload = () => loads.push('load ' + w.location.pathname);"
+            "w.addEventListener('pageshow', "
+            "() => loads.push('pageshow'));"
+            "window.initialArray = w.Array; window.initial = w.document;");
+        if (when == Answer::AdoptLater) {
+            spin();
+            EXPECT_EQ("", eval("loads.join()"));
+            ASSERT_EQ(1u, m_pending.size());
+            ASSERT_TRUE(adopt(m_pending[0]));
+        }
+        ASSERT_TRUE(spinUntil(m_opener, "loads.length == 2"));
+        spin();
+        EXPECT_EQ("load /child.html,pageshow", eval("loads.join()"));
+        EXPECT_EQ("string,function,false", eval("w.seen"));
+        EXPECT_EQ("kept", eval("w.planted"));
+        EXPECT_EQ("function", eval("typeof w.onload"));
+        EXPECT_EQ("true", eval("String(w.Array === initialArray)"));
+        EXPECT_EQ("false", eval("String(w.document === initial)"));
+        EXPECT_EQ("true", eval("String(w.document.defaultView === w.window)"));
+        // What the new document had before it was given this realm.
+        EXPECT_EQ("true", eval("String(w.performance.timing instanceof "
+                               "w.PerformanceResourceTiming)"));
+        // The page that follows is another navigation.
+        eval("w.location.href = 'child.html?next'");
+        ASSERT_TRUE(spinUntil(m_opener,
+                              "w.location.search == '?next' && "
+                              "w.document.readyState == 'complete'"));
+        EXPECT_EQ("undefined,object,false", eval("w.seen"));
+        EXPECT_EQ("undefined", eval("typeof w.planted"));
+        EXPECT_EQ("false", eval("String(w.Array === initialArray)"));
+    }
+}
+
+// What counts is the origin the response came from.
+TEST_F(NewWindowTest, FirstLoadRedirectedBackToTheOpenersOriginKeepsTheWindow)
+{
+    write("child.html", "<script>window.seen = typeof planted;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('" + otherOrigin("redirect?") +
+         http("child.html") + "'); w.planted = 'kept';");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.seen"));
+    ASSERT_EQ(http("child.html"), eval("w.location.href"));
+    EXPECT_EQ("string", eval("w.seen"));
+}
+
+// A page of another origin never gets the Window its opener could write
+// to, whether the opener asked for that origin or a redirection led there.
+TEST_F(NewWindowTest, FirstLoadFromAnotherOriginGetsANewWindow)
+{
+    write("child.html",
+          "<script>window.seen = [typeof planted, typeof onload, "
+          "typeof leak].join(); window.secret = 'secret';</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    const std::string urls[] = { otherOrigin("child.html"),
+                                 http("redirect?") +
+                                     otherOrigin("child.html") };
+    for (size_t i = 0; i < 2; i++) {
+        SCOPED_TRACE(urls[i]);
+        eval("window.loads = 0; window.w = window.open('" + urls[i] +
+             "'); w.planted = 'kept'; w.onload = () => { loads++; };"
+             "w.addEventListener('pageshow', () => { loads++; });"
+             "w.eval('window.leak = () => typeof secret');"
+             "window.leak = w.leak;");
+        ASSERT_EQ(i + 1, m_adopted.size());
+        LWE::WebContainer* popup = m_adopted[i];
+        ASSERT_TRUE(spinUntil(popup,
+                              "window.seen && "
+                              "document.readyState == 'complete'"));
+        spin();
+        EXPECT_EQ(otherOrigin("child.html"),
+                  popup->EvaluateJavaScript("location.href"));
+        EXPECT_EQ("undefined,object,undefined",
+                  popup->EvaluateJavaScript("window.seen"));
+        EXPECT_EQ("0", eval("String(loads)"));
+        EXPECT_EQ("undefined", eval("leak()"));
+        EXPECT_EQ("SecurityError",
+                  eval("try { w.planted; 'read' } catch (e) { e.name }"));
+    }
+}
+
+// A window opened to show about:blank is a document its opener works
+// with, as browsers have it: the page it is navigated to later starts with
+// a Window of its own.
+TEST_F(NewWindowTest, WindowOpenedEmptyGetsANewWindowWhenItNavigates)
+{
+    write("child.html", "<script>window.seen = typeof planted;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    const char* opens[] = { "window.open()", "window.open('about:blank')" };
+    for (size_t i = 0; i < 2; i++) {
+        SCOPED_TRACE(opens[i]);
+        eval(std::string("window.w = ") + opens[i] +
+             "; w.planted = 'kept'; w.location.href = 'child.html';");
+        ASSERT_EQ(i + 1, m_adopted.size());
+        ASSERT_TRUE(spinUntil(m_adopted[i], "window.seen"));
+        EXPECT_EQ("undefined", eval("w.seen"));
+        EXPECT_EQ("undefined", eval("typeof w.planted"));
+    }
+}
+
+// Until its first page arrives the window shows the initial document,
+// whichever URL it is sent to meanwhile.
+TEST_F(NewWindowTest, WindowSentElsewhereBeforeItsFirstPageKeepsItsWindow)
+{
+    write("slow.html", "<script>window.seen = 'slow';</script>");
+    write("child.html", "<script>window.seen = typeof planted;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.w = window.open('slow.html'); w.planted = 'kept';"
+        "w.location.href = 'child.html';");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.seen"));
+    EXPECT_EQ("/child.html", eval("w.location.pathname"));
+    EXPECT_EQ("string", eval("w.seen"));
+}
+
+// document.open() makes the initial document an ordinary one: the page
+// that replaces it starts with a Window of its own.
+// https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#document-open-steps
+TEST_F(NewWindowTest, OpenedInitialDocumentDoesNotPassItsWindowOn)
+{
+    write("slow.html", "<script>window.seen = typeof planted;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.w = window.open('slow.html'); w.document.open();"
+        "w.document.write('<p>written</p>'); w.document.close();"
+        "w.planted = 'kept';");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.seen"));
+    EXPECT_EQ("undefined", eval("w.seen"));
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see
@@ -2412,6 +2565,24 @@ TEST_F(NewWindowMemoryTest, WindowDoesNotKeepPagesItsOpenerLeft)
     // The last page is the one the opener shows.
     EXPECT_EQ("5", popup->EvaluateJavaScript(
                        "weak.flatMap((r, i) => r.deref() ? [i] : []).join()"));
+}
+
+// The initial document is gone once the first page took over its Window.
+TEST_F(NewWindowMemoryTest, InitialDocumentIsCollectedAfterTheFirstLoad)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    ASSERT_EQ("function", eval("typeof forceGC"))
+        << "needs a debug build or ENABLE_TEST=1";
+    eval(
+        "window.w = window.open('child.html'); w.planted = 'kept';"
+        "window.weak = new WeakRef(w.document); 0");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    ASSERT_EQ("kept", eval("w.planted"));
+    collect(m_opener);
+    EXPECT_EQ("false", eval("String(!!weak.deref())"));
 }
 
 // --- Thread mode ---

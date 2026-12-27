@@ -162,14 +162,44 @@ Window::Window(BrowsingContext* browsingContext, ResourceURL* url,
                                   String::createASCIIString("UTF-8"),
                                   !pendingEngine, pendingEngine.hasValue());
     if (!pendingEngine) {
-        initializeForActiveDocument(url);
+        initializeForActiveDocument(url, false);
     }
+}
+
+void Window::takeOverRealmOf(Window* initial)
+{
+    // Nothing ran in the realm this Window was made with, and no script
+    // has an object of it.
+    STARFISH_ASSERT(isGivenUpScriptValue() &&
+                    m_document->isGivenUpScriptValue());
+    m_scriptBindingInstance->destroy();
+
+    auto* realm = static_cast<ScriptBindingWindowInstance*>(
+        initial->m_scriptBindingInstance);
+    realm->setOwnerWindow(this);
+    m_scriptBindingInstance = realm;
+    m_document->executionContext()->setScriptBindingInstance(realm);
+    // The global object and the WindowProxy scripts hold stand for this
+    // Window from here on, so it must be whole: a script of the realm may
+    // run before the document is activated.
+    realm->scriptContext()->globalObject()->setExtraData(this);
+    m_proxy = initial->m_proxy;
+    m_proxy->updateSource(this);
+    // As postInit() leaves it.
+    overrideScriptObject(m_proxy->scriptObject());
+    m_eventListeners.swap(initial->m_eventListeners);
+    initializeForActiveDocument(m_document->documentURI(), true);
+}
+
+bool Window::hasRealm() const
+{
+    return m_scriptBindingInstance->ownerWindow() == this;
 }
 
 void Window::activatePendingNavigation(ResourceURL* url)
 {
     useWebViewWindowProxy();
-    initializeForActiveDocument(url);
+    initializeForActiveDocument(url, false);
 }
 
 void Window::useWebViewWindowProxy()
@@ -202,17 +232,21 @@ void Window::discardPendingNavigation()
     m_scriptBindingInstance->destroy();
 }
 
-void Window::initializeForActiveDocument(ResourceURL* url)
+void Window::initializeForActiveDocument(ResourceURL* url, bool isRealmBound)
 {
     webView()->localStorageNamespace()->addWindow(this);
     webView()->sessionStorageNamespace()->addWindow(this);
     m_history = new History(m_document);
     m_navigator = new Navigator(m_document);
     m_location = new Location(m_document);
-    // Device APIs (tizen, webapis, xwalk) belong to locally installed app
-    // content. Remote pages feature-detect the platform from these globals,
-    // so exposing them to http(s) content misidentifies the device.
-    m_scriptBindingInstance->initBinding(url->isFileURL());
+    // The realm of an initial Window comes with its binding.
+    if (!isRealmBound) {
+        // Device APIs (tizen, webapis, xwalk) belong to locally installed
+        // app content. Remote pages feature-detect the platform from these
+        // globals, so exposing them to http(s) content misidentifies the
+        // device.
+        m_scriptBindingInstance->initBinding(url->isFileURL());
+    }
 
 #if defined(STARFISH_ENABLE_TTS)
     m_speechSynthesis = new SpeechSynthesis(m_document);
@@ -332,7 +366,7 @@ void Window::dispose()
     // A CDP command that waits on a Promise of this window can never finish.
     // Fail it now, while the realm is still alive.
     WebView* cdpWebView = webView();
-    if (m_scriptBindingInstance && cdpWebView && cdpWebView->cdpServer() &&
+    if (hasRealm() && cdpWebView && cdpWebView->cdpServer() &&
         cdpWebView->cdpServer()->dispatcher()) {
         cdpWebView->cdpServer()
             ->dispatcher()
@@ -390,7 +424,8 @@ void Window::dispose()
     m_speechSynthesis->dispose();
 #endif
 
-    if (m_scriptBindingInstance) {
+    // The realm lives on with the Window that took it over.
+    if (hasRealm()) {
         ScriptBindingInstance* binding = m_scriptBindingInstance;
         if (deferScriptBindingDestroy) {
             // A Promise reaction may unload its own document. Clearing that

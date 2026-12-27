@@ -79,6 +79,14 @@ public:
     static Window* create(BrowsingContext* browsingContext, ResourceURL* url,
                           uint32_t initialWidth, uint32_t initialHeight,
                           Optional<ScriptEngineInstance*> pendingEngine = {});
+    // https://html.spec.whatwg.org/multipage/document-lifecycle.html#initialise-the-document-object
+    // The first page of a new window gets the Window of the initial
+    // about:blank it replaces. Here every document comes with a Window of
+    // its own, so this one, of a staged navigation, takes over what scripts
+    // know `initial` by: its realm with the global object, its WindowProxy
+    // and its event listeners. `initial` is disposed afterwards, without
+    // them. Stands in for activatePendingNavigation().
+    void takeOverRealmOf(Window* initial);
     void activatePendingNavigation(ResourceURL* url);
     void discardPendingNavigation();
     // The view this window was made for is gone; see
@@ -524,7 +532,9 @@ private:
     Window(BrowsingContext* browsingContext, ResourceURL* url,
            uint32_t initialWidth, uint32_t initialHeight,
            Optional<ScriptEngineInstance*> pendingEngine);
-    void initializeForActiveDocument(ResourceURL* url);
+    void initializeForActiveDocument(ResourceURL* url, bool isRealmBound);
+    // False once the Window of the next document took the realm over.
+    bool hasRealm() const;
     void useWebViewWindowProxy();
     // https://html.spec.whatwg.org/multipage/document-sequences.html#the-rules-for-choosing-a-navigable
     // Empty when the rules end in a new top-level window.

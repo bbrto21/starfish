@@ -50,6 +50,7 @@ enum StarfishDeviceKind {
 class Document;
 class BrowsingContext;
 class BrowsingContextGroup;
+class WebOrigin;
 class Window;
 class WindowProxy;
 class StorageNamespace;
@@ -313,6 +314,12 @@ public:
     void leaveInitialAboutBlank()
     {
         m_isInitialAboutBlank = false;
+        m_canPassInitialWindowOn = false;
+    }
+    // For a window opened to load a URL, before its first load.
+    void setCanPassInitialWindowOn()
+    {
+        m_canPassInitialWindowOn = true;
     }
     // destroy() leaves the object almost empty: see the comment there.
     bool isDestroyed() const
@@ -883,6 +890,7 @@ private:
     void initStorage();
 
     struct PendingNavigation;
+    bool passesInitialWindowOn(PendingNavigation* pending, WebOrigin* origin);
     void navigateCrossDocument(ResourceURL* url, HistoryManagerAction type,
                                ReferrerURL* referrerURL,
                                Optional<NavigationObserver*> observer);
@@ -953,6 +961,9 @@ private:
     // The document is the one the window was created with. Leaving it
     // replaces its session history entry.
     bool m_isInitialAboutBlank : 1;
+    // The page that replaces the initial about:blank may take its Window
+    // over: see passesInitialWindowOn().
+    bool m_canPassInitialWindowOn : 1;
     bool m_isBeingDestroyed : 1;
     bool m_isDestroyed : 1;
     std::atomic<bool> m_hasCloseHandler;

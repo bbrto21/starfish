@@ -163,6 +163,9 @@ void NewWindowRegistry::createView(Entry* entry, Renderer* renderer,
     view->openAsNewWindow(opener, entry->request->features.noopener
                                       ? Optional<Window*>()
                                       : entry->creator);
+    if (entry->url && !entry->isScriptURLOfOpener) {
+        view->setCanPassInitialWindowOn();
+    }
     view->setIsPopup(entry->request->features.popup);
     if (!entry->request->target->equalsIgnoreCase("_blank")) {
         view->mainBrowsingContext()->setName(entry->request->target);

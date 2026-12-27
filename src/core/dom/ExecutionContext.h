@@ -91,6 +91,12 @@ public:
     {
         return m_scriptBindingInstance;
     }
+    // Only for a document no script has seen yet: see
+    // Window::takeOverRealmOf().
+    void setScriptBindingInstance(ScriptBindingInstance* instance)
+    {
+        m_scriptBindingInstance = instance;
+    }
 
     uint64_t createdTick()
     {
@@ -158,7 +164,7 @@ private:
 #if defined(STARFISH_ENABLE_AUDIO_WORKLET)
     bool m_isWorklet{ false };
 #endif
-    ScriptBindingInstance* const m_scriptBindingInstance;
+    ScriptBindingInstance* m_scriptBindingInstance;
     uint64_t m_createdTick;
     ResourceURL* m_documentURI;
     ResourceURL* m_referrer;

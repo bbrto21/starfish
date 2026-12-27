@@ -402,6 +402,7 @@ WebView::WebView(Starfish* starfish, const char* locale, const char* timezoneID,
     , m_holdsFirstLoad(false)
     , m_isClosing(false)
     , m_isInitialAboutBlank(false)
+    , m_canPassInitialWindowOn(false)
     , m_isBeingDestroyed(false)
     , m_isDestroyed(false)
     , m_hasCloseHandler(false)
@@ -1620,6 +1621,26 @@ bool WebView::commitPendingNavigation(Resource* resource)
     return true;
 }
 
+// https://html.spec.whatwg.org/multipage/document-lifecycle.html#initialise-the-document-object
+// "If browsingContext's active document's is initial about:blank is true,
+// and browsingContext's active document's origin is same origin-domain with
+// navigationParams's origin, then set window to browsingContext's active
+// window." `origin` is the one of the response, after redirections.
+// As browsers do, only a window that was opened to load a URL passes the
+// Window on, and only to the first page: one opened to show about:blank is
+// a document its opener works with (whatwg/html issue 3267).
+bool WebView::passesInitialWindowOn(PendingNavigation* pending,
+                                    WebOrigin* origin)
+{
+    Document* initial = mainBrowsingContext()->document();
+    return m_canPassInitialWindowOn &&
+           initial->webOrigin()->isSameOriginDomain(origin) &&
+           // A window whose opener is gone starts over on an engine of its
+           // own, where the realm of the initial Window, which is on the
+           // current one, cannot follow.
+           m_scriptEngineInstance == pending->engine;
+}
+
 void WebView::navigateCrossDocument(ResourceURL* url, HistoryManagerAction type,
                                     ReferrerURL* referrerURL,
                                     Optional<NavigationObserver*> observer)
@@ -1703,6 +1724,7 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
     // https://html.spec.whatwg.org/multipage/document-sequences.html#nav-target
     // The target name belongs to the navigable, not to a document.
     String* name = String::emptyString;
+    bool keepsInitialWindow = false;
     if (mainBrowsingContext()) {
         // https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate
         // A document of another origin must not read the name the last one
@@ -1728,6 +1750,14 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
             mainBrowsingContext()->document()->webOrigin()->isSameOrigin(
                 nextOrigin)) {
             name = mainBrowsingContext()->name();
+        }
+        // Only a staged navigation knows the origin of its response before
+        // the document is built, so no other one takes the Window.
+        keepsInitialWindow =
+            pending && passesInitialWindowOn(pending.value(), nextOrigin);
+        if (keepsInitialWindow) {
+            pending.value()->context->window()->takeOverRealmOf(
+                mainBrowsingContext()->window());
         }
         mainBrowsingContext()->dispose();
     }
@@ -1785,9 +1815,12 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
     if (pending) {
         m_scriptEngineInstance = pending.value()->engine;
         auto* window = mainBrowsingContext()->window();
-        window->activatePendingNavigation(url);
+        if (!keepsInitialWindow) {
+            window->activatePendingNavigation(url);
+        }
         mainBrowsingContext()->activateDocument(url, type);
-        window->document()->activatePendingNavigation(resource.value());
+        window->document()->activatePendingNavigation(resource.value(),
+                                                      keepsInitialWindow);
     } else {
         ensureScriptEngineInstance();
         m_topLevelBrowsingContext->open(url, type, referrerURL);

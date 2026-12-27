@@ -32,6 +32,11 @@ public:
 
     Window* ownerWindow() override;
     Document* ownerDocument() override;
+    // See Window::takeOverRealmOf().
+    void setOwnerWindow(Window* ownerWindow)
+    {
+        m_ownerWindow = ownerWindow;
+    }
     bool hasWindow() override
     {
         return true;

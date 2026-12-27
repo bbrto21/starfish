@@ -425,10 +425,14 @@ void Document::moveToWebView(WebView* view)
                                      view->platformFontCache());
 }
 
-void Document::activatePendingNavigation(Resource* resource)
+void Document::activatePendingNavigation(Resource* resource,
+                                         bool hasRealmOfInitialWindow)
 {
     m_doesParticipateInRendering = true;
-    loadBuiltinPolyfill(webView()->builtinPolyfillPathString());
+    // The initial document evaluated it in the realm that was kept.
+    if (!hasRealmOfInitialWindow) {
+        loadBuiltinPolyfill(webView()->builtinPolyfillPathString());
+    }
     m_resourceLoader->markDocumentOpenState();
     m_resourceLoader->trackDocumentResource(resource);
 }

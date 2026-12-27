@@ -446,7 +446,9 @@ public:
 
     void init(ReferrerURL* referrerURL, Optional<String*> srcdocSource = {},
               bool pendingNavigation = false);
-    void activatePendingNavigation(Resource* resource);
+    // `hasRealmOfInitialWindow`: see Window::takeOverRealmOf().
+    void activatePendingNavigation(Resource* resource,
+                                   bool hasRealmOfInitialWindow);
     void dispose();
     void onIdle();
 
