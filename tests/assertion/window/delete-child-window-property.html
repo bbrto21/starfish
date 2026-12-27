@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- https://html.spec.whatwg.org/multipage/nav-history-apis.html#windowproxy-delete -->
+<body>
+<iframe name="childFrame"></iframe>
+<div id="namedDiv"></div>
+<script>
+window.expando = "expando";
+const propertyCount = Object.getOwnPropertyNames(window).length;
+const child = document.querySelector("iframe").contentWindow;
+
+function checkIntact(step) {
+  console.assert(Object.getOwnPropertyNames(window).length === propertyCount,
+                 step + ": no property of the window is lost");
+  console.assert(window.expando === "expando", step + ": expando");
+  console.assert(window.document === document, step + ": document");
+  console.assert(window[0] === child, step + ": window[0]");
+  console.assert(window.childFrame === child, step + ": window.childFrame");
+  console.assert(window.namedDiv === document.querySelector("div"),
+                 step + ": window.namedDiv");
+}
+
+// The window at an index cannot be deleted.
+console.assert(delete window[0] === false, "delete window[0]");
+checkIntact("delete window[0]");
+console.assert(delete window["0"] === false, "delete window['0']");
+checkIntact("delete window['0']");
+console.assert(Reflect.deleteProperty(window, 0) === false,
+               "Reflect.deleteProperty(window, 0)");
+checkIntact("Reflect.deleteProperty(window, 0)");
+let error;
+try {
+  (function() { "use strict"; delete window[0]; })();
+} catch (e) {
+  error = e;
+}
+console.assert(error instanceof TypeError, "strict mode throws a TypeError");
+checkIntact("strict mode");
+
+// A named property is not an own property of the window, so there is nothing to
+// delete.
+console.assert(delete window.childFrame === true, "delete window.childFrame");
+checkIntact("delete window.childFrame");
+console.assert(delete window.namedDiv === true, "delete window.namedDiv");
+checkIntact("delete window.namedDiv");
+console.assert(delete namedDiv === true, "delete namedDiv");
+checkIntact("delete namedDiv");
+
+// Without a child window at the index the deletion succeeds.
+console.assert(delete window[1] === true, "delete window[1]");
+document.querySelector("iframe").remove();
+console.assert(delete window[0] === true, "delete window[0] without a child");
+
+console.assert(delete window.expando === true, "delete window.expando");
+console.assert(!("expando" in window), "the expando is deleted");
+testEnd();
+</script>
+</body>
