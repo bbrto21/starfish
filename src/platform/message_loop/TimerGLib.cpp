@@ -151,16 +151,21 @@ size_t TimerGLib::addAnimator(GlobalScope* globalScope,
         source,
         (GSourceFunc)[](gpointer data)->gboolean {
             AnimationTickData* ad = (AnimationTickData*)data;
-            auto a = ad->m_timer->m_animationHandler.find(ad->m_id);
-            if (ad->m_handler(ad->m_data)) {
+            TimerGLib* timer = ad->m_timer;
+            auto id = ad->m_id;
+            bool again = ad->m_handler(ad->m_data);
+            // The handler can remove this animator or destroy the timer;
+            // both free `ad` and this source.
+            auto a = timer->m_animationHandler.find(id);
+            if (timer->m_animationHandler.end() == a) {
+                return G_SOURCE_REMOVE;
+            }
+            if (again) {
                 return G_SOURCE_CONTINUE;
             }
-            a = ad->m_timer->m_animationHandler.find(ad->m_id);
-            if (ad->m_timer->m_animationHandler.end() != a) {
-                ad->m_timer->m_animationHandler.erase(a);
-            }
+            timer->m_animationHandler.erase(a);
             GMainContext* context =
-                reinterpret_cast<GMainContext*>(ad->m_timer->glibContext());
+                reinterpret_cast<GMainContext*>(timer->glibContext());
             GSource* source =
                 g_main_context_find_source_by_id(context, ad->m_timerID);
             if (source) {

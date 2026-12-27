@@ -184,14 +184,17 @@ size_t TimerLibUV::addAnimator(GlobalScope* globalScope,
             }
 
             ad->m_lastExecutionTick = currentTick;
-            auto a = ad->m_timer->m_animationHandler.find(ad->m_id);
+            TimerLibUV* timer = ad->m_timer;
+            auto id = ad->m_id;
             if (ad->m_handler(ad->m_data)) {
                 return;
             }
 
-            a = ad->m_timer->m_animationHandler.find(ad->m_id);
-            if (ad->m_timer->m_animationHandler.end() != a) {
-                ad->m_timer->m_animationHandler.erase(a);
+            // The handler can remove this animator or destroy the timer;
+            // both free `ad` and close this handle.
+            auto a = timer->m_animationHandler.find(id);
+            if (timer->m_animationHandler.end() != a) {
+                timer->m_animationHandler.erase(a);
                 GC_FREE(ad);
                 uv_timer_stop(handle);
                 uv_close((uv_handle_t*)handle, on_close_handle);
