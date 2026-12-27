@@ -28,6 +28,8 @@ class JobRef;
 
 namespace Starfish {
 
+class WebView;
+
 using ScriptEngine = Escargot::VMInstanceRef*;
 
 class ScriptEngineInstance : public gc {
@@ -65,11 +67,23 @@ public:
         return m_hasPendingFinalizationRegistryCleanupJob;
     }
 
+    // A view destroyed by a script of this engine; see WebView::destroy().
+    Optional<WebView*> viewAwaitingDestroy()
+    {
+        return m_viewAwaitingDestroy;
+    }
+
+    void setViewAwaitingDestroy(Optional<WebView*> view)
+    {
+        m_viewAwaitingDestroy = view;
+    }
+
 protected:
     bool m_inDrainMicroTaskQueue;
     bool m_hasPendingFinalizationRegistryCleanupJob;
     size_t m_macroTaskCounter;
     ScriptEngine m_engineInstance;
+    Optional<WebView*> m_viewAwaitingDestroy;
 };
 
 class MicroTaskExecutionManager {

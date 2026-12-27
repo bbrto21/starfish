@@ -69,6 +69,10 @@ public:
     void* operator new[](size_t size) = delete;
 
     void destroy();
+    // Views destroyed by their own script wait for it to end; see
+    // WebView::destroy(). The engine cannot wait for a script when it is
+    // finalized.
+    void finishDestroyingViews();
 
     // NOTE we can check aliveness with !!m_staticStrings
     // since GC_FREE(<starfish>) clear Starfish instance memory
@@ -169,6 +173,7 @@ protected:
     GCUnorderedMap<String*, size_t> m_caseInsensitiveAttrSet;
     StorageNamespace* m_localStorageNamespace = nullptr;
     GCVector<const CounterStyle*> m_counterStyles;
+    GCVector<WebView*> m_viewsAwaitingDestroy;
 
 #ifdef STARFISH_ENABLE_HTTPCACHE
     HTTPCache* m_httpCache = nullptr;

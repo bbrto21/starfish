@@ -445,7 +445,7 @@ void Renderer::finishOutputCompositor(Compositor* compositor)
 
 void Renderer::setNeedsRendering()
 {
-    if (UNLIKELY(!canRendering())) {
+    if (UNLIKELY(m_isDestroyed || !canRendering())) {
         return;
     }
 
@@ -481,6 +481,9 @@ void Renderer::setNeedsRendering()
                 presented = renderer->rendering().didPaintingOrCompositing;
             } else {
                 STARFISH_LOG_WARN("Renderer size error");
+            }
+            if (UNLIKELY(renderer->m_isDestroyed)) {
+                return false;
             }
 
             if (renderer->webView()->needsContinuousRendering()) {
@@ -543,6 +546,10 @@ RenderResult Renderer::renderFrame(
     }
 
     auto renderResult = webView()->rendering();
+    // A script of the frame can destroy the view and this renderer with it.
+    if (UNLIKELY(m_isDestroyed)) {
+        return RenderResult();
+    }
     if (renderResult.didPaintingOrCompositing && onPainted) {
         onPainted(renderResult);
     }

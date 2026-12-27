@@ -111,6 +111,9 @@ public:
         updateDrawingBufferAddress(target.pixels, target.stride);
         auto result = recordsCompositorCommands() ? renderRecordedFrame(target)
                                                   : Renderer::rendering();
+        if (UNLIKELY(m_isDestroyed)) {
+            return result;
+        }
         m_softwareRenderTargetCallbacks.release(
             result.didPaintingOrCompositing);
         m_internalBuffer = nullptr;

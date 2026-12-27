@@ -388,6 +388,7 @@ WebView::WebView(Starfish* starfish, const char* locale, const char* timezoneID,
     , m_lastInputWasPointer(false)
     , m_systemFocus(SystemFocus::Implicit)
     , m_isActive(true)
+    , m_isDestroyed(false)
     , m_inIdleMode(false)
     , m_didFirstRenderingAfterWakeup(true)
     , m_rootStackingContext(nullptr)
@@ -945,6 +946,39 @@ void WebView::destroy()
     m_timer->clear(nullptr);
     m_timer->destroy();
 
+    // Destroy() can come from a script of this view, as from a JavaScript
+    // interface, and that script goes on when the call returns. Everything
+    // the embedder can see of the view ends here, the renderer's GL included,
+    // because the embedder is free to drop its own side right away. The
+    // engine and the memory the script still stands on wait until no script
+    // runs; see MicroTaskExecutionManager.
+    m_isDestroyed = true;
+    if (m_scriptEngineInstance && m_scriptEngineInstance->macroTaskCounter()) {
+        STARFISH_LOG_INFO("WebView::destroy during a script");
+        m_publicWebViewHandlers.clear();
+        m_resolveFilePathCallback = nullptr;
+        m_fileOpenCallback = nullptr;
+        m_fileReadCallback = nullptr;
+        m_fileLengthCallback = nullptr;
+        m_fileCloseCallback = nullptr;
+        m_renderer->destroy();
+        m_starfish->m_webViewInstanceCount--;
+        m_starfish->m_viewsAwaitingDestroy.push_back(this);
+        m_scriptEngineInstance->setViewAwaitingDestroy(this);
+        return;
+    }
+
+    releaseScriptEngineAndCaches();
+    m_starfish->m_webViewInstanceCount--;
+    this->WebView::~WebView();
+
+    m_renderer->destroy();
+
+    clearStack<ELABORATE_CLEAR_STACK_SIZE>();
+}
+
+void WebView::releaseScriptEngineAndCaches()
+{
     removeScriptEngineInstance();
 
     std::unordered_set<std::string>().swap(m_activeImageURLsInRendering);
@@ -954,11 +988,47 @@ void WebView::destroy()
 
     delete m_platformFontCache;
     delete m_platformFontSelector;
+}
 
-    m_starfish->m_webViewInstanceCount--;
+void WebView::finishDestroyWhenIdle()
+{
+    // Not from the script's own stack: the frames that ran the script still
+    // use the view when it returns.
+    m_messageLoop->addIdler(
+        nullptr,
+        [](size_t, void* data) {
+            auto* engine = static_cast<ScriptEngineInstance*>(data);
+            // Inside a nested loop of a script, the end of that script asks
+            // again.
+            if (engine->macroTaskCounter()) {
+                return;
+            }
+            if (auto view = engine->viewAwaitingDestroy()) {
+                view->finishDestroy();
+            }
+        },
+        m_scriptEngineInstance);
+}
+
+void WebView::finishDestroy()
+{
+    ScriptEngineInstance* engine = m_scriptEngineInstance;
+    // The script could queue tasks and timers after destroy(). Running the
+    // tasks out can end another script, which then finishes the destroy.
+    m_messageLoop->destroy();
+    if (!engine->viewAwaitingDestroy()) {
+        return;
+    }
+    m_timer->clear(nullptr);
+    m_timer->destroy();
+
+    engine->setViewAwaitingDestroy(nullptr);
+    auto& awaiting = m_starfish->m_viewsAwaitingDestroy;
+    awaiting.erase(std::find(awaiting.begin(), awaiting.end(), this));
+
+    STARFISH_LOG_INFO("WebView::finishDestroy");
+    releaseScriptEngineAndCaches();
     this->WebView::~WebView();
-
-    m_renderer->destroy();
 
     clearStack<ELABORATE_CLEAR_STACK_SIZE>();
 }
@@ -1916,6 +1986,12 @@ RenderResult WebView::rendering(bool force)
         CanvasSurface::g_totalAllocatedCanvasSurfaceSize;
 
     layoutIfNeeded();
+    // A script that ran above can have destroyed the view, which leaves
+    // nothing to draw with; see destroy().
+    if (UNLIKELY(m_isDestroyed)) {
+        m_inRendering = false;
+        return renderResult;
+    }
     if (starfish()->isHeadless()) {
         // Repaint regions only feed painting, which headless never does.
         m_browsingContextsDidLayout.clear();

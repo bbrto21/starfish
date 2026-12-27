@@ -176,6 +176,12 @@ public:
         size_t w, size_t h,
         CanvasSurfaceFlag flag = PlainElement) = 0; // returns surface updated
     virtual void detachNativeBuffer() = 0;
+    // True once the renderer this surface drew for is destroyed: the pixels
+    // are gone and no buffer can be attached again.
+    virtual bool isLost()
+    {
+        return false;
+    }
 
     struct MappedNativeBuffer {
         uint8_t* m_bufferAddress;

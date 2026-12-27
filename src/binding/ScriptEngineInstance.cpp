@@ -20,6 +20,7 @@
 #include "StarfishConfig.h"
 #include "binding/ScriptEngineInstance.h"
 #include "binding/ScriptBindingInstance.h"
+#include "core/page/WebView.h"
 
 #include "core/modules/message_loop/MessageLoop.h"
 
@@ -130,6 +131,15 @@ MicroTaskExecutionManager::~MicroTaskExecutionManager()
         m_engine->drainMicroTaskQueue();
     }
     m_engine->macroTaskCounter()--;
+
+#if defined(STARFISH_WEBWORKER_NOT_HOST)
+    // A worker host has no view.
+    if (!m_engine->macroTaskCounter()) {
+        if (auto view = m_engine->viewAwaitingDestroy()) {
+            view->finishDestroyWhenIdle();
+        }
+    }
+#endif
 
     // DIAGNOSTIC: the whole nested-Manager stack for this turn just
     // unwound (counter back to 0), so nothing else on this call stack

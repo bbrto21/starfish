@@ -604,6 +604,10 @@ public:
     void EvaluateJavaScript(const std::string& script,
                             std::function<void(const std::string&)> cb);
     void ClearHistory();
+    // May be called from a callback that a script of this container is
+    // running, such as a JavaScript interface. The container is unusable
+    // and its callbacks, drawing and GL use have ended when this returns;
+    // the script goes on to its end without reaching the embedder again.
     void Destroy();
     void Pause();
     void Resume();
@@ -794,6 +798,11 @@ public:
     /**
      * \brief Destory a webview instance.
      * Use Destroy function instead of using delete operator
+     *
+     * May be called from a callback that a script of this webview is
+     * running, such as a JavaScript interface. The webview is unusable and
+     * its callbacks and drawing have ended when this returns; the script
+     * goes on to its end without reaching the embedder again.
      *
      * \code{.cpp}
      *

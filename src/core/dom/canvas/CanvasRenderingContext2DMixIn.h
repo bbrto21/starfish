@@ -67,6 +67,7 @@ public:
 
     virtual CanvasSurface* surface() override
     {
+        replaceLostSurface();
         return m_canvasSurface;
     }
 
@@ -289,6 +290,7 @@ private:
                         bool shouldApplyMaxWidth, bool isStroke);
     void updateFontIfNeeds();
     void willCanvasSurfaceUpdate();
+    void replaceLostSurface();
 
     std::pair<NULLABLE NativeImageData*, bool>
     CanvasImageSourceToNativeImageData(CanvasImageSource& image);

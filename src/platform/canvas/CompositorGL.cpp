@@ -3256,6 +3256,10 @@ class CanvasSurfaceGL : public CanvasSurface, private CompositeLayerGL {
 public:
     void* operator new(size_t size);
     void clearNativeResources();
+    bool isLost() override
+    {
+        return !m_renderer;
+    }
     static void detachSurfacesForRenderer(Renderer* renderer,
                                           bool idleOnly = false);
     // Objects allocated via GC_finalized_malloc must not be freed with

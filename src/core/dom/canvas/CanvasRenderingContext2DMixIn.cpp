@@ -374,8 +374,20 @@ void CanvasRenderingContext2DMixIn::finalize()
     m_canvas = nullptr;
 }
 
+// A view destroyed by its own script takes the bitmap with its renderer, and
+// that script can go on drawing and reading. It gets an empty bitmap, as a
+// resize would give it.
+void CanvasRenderingContext2DMixIn::replaceLostSurface()
+{
+    if (UNLIKELY(m_canvasSurface->isLost())) {
+        finalize();
+        initialize();
+    }
+}
+
 void CanvasRenderingContext2DMixIn::flushForReadback()
 {
+    replaceLostSurface();
     m_canvas->flush();
 }
 
@@ -1422,6 +1434,7 @@ void CanvasRenderingContext2DMixIn::updateFontIfNeeds()
 
 void CanvasRenderingContext2DMixIn::willCanvasSurfaceUpdate()
 {
+    replaceLostSurface();
     if (m_canvasSurfaceBufferAddressBefore) {
         auto buffer = m_canvasSurface->mapBuffer();
         STARFISH_RELEASE_ASSERT(m_canvasSurfaceBufferAddressBefore == buffer);

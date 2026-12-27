@@ -29,6 +29,7 @@
 #include "core/storage/StorageNamespaceImpl.h"
 #include "core/modules/profiling/Profiling.h"
 #include "core/modules/worker/WorkerManager.h"
+#include "core/page/WebView.h"
 #if defined(STARFISH_ENABLE_IDB)
 #include "core/modules/indexeddb/IDBStorageManager.h"
 #endif
@@ -142,6 +143,7 @@ void* Starfish::operator new(size_t size)
         markHashTable(desc, GC_WORD_OFFSET(Starfish, m_caseInsensitiveAttrSet));
         GC_set_bit(desc, GC_WORD_OFFSET(Starfish, m_localStorageNamespace));
         GC_set_bit(desc, GC_WORD_OFFSET(Starfish, m_counterStyles));
+        GC_set_bit(desc, GC_WORD_OFFSET(Starfish, m_viewsAwaitingDestroy));
 
 #if defined(STARFISH_ENABLE_HTTPCACHE)
         GC_set_bit(desc, GC_WORD_OFFSET(Starfish, m_httpCache));
@@ -154,6 +156,16 @@ void* Starfish::operator new(size_t size)
         typeInited = true;
     }
     return GC_MALLOC_EXPLICITLY_TYPED(size, descr);
+}
+
+void Starfish::finishDestroyingViews()
+{
+#if defined(STARFISH_WEBWORKER_NOT_HOST)
+    // A worker host has no view.
+    while (!m_viewsAwaitingDestroy.empty()) {
+        m_viewsAwaitingDestroy.back()->finishDestroy();
+    }
+#endif
 }
 
 void Starfish::destroy()

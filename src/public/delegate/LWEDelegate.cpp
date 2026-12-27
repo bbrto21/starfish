@@ -198,6 +198,7 @@ void LWE::Finalize()
     STARFISH_RELEASE_ASSERT(IsInitialized());
 
     ThreadedCallHelper::Instance()->PostTaskToLWEMainThreadSync([]() -> void {
+        g_starfishInstance->finishDestroyingViews();
         STARFISH_RELEASE_ASSERT(g_starfishInstance->webViewInstanceCount() ==
                                 0);
 

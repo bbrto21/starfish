@@ -169,6 +169,16 @@ public:
         String* customUserAgentString = String::emptyString,
         String* builtinPolyfillPathString = String::emptyString);
     void destroy();
+    // True once destroy() was called, also while the script that called it
+    // still runs.
+    bool isDestroyed() const
+    {
+        return m_isDestroyed;
+    }
+    // For a view whose destroy() came from a script: frees what destroy()
+    // left for that script.
+    void finishDestroyWhenIdle();
+    void finishDestroy();
 
     void* operator new(size_t size);
     void* operator new[](size_t size) = delete;
@@ -728,6 +738,7 @@ public:
     }
 
 private:
+    void releaseScriptEngineAndCaches();
     WebView(Starfish* starfish, const char* locale, const char* timezoneID,
             Renderer* renderer, uint32_t defaultFontSize,
             String* defaultFontName, const ScreenInfo& info,
@@ -812,6 +823,7 @@ private:
     SystemFocus m_systemFocus;
     bool m_isActive; // false means that is paused, then rendering callbacks
                      // will be skipped.
+    bool m_isDestroyed;
     bool m_inIdleMode;
     bool m_didFirstRenderingAfterWakeup;
 #if defined(STARFISH_ENABLE_CDP)

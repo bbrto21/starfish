@@ -318,10 +318,14 @@ CanvasSurface* CanvasSurface::create(Renderer* renderer, size_t w, size_t h,
                                               additionalPixelRatio, flag);
 #else
     StarfishRendererType rendererType = renderer->rendererType();
-    if (rendererType == StarfishRendererType::kOpenGL) {
+    // A destroyed renderer has given up its GL context, and a script that
+    // outlives it can still draw to a canvas.
+    if (rendererType == StarfishRendererType::kOpenGL &&
+        !renderer->isDestroyed()) {
         return CanvasSurfaceFactory::createGL(renderer, w, h,
                                               additionalPixelRatio, flag);
-    } else if (rendererType == StarfishRendererType::kSoftware ||
+    } else if (rendererType == StarfishRendererType::kOpenGL ||
+               rendererType == StarfishRendererType::kSoftware ||
                rendererType == StarfishRendererType::kHeadless) {
         return CanvasSurfaceFactory::createSimple(renderer, w, h,
                                                   additionalPixelRatio, flag);

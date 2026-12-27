@@ -223,6 +223,9 @@ public:
         // below, after the page finishes painting.
         const bool recorded = recordsCompositorCommands();
         RenderResult ret = recorded ? renderFrame({}) : Renderer::rendering();
+        if (UNLIKELY(m_isDestroyed)) {
+            return ret;
+        }
         if (ret.didPaintingOrCompositing) {
             if (!m_submittedFinalOutput && !webView()->didCompositeBefore()) {
                 m_glPaintingSurface->unmapBufferAndNotifyUpdatedRegion(
