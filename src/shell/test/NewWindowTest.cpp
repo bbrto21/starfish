@@ -2610,6 +2610,42 @@ TEST_F(NewWindowTest, WritingIntoAnotherDocumentKeepsTheInitialOne)
     EXPECT_EQ("string", eval("w.seen"));
 }
 
+// The listeners the first page takes over are still removed by the signal
+// they were added with.
+TEST_F(NewWindowTest, SignalRemovesAListenerTheFirstPageTookOver)
+{
+    write("child.html", "<script>window.ready = true;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.calls = 0; window.controller = new AbortController();"
+        "window.w = window.open('child.html');"
+        "window.count = () => { calls++; };"
+        "w.addEventListener('ping', count, { signal: controller.signal });");
+    ASSERT_TRUE(spinUntil(m_opener, "w.ready"));
+    eval(
+        "w.dispatchEvent(new Event('ping')); controller.abort();"
+        "w.dispatchEvent(new Event('ping'));");
+    EXPECT_EQ("1", eval("String(calls)"));
+    // Nothing is left that would take the next one for a duplicate.
+    eval(
+        "w.addEventListener('ping', count);"
+        "w.dispatchEvent(new Event('ping'));");
+    EXPECT_EQ("2", eval("String(calls)"));
+
+    // The page that follows got none of it: the signal must not remove an
+    // equal listener that was added there without one.
+    eval(
+        "window.controller = new AbortController();"
+        "w.addEventListener('pong', count, { signal: controller.signal });"
+        "w.location.href = 'child.html?next';");
+    ASSERT_TRUE(spinUntil(m_opener, "w.location.search == '?next' && w.ready"));
+    eval(
+        "calls = 0; w.addEventListener('pong', count); controller.abort();"
+        "w.dispatchEvent(new Event('pong'));");
+    EXPECT_EQ("1", eval("String(calls)"));
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see

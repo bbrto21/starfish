@@ -54,7 +54,14 @@ private:
     ScriptValue m_reason;
 
     struct ListenerRemoval {
-        EventTarget* m_target;
+        ListenerRemoval(EventTarget* target, const String* type,
+                        EventListener* listener);
+        EventTarget* target() const;
+
+        // The WindowProxy for a Window: the listeners of a new window's
+        // initial one move to the Window of its first page, and the initial
+        // one must not stay alive for them.
+        ScriptWrappable* m_target;
         const String* m_type;
         EventListener* m_listener;
     };

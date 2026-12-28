@@ -22,6 +22,10 @@
 #include "core/dom/AbortSignal.h"
 #include "core/dom/DOMException.h"
 #include "core/dom/Event.h"
+#if defined(STARFISH_WEBWORKER_NOT_HOST)
+#include "binding/WindowProxy.h"
+#include "core/page/Window.h"
+#endif
 #include <EscargotPublic.h>
 
 namespace Starfish {
@@ -76,11 +80,35 @@ void AbortSignal::signalAbort(ScriptValue reason)
         if (removal.m_listener->isRemoved()) {
             continue;
         }
-        removal.m_target->removeEventListener(
+        removal.target()->removeEventListener(
             removal.m_type, removal.m_listener, removal.m_listener->capture());
     }
     dispatchEventByUA(
         new Event(executionContext(), staticStrings()->m_abort.localName()));
+}
+
+AbortSignal::ListenerRemoval::ListenerRemoval(EventTarget* target,
+                                              const String* type,
+                                              EventListener* listener)
+    : m_target(target)
+    , m_type(type)
+    , m_listener(listener)
+{
+#if defined(STARFISH_WEBWORKER_NOT_HOST)
+    if (target->isWindow()) {
+        m_target = target->asWindow()->window();
+    }
+#endif
+}
+
+EventTarget* AbortSignal::ListenerRemoval::target() const
+{
+#if defined(STARFISH_WEBWORKER_NOT_HOST)
+    if (!m_target->isEventTarget()) {
+        return static_cast<WindowProxy*>(m_target)->window();
+    }
+#endif
+    return static_cast<EventTarget*>(m_target);
 }
 
 void AbortSignal::addListenerRemoval(EventTarget* target, const String* type,
@@ -101,7 +129,7 @@ void AbortSignal::addListenerRemoval(EventTarget* target, const String* type,
             m_listenerRemovals.reserve(capacity + 1);
         }
     }
-    m_listenerRemovals.push_back({ target, type, listener });
+    m_listenerRemovals.push_back(ListenerRemoval(target, type, listener));
 }
 
 void AbortSignal::throwIfAborted()
