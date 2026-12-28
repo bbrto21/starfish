@@ -1721,6 +1721,17 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
     m_avplay = new Avplay(this);
 #endif
 
+    if (pending) {
+        // The page starts to run before its body is there, and other windows
+        // can reach it from then on. It must have its own origin by now, not
+        // the one of the URL that redirected here.
+        if (auto redirected =
+                resource.value()->resourceRequest()->redirectedURL()) {
+            pending.value()->context->document()->didRedirect(
+                redirected.value());
+        }
+    }
+
     // https://html.spec.whatwg.org/multipage/document-sequences.html#nav-target
     // The target name belongs to the navigable, not to a document.
     String* name = String::emptyString;
@@ -1738,14 +1749,6 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
         WebOrigin* nextOrigin =
             pending ? pending.value()->context->document()->webOrigin()
                     : WebOrigin::createDocumentOrigin(url);
-        // The document learns of a redirection only when it is built.
-        if (resource) {
-            if (auto redirected =
-                    resource.value()->resourceRequest()->redirectedURL()) {
-                nextOrigin =
-                    WebOrigin::createDocumentOrigin(redirected.value());
-            }
-        }
         if (m_isInitialAboutBlank || (m_isOpenedByScript && opener()) ||
             mainBrowsingContext()->document()->webOrigin()->isSameOrigin(
                 nextOrigin)) {

@@ -421,6 +421,8 @@ public:
 
     WebOrigin* webOrigin();
     void setWebOrigin(WebOrigin* webOrigin);
+    // The response came from `url`, not from the URL that was asked for.
+    void didRedirect(ResourceURL* url);
 
     // The initial about:blank document of a window a script opened takes
     // its origin, policy container and about base URL from the document

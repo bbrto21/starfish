@@ -2683,6 +2683,13 @@ void Document::setWebOrigin(WebOrigin* webOrigin)
     executionContext()->setWebOrigin(webOrigin);
 }
 
+void Document::didRedirect(ResourceURL* url)
+{
+    setDocumentURI(url);
+    setBaseURL(url);
+    setWebOrigin(WebOrigin::createDocumentOrigin(url));
+}
+
 // https://html.spec.whatwg.org/multipage/origin.html#dom-document-domain
 String* Document::domain()
 {

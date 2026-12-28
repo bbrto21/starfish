@@ -178,7 +178,15 @@ namespace {
                     "\r\nContent-Length: " +
                     std::to_string(body.size()) +
                     "\r\nConnection: close\r\n\r\n" + body;
-                send(client, response.data(), response.size(), MSG_NOSIGNAL);
+                size_t sent = 0;
+                // The page starts to arrive, and ends a while later.
+                if (path.find("trickle") != std::string::npos) {
+                    sent = response.size() - body.size() / 2;
+                    send(client, response.data(), sent, MSG_NOSIGNAL);
+                    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+                }
+                send(client, response.data() + sent, response.size() - sent,
+                     MSG_NOSIGNAL);
                 close(client);
             }
         }
@@ -2489,6 +2497,54 @@ TEST_F(NewWindowTest, OpenedInitialDocumentDoesNotPassItsWindowOn)
     ASSERT_EQ(1u, m_adopted.size());
     ASSERT_TRUE(spinUntil(m_adopted[0], "window.seen"));
     EXPECT_EQ("undefined", eval("w.seen"));
+}
+
+// A page that is still arriving has the origin its response came from: a
+// redirection leaves no time in which a window of the first origin can put
+// something into the page, or read what its opener stored there.
+TEST_F(NewWindowTest, RedirectedPageHasItsOriginBeforeItsBodyArrives)
+{
+    write("trickle.html", "<script>window.seen = typeof planted;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval("window.w = window.open('" + http("redirect?") +
+         otherOrigin("trickle.html") +
+         "'); window.initial = w.document; window.planted = 0;"
+         "setInterval(() => { try { if (w.document !== initial) {"
+         "w.planted = 1; planted++; } } catch (e) { window.error = e.name; } "
+         "}, 10);");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.seen"));
+    EXPECT_EQ("undefined", m_adopted[0]->EvaluateJavaScript("window.seen"));
+    EXPECT_EQ("0", eval("String(planted)"));
+    EXPECT_EQ("SecurityError", eval("error"));
+}
+
+TEST_F(NewWindowTest, PageRedirectedBackIsClosedToTheOriginThatRedirected)
+{
+    write("trickle.html", "<script>window.seen = typeof planted;</script>");
+    // Finds the window by its name and tries to reach into it.
+    write("frame.html",
+          "<script>onmessage = () => { const w = open('', 'popup');"
+          "setInterval(() => { try { w.planted = 1; "
+          "parent.postMessage('in ' + w.stored, '*'); } catch (e) {} }, 10); "
+          "};</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<iframe src='" + otherOrigin("frame.html") + "'></iframe>");
+    ASSERT_TRUE(spinUntil(m_opener, "document.readyState == 'complete'"));
+    eval(
+        "window.leaks = []; onmessage = (e) => leaks.push(e.data);"
+        "window.refusals = 0; window.w = window.open('" +
+        otherOrigin("redirect?") + http("trickle.html") +
+        "', 'popup'); w.stored = 'secret'; frames[0].postMessage('', '*');"
+        "setInterval(() => { try { w.stored; } catch (e) { refusals++; } "
+        "}, 10);");
+    ASSERT_EQ(1u, m_adopted.size());
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.seen"));
+    EXPECT_EQ("undefined", eval("w.seen"));
+    EXPECT_EQ("secret", eval("w.stored"));
+    EXPECT_EQ("", eval("leaks.join()"));
+    EXPECT_EQ("0", eval("String(refusals)"));
 }
 
 // --- What a window keeps alive ---

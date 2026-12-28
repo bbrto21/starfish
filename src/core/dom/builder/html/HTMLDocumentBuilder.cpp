@@ -585,10 +585,7 @@ public:
         if (auto redirected = m_resource->resourceRequest()->redirectedURL()) {
             // Change documentURI and last history when request was redirected.
             ResourceURL* newURL = redirected.value();
-            m_builder.document()->setDocumentURI(newURL);
-            m_builder.document()->setBaseURL(newURL);
-            m_builder.document()->setWebOrigin(
-                WebOrigin::createDocumentOrigin(newURL));
+            m_builder.document()->didRedirect(newURL);
             m_builder.document()
                 ->window()
                 ->history()
