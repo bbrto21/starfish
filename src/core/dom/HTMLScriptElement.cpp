@@ -814,8 +814,11 @@ bool HTMLScriptElement::executeScriptImpl(bool forceSync, bool inParser,
         m.forceInvokeDrainMicroTaskQueue();
     }
 
+    // https://html.spec.whatwg.org/multipage/webappapis.html#concept-n-noscript
+    // Scripting is disabled in a document that is not fully active.
     if (!m_isAlreadyStarted &&
-        isInDocumentScopeAndDocumentParticipateInRendering()) {
+        isInDocumentScopeAndDocumentParticipateInRendering() &&
+        document()->isFullyActive()) {
         if (!isValidScriptType()) {
             return false;
         }

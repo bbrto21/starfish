@@ -2646,6 +2646,31 @@ TEST_F(NewWindowTest, SignalRemovesAListenerTheFirstPageTookOver)
     EXPECT_EQ("1", eval("String(calls)"));
 }
 
+// The initial document shares its realm with the page that replaced it, but
+// it is not fully active any more, so its scripts do not run.
+// https://html.spec.whatwg.org/multipage/webappapis.html#concept-n-noscript
+TEST_F(NewWindowTest, ScriptOfTheReplacedInitialDocumentDoesNotRun)
+{
+    write("child.html", "<script>var state = 'page';</script>");
+    write("script.js", "state += ' external';");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.w = window.open('child.html');"
+        "window.initial = w.document; window.add = (change) => {"
+        "const script = initial.createElement('script'); change(script);"
+        "initial.body.appendChild(script); };"
+        "add((script) => { script.text = 'var early = 1'; });");
+    EXPECT_EQ("1", eval("String(w.early)"));
+    ASSERT_TRUE(spinUntil(m_opener, "w.state"));
+    eval(
+        "add((script) => { script.text = 'state += \" inline\"'; });"
+        "add((script) => { script.src = '" +
+        http("script.js") + "'; });");
+    spin();
+    EXPECT_EQ("page", eval("w.state"));
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see
