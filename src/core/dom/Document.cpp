@@ -304,8 +304,10 @@ BrowsingContext* Document::browsingContext() const
 
 bool Document::isInitialAboutBlank() const
 {
+    // A document made by a script shares the Window of the one it was made
+    // with.
     WebView* view = window()->webView();
-    return view->isInitialAboutBlank() &&
+    return view->isInitialAboutBlank() && window()->document() == this &&
            view->mainBrowsingContext() == browsingContext();
 }
 

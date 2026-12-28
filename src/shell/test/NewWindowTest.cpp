@@ -2592,6 +2592,24 @@ TEST_F(NewWindowTest, FailedFirstLoadFiresNoLoadAtTheOpenersListeners)
     EXPECT_EQ("0", eval("String(loads)"));
 }
 
+// A document a script made with the initial one is not the document the
+// window shows.
+TEST_F(NewWindowTest, WritingIntoAnotherDocumentKeepsTheInitialOne)
+{
+    write("child.html", "<script>window.seen = typeof planted;</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.loads = []; window.w = window.open('child.html');"
+        "w.planted = 'kept';"
+        "w.onload = () => loads.push(w.location.pathname);"
+        "w.document.implementation.createHTMLDocument('').write('text');");
+    ASSERT_TRUE(spinUntil(m_opener, "loads.length"));
+    spin();
+    EXPECT_EQ("/child.html", eval("loads.join()"));
+    EXPECT_EQ("string", eval("w.seen"));
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see
