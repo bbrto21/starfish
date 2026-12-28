@@ -108,6 +108,14 @@ namespace {
             return "";
         }
 
+        // Whether the page itself was asked for, not only its header.
+        bool isAskedFor(const std::string& path)
+        {
+            std::lock_guard<std::mutex> lock(m_lock);
+            return std::find(m_pages.begin(), m_pages.end(), path) !=
+                   m_pages.end();
+        }
+
     private:
         void remember(const std::string& path, const std::string& request)
         {
@@ -119,6 +127,9 @@ namespace {
                     request.substr(start, request.find("\r\n", start) - start);
             }
             std::lock_guard<std::mutex> lock(m_lock);
+            if (request.compare(0, 4, "GET ") == 0) {
+                m_pages.push_back(path);
+            }
             for (auto& entry : m_referers) {
                 if (entry.first == path) {
                     entry.second = referer;
@@ -202,6 +213,7 @@ namespace {
         std::thread m_thread;
         std::mutex m_lock;
         std::vector<std::pair<std::string, std::string>> m_referers;
+        std::vector<std::string> m_pages;
     };
 
     void write(const std::string& path, const std::string& html)
@@ -2669,6 +2681,28 @@ TEST_F(NewWindowTest, ScriptOfTheReplacedInitialDocumentDoesNotRun)
         http("script.js") + "'; });");
     spin();
     EXPECT_EQ("page", eval("w.state"));
+}
+
+// The engine the opener leaves behind still runs the realm the first page
+// takes over, so what belongs to the engine has to stay.
+TEST_F(NewWindowTest, FirstPageKeepsRegisteredSymbolsAfterTheOpenerIsGone)
+{
+    write("slow.html",
+          "<script>window.seen = typeof planted + ' ' + "
+          "typeof window[Symbol.for('key')];</script>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.w = window.open('slow.html'); w.planted = 1;"
+        "w[w.Symbol.for('key')] = 1;");
+    ASSERT_EQ(1u, m_adopted.size());
+    for (int i = 0; i < 200 && !m_server->isAskedFor("/slow.html"); i++) {
+        spin(0.02);
+    }
+    ASSERT_TRUE(m_server->isAskedFor("/slow.html"));
+    destroy(m_opener);
+    ASSERT_TRUE(spinUntil(m_adopted[0], "window.seen"));
+    EXPECT_EQ("number number", m_adopted[0]->EvaluateJavaScript("window.seen"));
 }
 
 // --- What a window keeps alive ---

@@ -299,9 +299,11 @@ void ScriptBindingWindowInstance::destroy()
 {
     // The caches belong to the engine, which outlives a top-level window
     // when other views run on it: Symbol.for() keys, for one, are theirs
-    // too.
-    if (m_ownerWindow->browsingContext()->isTopLevelBrowsingContext() &&
-        !m_ownerWindow->webView()->sharesScriptEngine()) {
+    // too. The same goes for the realm of a staged navigation that is given
+    // up while the active one goes on.
+    WebView* view = m_ownerWindow->webView();
+    if (view->mainBrowsingContext() == m_ownerWindow->browsingContext() &&
+        !view->sharesScriptEngine()) {
         m_scriptContext->vmInstance()->clearCachesRelatedWithContext();
     }
 
