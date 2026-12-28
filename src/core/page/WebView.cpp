@@ -1828,8 +1828,12 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
         ensureScriptEngineInstance();
         m_topLevelBrowsingContext->open(url, type, referrerURL);
     }
-    applyJavaScriptNativeInterface(
-        mainBrowsingContext()->scriptBindingInstance());
+    // The realm that was kept has them. Its scripts may have replaced them, so
+    // defining them once more could run a script here.
+    if (!keepsInitialWindow) {
+        applyJavaScriptNativeInterface(
+            mainBrowsingContext()->scriptBindingInstance());
+    }
     struct Param : public gc {
         String* url;
     };

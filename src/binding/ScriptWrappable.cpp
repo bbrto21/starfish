@@ -2906,9 +2906,11 @@ void registerJavaScriptNativeInterface(
 
             ObjectRef* targetObject = nullptr;
             ValueRef* key = toJSString(exposedObjectName);
-            if (globalObject->hasOwnProperty(state, key)) {
-                targetObject =
-                    globalObject->getOwnProperty(state, key)->asObject();
+            // Undefined when there is none. A script may have taken the name
+            // for a value of its own, which has no place for a function.
+            ValueRef* existing = globalObject->getOwnProperty(state, key);
+            if (existing->isObject()) {
+                targetObject = existing->asObject();
             } else {
                 targetObject = ObjectRef::create(state);
                 globalObject->defineDataProperty(

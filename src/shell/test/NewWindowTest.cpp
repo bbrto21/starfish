@@ -2547,6 +2547,27 @@ TEST_F(NewWindowTest, PageRedirectedBackIsClosedToTheOriginThatRedirected)
     EXPECT_EQ("0", eval("String(refusals)"));
 }
 
+// A script can take the name of an embedder's interface before the
+// interface is there, and again before the first page arrives.
+TEST_F(NewWindowTest, ScriptTakesTheNameOfAnEmbedderInterface)
+{
+    write("slow.html", "<script>window.seen = typeof embedder;</script>");
+    answer(Answer::AdoptNow, [](LWE::WebContainer* created) {
+        created->AddJavaScriptInterface(
+            "embedder", "echo", [](const std::string& value) { return value; });
+    });
+    serveOpener("<p>opener</p>");
+    for (const char* value : { "5", "'text'", "null" }) {
+        SCOPED_TRACE(value);
+        std::string take = std::string("w.embedder = ") + value + "; ";
+        eval("window.w = window.open('slow.html'); " + take);
+        ASSERT_TRUE(spinUntil(m_opener, "w.embedder.echo('a') == 'a'"));
+        ASSERT_EQ("about:blank", eval("w.location.href"));
+        eval("delete w.embedder; " + take);
+        ASSERT_TRUE(spinUntil(m_opener, "w.seen"));
+    }
+}
+
 // --- What a window keeps alive ---
 
 // Test builds expose forceGC(); see
