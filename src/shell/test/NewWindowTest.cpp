@@ -155,6 +155,12 @@ namespace {
                 if (path.find("slow") != std::string::npos) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(700));
                 }
+                // A connection lost before the page arrived.
+                if (path.find("broken") != std::string::npos &&
+                    request.compare(0, 4, "GET ") == 0) {
+                    close(client);
+                    continue;
+                }
                 // "/redirect?<url>" answers with a redirection to <url>.
                 if (path == "/redirect") {
                     size_t query = end + 1;
@@ -2566,6 +2572,24 @@ TEST_F(NewWindowTest, ScriptTakesTheNameOfAnEmbedderInterface)
         eval("delete w.embedder; " + take);
         ASSERT_TRUE(spinUntil(m_opener, "w.seen"));
     }
+}
+
+// The page shown for a network error has an opaque origin, so it does not
+// get the Window, and the opener is not told that its page loaded.
+// https://html.spec.whatwg.org/multipage/document-lifecycle.html#read-ua-inline
+TEST_F(NewWindowTest, FailedFirstLoadFiresNoLoadAtTheOpenersListeners)
+{
+    write("broken.html", "<p>never sent</p>");
+    answer(Answer::AdoptNow);
+    serveOpener("<p>opener</p>");
+    eval(
+        "window.loads = 0; window.w = window.open('broken.html');"
+        "w.onload = () => { loads++; }; window.initial = w.document;");
+    ASSERT_TRUE(spinUntil(m_opener,
+                          "w.document !== initial && "
+                          "w.document.readyState == 'complete'"));
+    spin();
+    EXPECT_EQ("0", eval("String(loads)"));
 }
 
 // --- What a window keeps alive ---

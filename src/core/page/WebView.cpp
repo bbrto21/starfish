@@ -1756,8 +1756,11 @@ void WebView::replaceDocument(ResourceURL* url, HistoryManagerAction type,
         }
         // Only a staged navigation knows the origin of its response before
         // the document is built, so no other one takes the Window.
-        keepsInitialWindow =
-            pending && passesInitialWindowOn(pending.value(), nextOrigin);
+        // The page shown for a network error is of an opaque origin:
+        // https://html.spec.whatwg.org/multipage/document-lifecycle.html#read-ua-inline
+        keepsInitialWindow = pending &&
+                             !resource.value()->isFaildToFetchResource() &&
+                             passesInitialWindowOn(pending.value(), nextOrigin);
         if (keepsInitialWindow) {
             pending.value()->context->window()->takeOverRealmOf(
                 mainBrowsingContext()->window());
